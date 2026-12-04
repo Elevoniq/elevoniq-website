@@ -134,6 +134,10 @@ test("Zurueck setzt nachfolgende Antworten zurueck; Frage 3 erscheint nur bei vo
   await pick(page, "Ich weiß es nicht.");
   assert.match(await q(page).textContent(), /Wir helfen Ihnen bei der Klärung/);
   assert.match(await page.locator("#bedarfscheck").textContent(), /Bereits erkennbarer Bedarf/);
+  const booking = page.locator("#bedarfscheck .gbu-check__booking");
+  assert.match(await booking.getAttribute("href"), /^https:\/\/outlook\.office\.com\/bookwithme\//);
+  assert.equal(await booking.getAttribute("target"), "_blank");
+  if (SHOTS) await page.locator("#bedarfscheck").screenshot({ path: path.join(SHOTS, "desktop-ergebnis-G.png") });
 
   await page.locator("#bedarfscheck .gbu-check__restart").click();
   assert.match(await q(page).textContent(), /aktuelle Gefährdungsbeurteilung/);
