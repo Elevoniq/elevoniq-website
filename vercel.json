@@ -76,12 +76,29 @@
       "permanent": true
     }
   ],
+  "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/robots"
+    }
+  ],
   "functions": {
     "api/upload.js": {
       "maxDuration": 30
     },
     "api/contact.js": {
       "maxDuration": 15
+    },
+    "api/sitemap.js": {
+      "maxDuration": 10,
+      "includeFiles": "**/*.html"
+    },
+    "api/robots.js": {
+      "maxDuration": 5
     }
   },
   "headers": [
