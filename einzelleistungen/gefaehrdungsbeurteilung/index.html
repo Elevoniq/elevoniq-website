@@ -198,6 +198,14 @@
       font-weight: 600;
       color: var(--color-text, #1a1a1a);
     }
+
+    /* Hero: Vorteile + Preis (Navy-Hintergrund, Basis-Farben laut Branding-Guideline) */
+    .hero-checklist { list-style: none; padding: 0; margin: 0 0 1.75rem; display: grid; gap: .6rem; }
+    .hero-checklist li { display: flex; gap: .75rem; align-items: flex-start; font-size: 16px; color: rgba(255,255,255,.9); }
+    .hero-checklist__icon { color: var(--color-teal); font-weight: 700; flex-shrink: 0; }
+    .hero-price { margin-bottom: 1.75rem; }
+    .hero-price__amount { font-size: 3rem; font-weight: 800; line-height: 1.1; color: #fff; }
+    .hero-price__note { font-size: 15px; color: rgba(255,255,255,.75); margin-top: .25rem; }
   </style>
 </head>
 <body>
@@ -297,22 +305,28 @@
   <section class="page-hero page-hero--coral">
     <div class="container">
       <p class="section-eyebrow">Einzelleistungen</p>
-      <h1>Gef&#228;hrdungsbeurteilung &amp; Cybersecurity: Ihre Pflicht &#8212; <span class="accent">rechtssicher erfüllt.</span></h1>
-      <p>Pflichtprüfung nach Betriebssicherheitsverordnung (BetrSichV) — und seit 2023 erweitert um Cybersecurity nach TRBS 1115-1 für vernetzte Aufzüge. Wir erstellen die vollständige Dokumentation: technisch korrekt, rechtssicher, prüffähig.</p>
-      <div class="hero-badge-row">
-        <span class="hero-badge hero-badge--coral">ab 649 &#x20AC; zzgl. MwSt.</span>
-        <span class="hero-badge hero-badge--outline">Betreiberpflicht nach BetrSichV &#183; TRBS 1115-1</span>
-      </div>
-      <div class="hero-risk-callout">
-        <p class="hero-risk-callout__label">Rechtliche Konsequenzen ohne gültige GBU</p>
-        <p class="hero-risk-callout__text">Bußgeld bis 30.000 &#x20AC;, Betriebsuntersagung, persönliche Haftung des Betreibers.</p>
+      <h1>Gef&#228;hrdungsbeurteilung f&#252;r Aufz&#252;ge <span class="accent">inklusive Cybersecurity</span></h1>
+      <p>Erf&#252;llen Sie Ihre Betreiberpflichten, erkennen Sie Sicherheitsrisiken und erhalten Sie eine pr&#252;ff&#228;hige Dokumentation f&#252;r Ihre Aufzugsanlage.</p>
+      <ul class="hero-checklist">
+        <li><span class="hero-checklist__icon" aria-hidden="true">&#10003;</span>Herstellerunabh&#228;ngige Bewertung</li>
+        <li><span class="hero-checklist__icon" aria-hidden="true">&#10003;</span>Cybersecurity nach TRBS 1115-1</li>
+        <li><span class="hero-checklist__icon" aria-hidden="true">&#10003;</span>Digitale, pr&#252;ff&#228;hige Dokumentation</li>
+      </ul>
+      <div class="hero-price">
+        <div class="hero-price__amount">ab 649 &#x20AC;</div>
+        <div class="hero-price__note">netto pro Aufzug</div>
       </div>
       <div class="hero-cta-row">
         <a href="#anfragen"
            class="btn-primary">
-          Jetzt beauftragen
+          Jetzt anfragen
         </a>
-        <a href="#preis" class="btn-secondary">Preise ansehen</a>
+        <a href="https://outlook.office.com/bookwithme/user/9dab19aff8b8483abddcaff87f267a9f@elevoniq.de/meetingtype/A_6IXzXinEymwIUZ-G7NXQ2?anonymous&amp;ismsaljsauthenabled&amp;ep=mLinkFromTile"
+           target="_blank" rel="noopener" class="btn-secondary">Kostenlos Bedarf pr&#252;fen</a>
+      </div>
+      <div class="hero-risk-callout">
+        <p class="hero-risk-callout__label">Rechtliche Konsequenzen ohne gültige GBU</p>
+        <p class="hero-risk-callout__text">Bußgeld bis 30.000 &#x20AC;, Betriebsuntersagung, persönliche Haftung des Betreibers.</p>
       </div>
     </div>
   </section>
@@ -583,7 +597,7 @@
         <div style="margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid rgba(0,0,0,0.08);display:flex;flex-wrap:wrap;align-items:center;gap:1rem;">
           <a href="#anfragen"
              class="btn-primary">
-            Jetzt beauftragen
+            Jetzt anfragen
           </a>
           <a href="mailto:support@elevoniq.de" class="btn-secondary">Frage stellen</a>
           <span style="font-size:13px;color:var(--color-gray);">Antwort innerhalb von 24 Stunden</span>
@@ -661,7 +675,7 @@
       <div class="cta-button-row">
         <a href="#anfragen"
            class="btn-primary">
-          Jetzt beauftragen
+          Jetzt anfragen
         </a>
         <a href="mailto:support@elevoniq.de" class="btn-secondary">Frage per E-Mail</a>
       </div>
@@ -672,7 +686,7 @@
   <!-- BUCHUNGSFORMULAR -->
   <section class="section contact-form-section" id="anfragen" aria-labelledby="anfragen-heading-gefaehrdungsbeurteilung">
     <div class="container container--narrow">
-      <p class="section-eyebrow">Direkt beauftragen</p>
+      <p class="section-eyebrow">Direkt anfragen</p>
       <h2 id="anfragen-heading-gefaehrdungsbeurteilung">Jetzt anfragen</h2>
       <p class="section-lead">Tragen Sie Ihre Angaben ein &#8212; wir melden uns innerhalb von 24 Stunden.</p>
 
