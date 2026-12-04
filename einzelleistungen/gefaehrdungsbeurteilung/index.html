@@ -206,6 +206,59 @@
     .hero-price { margin-bottom: 1.75rem; }
     .hero-price__amount { font-size: 3rem; font-weight: 800; line-height: 1.1; color: #fff; }
     .hero-price__note { font-size: 15px; color: rgba(255,255,255,.75); margin-top: .25rem; }
+
+    /* === Bedarfscheck GBU & Cybersecurity === */
+    .gbu-check__card { background: #fff; border: 1px solid rgba(0,0,0,.08); border-top: 3px solid var(--color-navy); border-radius: var(--border-radius-lg); box-shadow: var(--shadow-md); padding: clamp(1.5rem, 4vw, 2.5rem); }
+    .gbu-check__benefits { list-style: none; padding: 0; margin: 1.25rem 0 1.75rem; display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; }
+    .gbu-check__benefits li { display: flex; gap: .5rem; align-items: center; font-weight: 600; font-size: 15px; }
+    .gbu-check__tick { color: var(--color-teal-dark); font-weight: 700; }
+    .gbu-check__card [hidden] { display: none !important; }
+    .gbu-check__panel { margin-top: .5rem; }
+    .gbu-check__step { transition: opacity var(--transition-base), transform var(--transition-base); }
+    .gbu-check__step--enter { opacity: 0; transform: translateY(8px); }
+    .gbu-check__progress { margin-bottom: 1.25rem; }
+    .gbu-check__progress-text { font-size: 13px; font-weight: 600; color: var(--color-gray); margin-bottom: .4rem; }
+    .gbu-check__progress-bar { height: 6px; background: var(--color-bg-subtle); border-radius: 999px; overflow: hidden; }
+    .gbu-check__progress-fill { display: block; height: 100%; background: var(--color-teal-dark); border-radius: 999px; transition: width var(--transition-base); }
+    .gbu-check__question { font-size: clamp(1.2rem, 2.4vw, 1.5rem); margin-bottom: .75rem; }
+    .gbu-check__question:focus { outline: none; }
+    .gbu-check__question:focus-visible { outline: 2px solid var(--color-teal-dark); outline-offset: 4px; }
+    .gbu-check__hint { font-size: 15px; color: var(--color-gray); margin-bottom: 1rem; }
+    .gbu-check__options { display: grid; gap: .6rem; margin-top: 1rem; }
+    .gbu-check__option { display: flex; gap: .85rem; align-items: center; width: 100%; text-align: left; font: inherit; font-size: 16px; line-height: 1.45; color: var(--color-dark); background: #fff; border: 1.5px solid rgba(0,0,0,.14); border-radius: var(--border-radius); padding: .9rem 1.1rem; cursor: pointer; transition: border-color var(--transition-base), background var(--transition-base); }
+    .gbu-check__option:hover { border-color: var(--color-teal-dark); background: var(--color-bg-subtle); }
+    .gbu-check__option:focus-visible { outline: 2px solid var(--color-teal-dark); outline-offset: 2px; }
+    .gbu-check__option.is-selected { border-color: var(--color-teal-dark); background: var(--color-bg-subtle); font-weight: 600; }
+    .gbu-check__option-marker { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.25); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; }
+    .gbu-check__option.is-selected .gbu-check__option-marker { background: var(--color-teal-dark); border-color: var(--color-teal-dark); }
+    .gbu-check__nav { margin-top: 1.25rem; }
+    .gbu-check__back { font: inherit; font-size: 15px; font-weight: 600; color: var(--color-navy); background: none; border: 0; padding: .4rem 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .gbu-check__back:focus-visible { outline: 2px solid var(--color-teal-dark); outline-offset: 2px; }
+    .gbu-check__result-label { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--color-teal-dark); margin-bottom: .4rem; }
+    .gbu-check__result-text { color: var(--color-dark); margin-bottom: 1.25rem; }
+    .gbu-check__details-box { background: var(--color-bg-subtle); border-left: 3px solid var(--color-navy); border-radius: var(--border-radius); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+    .gbu-check__details-title { font-weight: 700; margin-bottom: .4rem; }
+    .gbu-check__details { margin: 0; padding-left: 1.1rem; list-style: disc; display: grid; gap: .35rem; }
+    .gbu-check__combo { background: var(--color-navy); color: #fff; border-radius: var(--border-radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+    .gbu-check__combo-title { font-size: 18px; font-weight: 800; margin-bottom: .75rem; }
+    .gbu-check__combo-list { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .4rem; }
+    .gbu-check__combo-list li { display: flex; gap: .6rem; align-items: flex-start; color: rgba(255,255,255,.9); }
+    .gbu-check__combo .gbu-check__tick { color: var(--color-teal); }
+    .gbu-check__combo-note { font-size: 13px; color: rgba(255,255,255,.75); margin: 0; }
+    .gbu-check__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; margin-bottom: 1.25rem; }
+    .gbu-check__price-amount { font-size: 2rem; font-weight: 800; color: var(--color-navy); }
+    .gbu-check__price-note { color: var(--color-gray); }
+    .gbu-check__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+    .gbu-check__actions .btn-primary, .gbu-check__actions .btn-secondary { white-space: normal; line-height: 1.3; }
+    .gbu-check__disclaimer { font-size: 13px; color: var(--color-gray); margin-top: 1.25rem; line-height: 1.6; }
+    .gbu-check__handover { background: var(--color-bg-subtle); border-left: 3px solid var(--color-teal-dark); border-radius: var(--border-radius); padding: 1rem 1.25rem; margin-bottom: 1.5rem; font-size: 15px; }
+    @media (max-width: 600px) {
+      .gbu-check__actions .btn-primary, .gbu-check__actions .btn-secondary { width: 100%; }
+      .gbu-check__option { font-size: 15px; padding: .8rem .9rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .gbu-check__step, .gbu-check__progress-fill, .gbu-check__option { transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -321,13 +374,32 @@
            class="btn-primary">
           Jetzt beauftragen
         </a>
-        <a href="https://outlook.office.com/bookwithme/user/9dab19aff8b8483abddcaff87f267a9f@elevoniq.de/meetingtype/A_6IXzXinEymwIUZ-G7NXQ2?anonymous&amp;ismsaljsauthenabled&amp;ep=mLinkFromTile"
-           target="_blank" rel="noopener" class="btn-secondary">Kostenlos Bedarf pr&#252;fen</a>
+        <a href="#bedarfscheck" class="btn-secondary">Kostenlos Bedarf pr&#252;fen</a>
       </div>
       <div class="hero-risk-callout">
         <p class="hero-risk-callout__label">Rechtliche Konsequenzen ohne gültige GBU</p>
         <p class="hero-risk-callout__text">Bußgeld bis 30.000 &#x20AC;, Betriebsuntersagung, persönliche Haftung des Betreibers.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- BEDARFSCHECK GBU & CYBERSECURITY -->
+  <section class="section gbu-check" id="bedarfscheck" aria-labelledby="bedarfscheck-heading">
+    <div class="container container--narrow">
+      <div class="gbu-check__card">
+        <p class="section-eyebrow">Kostenloser Bedarfscheck</p>
+        <h2 class="section-title" id="bedarfscheck-heading">Ist Ihre Gef&#228;hrdungsbeurteilung noch aktuell?</h2>
+        <p class="section-lead">Finden Sie mit wenigen Fragen heraus, ob f&#252;r Ihren Aufzug Handlungsbedarf bei der Gef&#228;hrdungsbeurteilung oder Cybersecurity besteht.</p>
+        <ul class="gbu-check__benefits">
+          <li><span class="gbu-check__tick" aria-hidden="true">&#10003;</span>Kostenlos</li>
+          <li><span class="gbu-check__tick" aria-hidden="true">&#10003;</span>Unverbindlich</li>
+          <li><span class="gbu-check__tick" aria-hidden="true">&#10003;</span>Nur 30 Sekunden</li>
+          <li><span class="gbu-check__tick" aria-hidden="true">&#10003;</span>Individuelle Handlungsempfehlung</li>
+        </ul>
+        <button type="button" class="btn-primary js-gbu-check-start">Bedarfscheck starten</button>
+        <div class="gbu-check__panel js-gbu-check-panel" hidden></div>
+      </div>
+      <p class="gbu-check__disclaimer">Der Bedarfscheck dient der ersten Orientierung und ersetzt keine fachkundige Gef&#228;hrdungsbeurteilung oder Cybersecurity-Bewertung. ElevonIQ empfiehlt eine &#220;berpr&#252;fung der Gef&#228;hrdungsbeurteilung sp&#228;testens alle zwei Jahre sowie bei sicherheitsrelevanten Ver&#228;nderungen oder neuen Erkenntnissen. Die Zwei-Jahres-Empfehlung stellt keine gesetzliche Ablauffrist dar.</p>
     </div>
   </section>
 
@@ -852,5 +924,6 @@
 </script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="../../assets/js/contact-form.js" defer></script>
+<script src="../../assets/js/gbu-bedarfscheck.js" defer></script>
 </body>
 </html>
