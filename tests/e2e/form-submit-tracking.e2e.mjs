@@ -6,7 +6,7 @@
 // - jede Anfrage an fremde Hosts (Google, Cloudflare) wird abgebrochen und nur gezaehlt
 // - window.dataLayer wird in sessionStorage gespiegelt, damit Events die
 //   Weiterleitung auf /danke/ ueberstehen
-import { test, before, after } from "node:test";
+import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import fs from "node:fs";
@@ -140,6 +140,9 @@ async function session({ consent, apiStatus = 200, gtag = "fake" }) {
   return s;
 }
 
+// Seiten parallel pruefen (jede in eigenem Browser-Kontext), damit die Datei unter dem
+// 30-s-Limit von test:e2e bleibt.
+describe("alle Seiten mit gemeinsamem Anfrageformular", { concurrency: true }, () => {
 for (const p of FORM_PAGES) {
   test(`${p}: mit Einwilligung genau ein form_submit_kontakt, ohne personenbezogene Daten, dann /danke/`, async () => {
     const s = await session({ consent: "accept" });
@@ -160,6 +163,7 @@ for (const p of FORM_PAGES) {
     await s.context.close();
   });
 }
+});
 
 test("ohne Einwilligung: kein Event, keine Anfrage an Google, sofortige Weiterleitung", async () => {
   const s = await session({ consent: "decline" });
