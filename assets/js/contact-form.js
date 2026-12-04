@@ -22,9 +22,25 @@
 
     var sent = false; // nach erfolgreicher Übermittlung keine zweite Anfrage / kein zweites Event
 
+    // Markierung eines Feldes zurücksetzen, sobald es ausgefüllt wird
+    form.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t && t.getAttribute('aria-invalid') === 'true' && fieldError(t) === '') {
+        t.removeAttribute('aria-invalid');
+      }
+    });
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (sent) return;
+
+      // Pflichtfelder prüfen, bevor etwas gesendet wird
+      var invalid = validateForm(form);
+      if (invalid.length) {
+        showStatus(status, buildValidationMessage(invalid), 'error');
+        invalid[0].field.focus();
+        return;
+      }
 
       // Ladezustand
       setSubmitState(submit, true);
@@ -68,6 +84,51 @@
           setSubmitState(submit, false);
         });
     });
+  }
+
+  /**
+   * Pflichtfeld-Prüfung: alle Felder mit [required] dürfen nicht leer sein,
+   * E-Mail muss ein gültiges Format haben. Gibt [{field, label, reason}] zurück
+   * und setzt aria-invalid an den betroffenen Feldern.
+   */
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function fieldError(field) {
+    var v = String(field.value || '').trim();
+    if (field.hasAttribute('required') && v === '') return 'empty';
+    if (field.type === 'email' && v !== '' && !EMAIL_RE.test(v)) return 'email';
+    return '';
+  }
+
+  function fieldLabel(form, field) {
+    var l = field.id && form.querySelector('label[for="' + field.id + '"]');
+    if (!l) return field.name;
+    var c = l.cloneNode(true);
+    c.querySelectorAll('span').forEach(function (n) { n.remove(); });
+    return c.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  function validateForm(form) {
+    var out = [];
+    form.querySelectorAll('input, textarea, select').forEach(function (f) {
+      if (f.type === 'hidden' || f.closest('.contact-form__honeypot')) return;
+      var reason = fieldError(f);
+      if (reason) {
+        f.setAttribute('aria-invalid', 'true');
+        out.push({ field: f, label: fieldLabel(form, f), reason: reason });
+      } else {
+        f.removeAttribute('aria-invalid');
+      }
+    });
+    return out;
+  }
+
+  function buildValidationMessage(invalid) {
+    var empty = invalid.filter(function (i) { return i.reason === 'empty'; }).map(function (i) { return i.label; });
+    var parts = [];
+    if (empty.length) parts.push('Bitte füllen Sie alle Pflichtfelder aus: ' + empty.join(', ') + '.');
+    if (invalid.some(function (i) { return i.reason === 'email'; })) parts.push('Bitte geben Sie eine gültige E-Mail-Adresse an.');
+    return parts.join(' ');
   }
 
   function setSubmitState(btn, loading) {
