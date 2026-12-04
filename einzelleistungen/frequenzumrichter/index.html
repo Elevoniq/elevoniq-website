@@ -1278,6 +1278,12 @@ document.getElementById('frequenzumrichter-form').addEventListener('submit', fun
     leistung: formData.get('sf_service') || '',
     typennummer: formData.get('sf_typennummer') || ''
   };
+  /* Alle uebrigen Angaben (z. B. Hersteller, Besteller-Typ, Einwilligungen) mitsenden:
+     Sobald userInfo gesetzt ist, uebernimmt /api/upload keine weiteren Formularfelder mehr. */
+  formData.forEach(function(value, key) {
+    if (typeof value !== 'string' || key === 'queueType' || key === 'cf-turnstile-response') return;
+    if (!(key in userInfo)) userInfo[key] = value;
+  });
   formData.set('userInfo', JSON.stringify(userInfo));
 
   var submitBtn = form.querySelector('button[type="submit"]');

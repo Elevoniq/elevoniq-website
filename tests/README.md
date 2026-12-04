@@ -50,3 +50,8 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 ## SEO GBU-Seite
 
 `gbu-seo.test.mjs` (in `npm test`): genau eine H1, keine übersprungenen Überschriftenebenen, optimierte Zwischenüberschriften, Titel/Meta/Canonical unverändert und indexierbar, JSON-LD gültig und ohne HTML-Entities, Alt-Texte der Beispielseiten, interne Links zeigen auf existierende Seiten.
+
+## Vollständigkeit der Formularangaben
+
+- `contact-api.test.mjs`: jedes Feld der Anfrageformulare (`contact-form.js`-Seiten) wird von `api/contact.js` übernommen; Baujahr und Vertragsende stehen in der Mail; Kontakt- und Vertragscheck-Mail nutzen echte Zeilenumbrüche.
+- `e2e/form-felder.e2e.mjs`: Frequenzumrichter-Formular sendet alle Angaben im `userInfo` an `/api/upload`.
