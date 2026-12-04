@@ -58,3 +58,6 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 
 - `contact-api.test.mjs`: jedes Feld der Anfrageformulare (`contact-form.js`-Seiten) wird von `api/contact.js` übernommen; Baujahr und Vertragsende stehen in der Mail; Kontakt- und Vertragscheck-Mail nutzen echte Zeilenumbrüche.
 - `e2e/form-felder.e2e.mjs`: Frequenzumrichter-Formular sendet alle Angaben im `userInfo` an `/api/upload`.
+## Fachliche Aussagen websiteweit
+
+`fachaussagen.test.mjs` (in `npm test`): gültiges JSON-LD auf allen Seiten; kein „seit 2023“ zur TRBS 1115-1; keine absoluten Aussagen zu Versicherungsschutz und persönlicher Haftung (außer Rechtstexte AGB/Datenschutz/Impressum/Widerruf); GBU-Intervalle 2/5 Jahre nur als Empfehlung.
