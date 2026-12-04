@@ -41,3 +41,8 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 - gtag.js blockiert: Weiterleitung spätestens nach ca. 2 s
 
 `/api/contact` wird im Browser simuliert, gtag.js durch einen lokalen Stellvertreter ersetzt. Es wird nichts verschickt.
+
+## Pflichtfelder Anfrageformular
+
+- `contact-api.test.mjs` (in `npm test`): Server lehnt Anfragen ohne Anzahl Aufzüge, Standort oder Leistungsempfänger ab (400, keine Mail); Ausnahme Produkt `sonstiges`; Längenlimits.
+- `e2e/form-pflichtfelder.e2e.mjs` (in `npm run test:e2e`): auf allen Seiten mit `contact-form.js` wird ein unvollständiges Formular nicht gesendet, fehlende Felder werden markiert und genannt, Fokus auf das erste Feld; nach Ausfüllen wird gesendet.

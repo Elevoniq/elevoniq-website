@@ -180,8 +180,21 @@ export default async function handler(request) {
     return err(400, 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
   }
 
+  // Weitere Pflichtfelder der Anfrageformulare (auf allen Seiten mit * markiert)
+  if (raw.produkt !== 'sonstiges') {
+    const missing = [];
+    if (!raw.anzahl_aufzuege) missing.push('Anzahl Aufzüge');
+    if (!raw.standort) missing.push('Standort der Anlage(n)');
+    if (!raw.leistungsempfaenger) missing.push('Leistungsempfänger');
+    if (missing.length) {
+      return err(400, `Bitte füllen Sie alle Pflichtfelder aus: ${missing.join(', ')}.`);
+    }
+  }
+
   // Längen-Limits (kein PII-Logging bei Überschreitung)
-  if (raw.name.length > 200 || raw.email.length > 254 || raw.nachricht.length > 5000) {
+  if (raw.name.length > 200 || raw.email.length > 254 || raw.nachricht.length > 5000
+    || raw.telefon.length > 100 || raw.anzahl_aufzuege.length > 100 || raw.standort.length > 500
+    || raw.leistungsempfaenger.length > 300 || raw.rechnungsempfaenger.length > 300) {
     return err(400, 'Ein Feld überschreitet die maximale Länge.');
   }
 

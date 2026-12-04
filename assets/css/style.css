@@ -2386,6 +2386,13 @@ details[open] > .faq-item__question .faq-item__icon::before {
   min-height: 100px;
 }
 
+/* Pflichtfeld nicht ausgefüllt (gesetzt von contact-form.js) */
+.contact-form__input[aria-invalid="true"],
+.contact-form__textarea[aria-invalid="true"],
+.contact-form__select[aria-invalid="true"] {
+  border-color: #B91C1C;
+}
+
 /* Honeypot — visuell verstecken, aber für AT sichtbar lassen */
 .contact-form__honeypot {
   position: absolute;
