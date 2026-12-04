@@ -25,3 +25,8 @@ Abhängigkeit ist nur `playwright-core` (devDependency). Das Paket lädt bei `np
 - Ohne Browser bricht `test:e2e` mit der Meldung "Kein Browser fuer test:e2e verfuegbar" ab.
 
 Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`.
+
+## GBU-Bedarfscheck
+
+- `gbu-bedarfscheck.test.mjs` (in `npm test`): Entscheidungslogik für alle 28 möglichen Antwortpfade, Übergabetext ans Formular, Einbindung in die Seite (SEO-Tags unverändert).
+- `e2e/gbu-bedarfscheck.e2e.mjs` (in `npm run test:e2e`): Ablauf im Browser – Hero-Link, Fortschritt, Zurück/Neustart, Tastatur, Mobilansicht, Übergabe ins Anfrageformular. Mit `SCREENSHOT_DIR=/pfad` werden Screenshots abgelegt.
