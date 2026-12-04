@@ -448,7 +448,7 @@
       if (note) {
         note.innerHTML = '';
         note.appendChild(el('strong', { text: 'Ihre Angaben aus dem Bedarfscheck sind übernommen.' }));
-        note.appendChild(el('span', { text: ' Empfohlene Leistung: ' + r.service + '. Sie finden alle Angaben im Feld „Nachricht“ und können sie dort ergänzen. Die Anfrage ist unverbindlich und wird erst mit „Anfrage senden“ übermittelt.' }));
+        note.appendChild(el('span', { text: ' Empfohlene Leistung: ' + r.service + '. Sie finden alle Angaben im Feld „Nachricht“ und können sie dort ergänzen. Übermittelt wird erst mit „Auftrag anfragen“, verbindlich wird der Auftrag erst mit unserer Auftragsbestätigung.' }));
       }
 
       formSection.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });

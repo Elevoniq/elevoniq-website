@@ -250,6 +250,7 @@
     .gbu-check__price-note { color: var(--color-gray); }
     .gbu-check__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
     .gbu-check__actions .btn-primary, .gbu-check__actions .btn-secondary { white-space: normal; line-height: 1.3; }
+    .contact-form__binding { font-size: 13px; color: var(--color-gray); margin: .75rem 0 0; line-height: 1.6; }
     .gbu-check__disclaimer { font-size: 13px; color: var(--color-gray); margin-top: 1.25rem; line-height: 1.6; }
     .gbu-check__handover { background: var(--color-bg-subtle); border-radius: var(--border-radius); padding: 1rem 1.25rem; margin-bottom: 1.5rem; font-size: 15px; }
     @media (max-width: 600px) {
@@ -627,7 +628,7 @@
         <div class="card" style="text-align:center;padding:2rem 1.5rem;">
           <div style="width:48px;height:48px;border-radius:50%;background:var(--color-coral-dark);color:#fff;font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;" aria-hidden="true">1</div>
           <h4 style="margin-bottom:0.6rem;">Auftrag erteilen</h4>
-          <p style="font-size:14px;color:var(--color-gray);">Online oder per E-Mail. Wir klären Anlagentyp, Vernetzungsstatus und vereinbaren den Termin.</p>
+          <p style="font-size:14px;color:var(--color-gray);">Online oder per E-Mail. Wir klären Anlagentyp, Vernetzungsstatus und Preis, vereinbaren den Termin und senden Ihnen eine Auftragsbestätigung.</p>
         </div>
         <div class="card" style="text-align:center;padding:2rem 1.5rem;">
           <div style="width:48px;height:48px;border-radius:50%;background:var(--color-coral-dark);color:#fff;font-size:18px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;" aria-hidden="true">2</div>
@@ -665,7 +666,7 @@
             <span class="price-row__value">auf Anfrage &#8212; günstiger</span>
           </div>
         </div>
-        <p style="font-size:13px;color:var(--color-gray);margin-top:1rem;margin-bottom:0;">Bei Aufzügen mit mehr als 13 Haltestellen: 15 € Zuschlag je weiterer Haltestelle. Wir klären das vor der Beauftragung mit Ihnen.</p>
+        <p style="font-size:13px;color:var(--color-gray);margin-top:1rem;margin-bottom:0;">Bei Aufzügen mit mehr als 13 Haltestellen: 15 € Zuschlag je weiterer Haltestelle. Wir klären das vor der Auftragsbestätigung mit Ihnen.</p>
         <div style="margin-top:1.75rem;padding-top:1.5rem;border-top:1px solid rgba(0,0,0,0.08);display:flex;flex-wrap:wrap;align-items:center;gap:1rem;">
           <a href="#anfragen"
              class="btn-primary">
@@ -690,7 +691,7 @@
               <span class="faq-item__icon" aria-hidden="true">+</span>
             </summary>
             <div class="faq-item__answer">
-              Bei wesentlichen Änderungen am Aufzug und regelmäßig als Teil der Betriebssicherheit. Empfehlung: alle 3 bis 5 Jahre oder bei baulichen Veränderungen.
+              Bei wesentlichen Änderungen am Aufzug und regelmäßig als Teil der Betriebssicherheit. Unsere Empfehlung: Überprüfung alle zwei Jahre, Erneuerung spätestens alle fünf Jahre sowie bei baulichen oder technischen Veränderungen. Eine feste gesetzliche Frist gibt es nicht.
             </div>
           </details>
         </div>
@@ -759,8 +760,8 @@
   <section class="section contact-form-section" id="anfragen" aria-labelledby="anfragen-heading-gefaehrdungsbeurteilung">
     <div class="container container--narrow">
       <p class="section-eyebrow">Direkt beauftragen</p>
-      <h2 id="anfragen-heading-gefaehrdungsbeurteilung">Jetzt anfragen</h2>
-      <p class="section-lead">Tragen Sie Ihre Angaben ein &#8212; wir melden uns innerhalb von 24 Stunden.</p>
+      <h2 id="anfragen-heading-gefaehrdungsbeurteilung">Gef&#228;hrdungsbeurteilung beauftragen</h2>
+      <p class="section-lead">Tragen Sie Ihre Angaben ein &#8212; wir melden uns innerhalb von 24 Stunden, kl&#228;ren Umfang, Preis und Termin mit Ihnen und senden Ihnen eine Auftragsbest&#228;tigung.</p>
 
       <form class="js-contact-form" novalidate>
         <input type="hidden" name="produkt" value="gefaehrdungsbeurteilung">
@@ -821,7 +822,8 @@
           </div>
 
           <div class="contact-form__submit">
-            <button type="submit" class="btn-primary js-contact-submit" aria-busy="false">Anfrage senden</button>
+            <button type="submit" class="btn-primary js-contact-submit" aria-busy="false" aria-describedby="cf-verbindlich-gefaehrdungsbeurteilung">Auftrag anfragen</button>
+            <p class="contact-form__binding" id="cf-verbindlich-gefaehrdungsbeurteilung">Mit dem Absenden entsteht noch kein Vertrag. Verbindlich wird der Auftrag erst mit unserer schriftlichen Auftragsbest&#228;tigung.</p>
           </div>
         </div>
       </form>
