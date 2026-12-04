@@ -1,3 +1,0 @@
-# Kein Produktions-Deployment: Indexierung gesperrt
-User-agent: *
-Disallow: /
