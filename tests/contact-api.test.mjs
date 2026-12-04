@@ -104,3 +104,46 @@ test("Laengenlimit fuer Standort", async () => {
   assert.equal(r.status, 400);
   assert.equal(r.mails.length, 0);
 });
+
+test("Baujahr (Modernisierung) und Vertragsende (Wartungsvertrag) stehen in der Anfrage-Mail", async () => {
+  let r = await run({ ...COMPLETE, produkt: "modernisierung", baujahr: "1998" });
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /^Baujahr Aufzug\(e\): 1998$/m);
+  r = await run({ ...COMPLETE, produkt: "wartungsvertrag-ausschreiben", vertragsende: "31.12.2027" });
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /^Aktuelles Vertragsende: 31\.12\.2027$/m);
+  // leer → keine Zeile
+  r = await run(COMPLETE);
+  assert.doesNotMatch(r.mails[0].body.text, /Baujahr|Vertragsende/);
+});
+
+test("alle Felder der Anfrageformulare werden vom Server übernommen", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const path = await import("node:path");
+  const root = new URL("../", import.meta.url).pathname;
+  const api = readFileSync(new URL("../api/contact.js", import.meta.url), "utf8");
+  const walk = (d) => readdirSync(d).flatMap((n) => {
+    if (["node_modules", "tests", ".git"].includes(n)) return [];
+    const f = path.join(d, n);
+    return statSync(f).isDirectory() ? walk(f) : f.endsWith("index.html") ? [f] : [];
+  });
+  for (const f of walk(root)) {
+    const html = readFileSync(f, "utf8");
+    if (!html.includes("assets/js/contact-form.js")) continue;
+    const form = html.slice(html.indexOf('class="js-contact-form"'), html.indexOf("</form>", html.indexOf('class="js-contact-form"')));
+    for (const [, name] of form.matchAll(/<(?:input|textarea|select)[^>]*name="([^"]+)"/g)) {
+      if (name === "website") continue; // Honeypot
+      assert.match(api, new RegExp(`formData\\.get\\('${name}'\\)`), `${path.relative(root, f)}: Feld "${name}" wird nicht übernommen`);
+    }
+  }
+});
+
+test("Mail-Texte von Kontakt und Vertragscheck nutzen echte Zeilenumbrüche", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["kontakt/index.html", "einzelleistungen/vertragscheck/index.html"]) {
+    const s = readFileSync(new URL("../" + f, import.meta.url), "utf8");
+    const seps = [...s.matchAll(/\.join\(('[^']*')\)/g)].map((m) => m[1]);
+    assert.ok(seps.length > 0, f);
+    for (const lit of seps) assert.equal(lit, "'\\n'", `${f}: ${lit}`);
+  }
+});

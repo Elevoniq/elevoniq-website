@@ -631,10 +631,10 @@ document.getElementById('vertragscheck-form').addEventListener('submit', functio
     'Anmerkungen:',
     form.querySelector('#anmerkung').value.trim() || 'Keine Anmerkungen',
     '',
-    attachmentLines.join('\\n'),
+    attachmentLines.join('\n'),
     '',
     'Vielen Dank.'
-  ].join('\\n');
+  ].join('\n');
 
   submitBtn.textContent='E-Mail-Programm wird geoeffnet...';
   window.location.href =
