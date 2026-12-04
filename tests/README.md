@@ -46,3 +46,7 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 
 - `contact-api.test.mjs` (in `npm test`): Server lehnt Anfragen ohne Anzahl Aufzüge, Standort oder Leistungsempfänger ab (400, keine Mail); Ausnahme Produkt `sonstiges`; Längenlimits.
 - `e2e/form-pflichtfelder.e2e.mjs` (in `npm run test:e2e`): auf allen Seiten mit `contact-form.js` wird ein unvollständiges Formular nicht gesendet, fehlende Felder werden markiert und genannt, Fokus auf das erste Feld; nach Ausfüllen wird gesendet.
+
+## SEO GBU-Seite
+
+`gbu-seo.test.mjs` (in `npm test`): genau eine H1, keine übersprungenen Überschriftenebenen, optimierte Zwischenüberschriften, Titel/Meta/Canonical unverändert und indexierbar, JSON-LD gültig und ohne HTML-Entities, Alt-Texte der Beispielseiten, interne Links zeigen auf existierende Seiten.

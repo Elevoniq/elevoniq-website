@@ -191,10 +191,19 @@ test("gtag.js blockiert (z. B. Werbeblocker): Weiterleitung spaetestens nach ca.
   const s = await session({ consent: "accept", gtag: "blocked" });
   await s.open(FORM_PAGES[0]);
   await s.fill();
-  const t0 = Date.now();
+  // Im Browser messen: Absenden → Seitenwechsel (ohne Ladezeit der Danke-Seite)
+  await s.page.evaluate(() => {
+    document.querySelector(".js-contact-form").addEventListener("submit", () => {
+      sessionStorage.setItem("__t0", String(performance.timeOrigin + performance.now()));
+    }, true);
+    window.addEventListener("pagehide", () => {
+      sessionStorage.setItem("__t1", String(performance.timeOrigin + performance.now()));
+    });
+  });
   await s.page.locator(".js-contact-submit").first().click();
-  await s.page.waitForURL(/\/danke\//, { timeout: 6000 });
-  assert.ok(Date.now() - t0 < 4000);
+  await s.page.waitForURL(/\/danke\//, { timeout: 8000 });
+  const dt = await s.page.evaluate(() => Number(sessionStorage.getItem("__t1")) - Number(sessionStorage.getItem("__t0")));
+  assert.ok(dt >= 1900 && dt < 3000, `Weiterleitung nach ca. 2 s erwartet (gemessen: ${Math.round(dt)} ms)`);
   assert.equal((await s.events()).length, 1);
   await s.context.close();
 });
