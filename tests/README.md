@@ -25,3 +25,15 @@ Abhängigkeit ist nur `playwright-core` (devDependency). Das Paket lädt bei `np
 - Ohne Browser bricht `test:e2e` mit der Meldung "Kein Browser fuer test:e2e verfuegbar" ab.
 
 Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`.
+
+## Formular-Tracking `form_submit_kontakt`
+
+`e2e/form-submit-tracking.e2e.mjs` (in `npm run test:e2e`) prüft auf **allen** Seiten, die `assets/js/contact-form.js` einbinden (automatisch ermittelt):
+
+- mit Analytics-Einwilligung genau ein Event `form_submit_kontakt` pro erfolgreicher Anfrage, Parameter nur `produkt`, danach Weiterleitung auf `/danke/?produkt=…`
+- Doppelklick auf „Anfrage senden“ erzeugt keine zweite Anfrage und kein zweites Event
+- ohne Einwilligung bzw. ohne Banner-Entscheidung kein Event und keine Anfrage an Google, Weiterleitung ohne Wartezeit
+- fehlgeschlagene Übermittlung: kein Event, keine Weiterleitung
+- gtag.js blockiert: Weiterleitung spätestens nach ca. 2 s
+
+`/api/contact` wird im Browser simuliert, gtag.js durch einen lokalen Stellvertreter ersetzt. Es wird nichts verschickt.

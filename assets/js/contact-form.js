@@ -20,8 +20,11 @@
 
     if (!form) return;
 
+    var sent = false; // nach erfolgreicher Übermittlung keine zweite Anfrage / kein zweites Event
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (sent) return;
 
       // Ladezustand
       setSubmitState(submit, true);
@@ -40,11 +43,13 @@
         })
         .then(function (result) {
           if (result.ok) {
+            sent = true;
             var produkt = (form.querySelector('[name="produkt"]') || {}).value || '';
-            // GA4-Event — nur nach Analytics-Consent
-            trackEvent('form_submit_kontakt', { produkt: produkt });
-            // Weiterleitung zur Danke-Seite
-            window.location.href = '/danke/?produkt=' + encodeURIComponent(produkt);
+            // GA4-Event — nur nach Analytics-Consent, nur Produkt-Kennung (keine personenbezogenen Daten).
+            // Weiterleitung erst, wenn das Event übergeben ist (max. 2 s), sonst geht es beim Seitenwechsel verloren.
+            trackEvent('form_submit_kontakt', { produkt: produkt }, function () {
+              window.location.href = '/danke/?produkt=' + encodeURIComponent(produkt);
+            });
           } else {
             var msg = (result.data && result.data.error) ? result.data.error
               : 'Es ist ein Fehler aufgetreten. Bitte versuchen Sie es per E-Mail.';
@@ -97,13 +102,41 @@
     el.hidden = false;
   }
 
-  function trackEvent(name, params) {
+  /**
+   * GA4-Event senden — nur mit Analytics-Consent.
+   *
+   * Hinweis: Die Funktion gtag() wird im GA4-Ladeskript der Seiten nur lokal
+   * definiert und ist hier nicht erreichbar. Deshalb wird das Event – wie im
+   * Notruf- und Bedarfscheck-Tracking – direkt in window.dataLayer gelegt.
+   * gtag.js arbeitet diese Warteschlange ab, auch wenn es erst später lädt.
+   *
+   * done() wird genau einmal aufgerufen: sofort ohne Consent, sonst sobald
+   * GA4 das Event übergeben hat, spätestens nach 2 Sekunden.
+   */
+  function trackEvent(name, params, done) {
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (typeof done === 'function') done();
+    }
     try {
-      if (typeof gtag === 'function') {
-        gtag('event', name, params || {});
+      if (!window.elevoniqConsent || !window.elevoniqConsent.hasAnalytics()) {
+        finish();
+        return;
       }
+      window.dataLayer = window.dataLayer || [];
+      var gtag = function () { window.dataLayer.push(arguments); };
+      var p = {};
+      for (var k in (params || {})) {
+        if (Object.prototype.hasOwnProperty.call(params, k)) p[k] = params[k];
+      }
+      p.event_callback = finish;
+      p.event_timeout = 2000;
+      gtag('event', name, p);
+      setTimeout(finish, 2000); // Sicherheitsnetz, falls gtag.js nicht lädt (z. B. Blocker)
     } catch (e) {
-      // Kein GA4 geladen oder kein Consent — ignorieren
+      finish();
     }
   }
 
