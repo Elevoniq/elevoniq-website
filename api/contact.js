@@ -62,6 +62,8 @@ function buildMailBody(fields) {
     fields.standort ? `Standort: ${fields.standort}` : null,
     fields.leistungsempfaenger ? `Leistungsempfänger: ${fields.leistungsempfaenger}` : null,
     fields.rechnungsempfaenger ? `Rechnungsempfänger: ${fields.rechnungsempfaenger}` : null,
+    fields.baujahr ? `Baujahr Aufzug(e): ${fields.baujahr}` : null,
+    fields.vertragsende ? `Aktuelles Vertragsende: ${fields.vertragsende}` : null,
     fields.nachricht ? `\nNachricht:\n${fields.nachricht}` : null,
   ].filter(Boolean);
   return lines.join('\n');
@@ -163,6 +165,8 @@ export default async function handler(request) {
     standort:            (formData.get('standort') || '').trim(),
     leistungsempfaenger: (formData.get('leistungsempfaenger') || '').trim(),
     rechnungsempfaenger: (formData.get('rechnungsempfaenger') || '').trim(),
+    baujahr:             (formData.get('baujahr') || '').trim(),             // nur Modernisierung
+    vertragsende:        (formData.get('vertragsende') || '').trim(),        // nur Wartungsvertrag ausschreiben
     nachricht:           (formData.get('nachricht') || '').trim(),
   };
 
@@ -194,7 +198,8 @@ export default async function handler(request) {
   // Längen-Limits (kein PII-Logging bei Überschreitung)
   if (raw.name.length > 200 || raw.email.length > 254 || raw.nachricht.length > 5000
     || raw.telefon.length > 100 || raw.anzahl_aufzuege.length > 100 || raw.standort.length > 500
-    || raw.leistungsempfaenger.length > 300 || raw.rechnungsempfaenger.length > 300) {
+    || raw.leistungsempfaenger.length > 300 || raw.rechnungsempfaenger.length > 300
+    || raw.baujahr.length > 100 || raw.vertragsende.length > 100) {
     return err(400, 'Ein Feld überschreitet die maximale Länge.');
   }
 
