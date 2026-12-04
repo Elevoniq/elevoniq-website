@@ -12,8 +12,10 @@
  * aus vercel.json werden ausgeschlossen. Kein <lastmod>: ein zuverlässiges
  * Änderungsdatum steht im Deployment nicht zur Verfügung.
  *
- * robots.txt: Nur Produktion (VERCEL_ENV=production) erlaubt das Crawlen und
- * verweist auf die Sitemap. Preview- und lokale Umgebungen sperren alles.
+ * robots.txt: Nur die Produktionsdomains (elevoniq.de, www.elevoniq.de) erlauben
+ * das Crawlen und verweisen auf die Sitemap. Alle anderen Hosts (Vercel-Previews
+ * *.vercel.app, lokal) sperren alles. Bewusst über den Host statt VERCEL_ENV:
+ * VERCEL_ENV stand zur Laufzeit nicht zur Verfügung (robots.txt war live gesperrt).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -80,8 +82,16 @@ export function buildSitemap(pages) {
     + "\n</urlset>\n";
 }
 
-export function buildRobots(env) {
-  if (env !== "production") {
+export const PRODUCTION_HOSTS = ["elevoniq.de", "www.elevoniq.de"];
+
+/** true, wenn die Anfrage über eine Produktionsdomain kommt (Port/Groß-Klein ignoriert). */
+export function isProductionHost(host) {
+  const h = String(host || "").toLowerCase().split(",")[0].trim().replace(/:\d+$/, "");
+  return PRODUCTION_HOSTS.includes(h);
+}
+
+export function buildRobots(isProduction) {
+  if (isProduction !== true) {
     return "# Kein Produktions-Deployment: Indexierung gesperrt\nUser-agent: *\nDisallow: /\n";
   }
   return [

@@ -1,7 +1,7 @@
 // sitemap.xml / robots.txt (scripts/build-seo.mjs)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collectPages, buildSitemap, buildRobots, BASE, REPO_ROOT } from "../api/_seo.mjs";
+import { collectPages, buildSitemap, buildRobots, isProductionHost, BASE, REPO_ROOT } from "../api/_seo.mjs";
 
 const pages = collectPages(REPO_ROOT);
 const locs = pages.map((p) => p.loc);
@@ -34,16 +34,21 @@ test("Sitemap ist gültiges XML nach sitemaps.org, ohne lastmod", () => {
   assert.doesNotMatch(xml, /lastmod/);
 });
 
-test("robots.txt: Produktion erlaubt Crawlen und nennt Sitemap, Preview sperrt alles", () => {
-  const prod = buildRobots("production");
+test("robots.txt: Produktion erlaubt Crawlen und nennt Sitemap, alles andere sperrt", () => {
+  const prod = buildRobots(true);
   assert.match(prod, /^User-agent: \*$/m);
   assert.match(prod, /^Allow: \/$/m);
   assert.match(prod, /^Sitemap: https:\/\/elevoniq\.de\/sitemap\.xml$/m);
   assert.doesNotMatch(prod, /^Disallow: \/(assets|einzelleistungen|laufende-betreuung|wissen)?$/m);
-  for (const env of ["preview", "development", "local", undefined]) {
-    assert.match(buildRobots(env), /^Disallow: \/$/m, String(env));
-    assert.doesNotMatch(buildRobots(env), /Sitemap:/);
+  for (const v of [false, undefined, "production", 1]) {
+    assert.match(buildRobots(v), /^Disallow: \/$/m, String(v));
+    assert.doesNotMatch(buildRobots(v), /Sitemap:/);
   }
+});
+
+test("Produktionsdomain-Erkennung", () => {
+  for (const h of ["elevoniq.de", "www.elevoniq.de", "ELEVONIQ.DE", "elevoniq.de:443", "elevoniq.de, proxy"]) assert.ok(isProductionHost(h), h);
+  for (const h of ["", undefined, "elevoniq-website-git-x-elevoniq-s-projects.vercel.app", "elevoniq.de.evil.com", "127.0.0.1:3000", "evilelevoniq.de"]) assert.ok(!isProductionHost(h), String(h));
 });
 
 // Vercel-Funktionen (Node-Runtime) mit nachgebildetem res-Objekt
@@ -64,15 +69,18 @@ test("api/sitemap liefert XML mit allen Seiten", async () => {
   assert.equal((res.body.match(/<loc>/g) || []).length, pages.length);
 });
 
-test("api/robots richtet sich nach VERCEL_ENV", async () => {
+test("api/robots richtet sich nach der aufgerufenen Domain, nicht nach VERCEL_ENV", async () => {
   const { default: handler } = await import("../api/robots.js");
   const prev = process.env.VERCEL_ENV;
   try {
-    process.env.VERCEL_ENV = "production";
-    let res = mockRes(); handler({}, res);
+    delete process.env.VERCEL_ENV; // so wie live beobachtet
+    let res = mockRes(); handler({ headers: { host: "elevoniq.de" } }, res);
+    assert.match(res.body, /^Allow: \/$/m);
     assert.match(res.body, /Sitemap: https:\/\/elevoniq\.de\/sitemap\.xml/);
-    process.env.VERCEL_ENV = "preview";
-    res = mockRes(); handler({}, res);
+    res = mockRes(); handler({ headers: { "x-forwarded-host": "www.elevoniq.de", host: "internal" } }, res);
+    assert.match(res.body, /^Allow: \/$/m);
+    process.env.VERCEL_ENV = "production"; // auch mit Variable: Preview-Host bleibt gesperrt
+    res = mockRes(); handler({ headers: { host: "elevoniq-website-git-x-elevoniq-s-projects.vercel.app" } }, res);
     assert.match(res.body, /^Disallow: \/$/m);
     assert.match(res.headers["content-type"], /text\/plain/);
   } finally {
