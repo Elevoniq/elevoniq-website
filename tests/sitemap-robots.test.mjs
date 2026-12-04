@@ -95,3 +95,14 @@ test("vercel.json: Rewrites und HTML-Dateien für die Sitemap-Funktion", async (
   assert.deepEqual(cfg.rewrites.find((r) => r.source === "/robots.txt"), { source: "/robots.txt", destination: "/api/robots" });
   assert.equal(cfg.functions["api/sitemap.js"].includeFiles, "**/*.html");
 });
+
+test("keine statischen robots.txt/sitemap.xml im Projekt (würden die Funktionen überdecken)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { existsSync } = await import("node:fs");
+  let tracked = "";
+  try { tracked = execFileSync("git", ["ls-files", "robots.txt", "sitemap.xml"], { cwd: REPO_ROOT, encoding: "utf8" }); } catch {}
+  assert.equal(tracked.trim(), "", "robots.txt/sitemap.xml sind eingecheckt");
+  for (const f of ["robots.txt", "sitemap.xml"]) {
+    if (!tracked) assert.ok(!existsSync(`${REPO_ROOT}/public/${f}`), `public/${f}`);
+  }
+});

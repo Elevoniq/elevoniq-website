@@ -9,3 +9,7 @@ vergleich.html
 assets/videos/smartflap-demo.mp4
 assets/videos/smartflap-elevoniq.mp4
 node_modules/
+
+# Werden von api/robots.js bzw. api/sitemap.js ausgeliefert; eine Datei würde die Funktion überdecken
+/robots.txt
+/sitemap.xml
