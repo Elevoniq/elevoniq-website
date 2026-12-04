@@ -85,7 +85,6 @@ test('G benennt bereits erkennbaren Bedarf, wählt aber keine Leistung vor', () 
   assert.match(r.details.join(' '), /Gefährdungsbeurteilung: liegt nach Ihren Angaben nicht vor/);
   assert.match(r.service, /keine Leistung vorausgewählt/);
   assert.equal(B.evaluate({ gbu: 'unknown', cyber: 'unknown' }).details.length, 0);
-  for (const a of allPaths()) assert.equal(B.evaluate(a).booking, B.evaluate(a).code === 'G', JSON.stringify(a));
 });
 
 test('H weist auf konkret fehlende Bewertungen hin', () => {

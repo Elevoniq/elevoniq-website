@@ -134,7 +134,6 @@
       button: r.button,
       action: r.action,
       price: r.price || null,
-      booking: !!r.booking,
       kind: kind,              // 'combined' | 'single' | 'none'
       combined: kind === 'combined',
       details: details.filter(Boolean),
@@ -185,7 +184,6 @@
       title: 'Wir helfen Ihnen bei der Klärung.',
       text: 'Sie sind sich nicht sicher, welche Bewertungen bereits vorliegen oder noch aktuell sind? Wir unterstützen Sie dabei, den tatsächlichen Handlungsbedarf festzustellen.',
       button: 'Bedarf gemeinsam klären', action: 'form', kind: 'none',
-      booking: true,
       service: 'Bedarfsklärung (keine Leistung vorausgewählt)'
     },
     H: {
@@ -197,9 +195,6 @@
   };
 
   // Text für das Nachrichtenfeld des Anfrageformulars
-  // Kurzes persönliches Beratungsgespräch (gleiche Buchungsseite wie auf /kontakt/)
-  var BOOKING_URL = 'https://outlook.office.com/bookwithme/user/9dab19aff8b8483abddcaff87f267a9f@elevoniq.de/meetingtype/A_6IXzXinEymwIUZ-G7NXQ2?anonymous&ismsaljsauthenabled&ep=mLinkFromTile';
-
   var BLOCK_START = '--- Angaben aus dem GBU-Bedarfscheck ---';
   var BLOCK_END = '--- Ende Bedarfscheck ---';
 
@@ -431,22 +426,7 @@
       var back = el('button', { type: 'button', className: 'gbu-check__back', text: '← Zurück' });
       back.addEventListener('click', goBack);
 
-      var booking = null;
-      if (r.booking) {
-        booking = el('a', {
-          className: 'btn-secondary gbu-check__booking', href: BOOKING_URL,
-          target: '_blank', rel: 'noopener',
-          text: 'Kurzes Beratungsgespräch buchen'
-        }, [el('span', { className: 'sr-only', text: ' (öffnet in neuem Fenster)' })]);
-        booking.addEventListener('click', function () {
-          track('gbu_check_result_clicked', { result: r.code, action: 'booking' });
-        });
-      }
-
-      if (r.booking) {
-        parts.push(el('p', { className: 'gbu-check__booking-note', text: 'Lieber direkt sprechen? Buchen Sie ein kurzes, kostenloses Beratungsgespräch mit uns.' }));
-      }
-      parts.push(el('div', { className: 'gbu-check__actions' }, [cta, booking, restart]));
+      parts.push(el('div', { className: 'gbu-check__actions' }, [cta, restart]));
       parts.push(el('div', { className: 'gbu-check__nav' }, [back]));
 
       show(el('div', { className: 'gbu-check__step gbu-check__step--result' }, parts), '.gbu-check__question');
