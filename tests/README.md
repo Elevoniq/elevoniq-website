@@ -50,3 +50,7 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 ## SEO GBU-Seite
 
 `gbu-seo.test.mjs` (in `npm test`): genau eine H1, keine übersprungenen Überschriftenebenen, optimierte Zwischenüberschriften, Titel/Meta/Canonical unverändert und indexierbar, JSON-LD gültig und ohne HTML-Entities, Alt-Texte der Beispielseiten, interne Links zeigen auf existierende Seiten.
+
+## Sitemap und robots.txt
+
+`sitemap-robots.test.mjs` (in `npm test`) prüft `scripts/build-seo.mjs`: Auswahl der Seiten (Canonical = eigene URL, kein noindex), gültiges Sitemap-XML ohne lastmod, robots.txt für Produktion bzw. Preview. Die Dateien selbst entstehen erst beim Vercel-Deployment (`npm run build`) und sind nicht eingecheckt.
