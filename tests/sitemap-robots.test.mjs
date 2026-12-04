@@ -1,9 +1,9 @@
 // sitemap.xml / robots.txt (scripts/build-seo.mjs)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collectPages, buildSitemap, buildRobots, BASE } from "../scripts/build-seo.mjs";
+import { collectPages, buildSitemap, buildRobots, BASE, REPO_ROOT } from "../api/_seo.mjs";
 
-const pages = collectPages();
+const pages = collectPages(REPO_ROOT);
 const locs = pages.map((p) => p.loc);
 
 test("relevante öffentliche Seiten sind enthalten", () => {
@@ -44,4 +44,46 @@ test("robots.txt: Produktion erlaubt Crawlen und nennt Sitemap, Preview sperrt a
     assert.match(buildRobots(env), /^Disallow: \/$/m, String(env));
     assert.doesNotMatch(buildRobots(env), /Sitemap:/);
   }
+});
+
+// Vercel-Funktionen (Node-Runtime) mit nachgebildetem res-Objekt
+function mockRes() {
+  const r = { headers: {}, code: 0, body: "" };
+  r.setHeader = (k, v) => { r.headers[k.toLowerCase()] = v; };
+  r.status = (c) => { r.code = c; return r; };
+  r.send = (b) => { r.body = b; return r; };
+  return r;
+}
+
+test("api/sitemap liefert XML mit allen Seiten", async () => {
+  const { default: handler } = await import("../api/sitemap.js");
+  const res = mockRes();
+  handler({}, res);
+  assert.equal(res.code, 200);
+  assert.match(res.headers["content-type"], /application\/xml/);
+  assert.equal((res.body.match(/<loc>/g) || []).length, pages.length);
+});
+
+test("api/robots richtet sich nach VERCEL_ENV", async () => {
+  const { default: handler } = await import("../api/robots.js");
+  const prev = process.env.VERCEL_ENV;
+  try {
+    process.env.VERCEL_ENV = "production";
+    let res = mockRes(); handler({}, res);
+    assert.match(res.body, /Sitemap: https:\/\/elevoniq\.de\/sitemap\.xml/);
+    process.env.VERCEL_ENV = "preview";
+    res = mockRes(); handler({}, res);
+    assert.match(res.body, /^Disallow: \/$/m);
+    assert.match(res.headers["content-type"], /text\/plain/);
+  } finally {
+    if (prev === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = prev;
+  }
+});
+
+test("vercel.json: Rewrites und HTML-Dateien für die Sitemap-Funktion", async () => {
+  const { readFileSync } = await import("node:fs");
+  const cfg = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.deepEqual(cfg.rewrites.find((r) => r.source === "/sitemap.xml"), { source: "/sitemap.xml", destination: "/api/sitemap" });
+  assert.deepEqual(cfg.rewrites.find((r) => r.source === "/robots.txt"), { source: "/robots.txt", destination: "/api/robots" });
+  assert.equal(cfg.functions["api/sitemap.js"].includeFiles, "**/*.html");
 });

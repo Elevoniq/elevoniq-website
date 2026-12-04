@@ -53,4 +53,4 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 
 ## Sitemap und robots.txt
 
-`sitemap-robots.test.mjs` (in `npm test`) prüft `scripts/build-seo.mjs`: Auswahl der Seiten (Canonical = eigene URL, kein noindex), gültiges Sitemap-XML ohne lastmod, robots.txt für Produktion bzw. Preview. Die Dateien selbst entstehen erst beim Vercel-Deployment (`npm run build`) und sind nicht eingecheckt.
+`sitemap-robots.test.mjs` (in `npm test`) prüft `api/_seo.mjs` sowie die Funktionen `api/sitemap.js` und `api/robots.js`: Auswahl der Seiten (Canonical = eigene URL, kein noindex), gültiges Sitemap-XML ohne lastmod, robots.txt für Produktion bzw. Preview, Rewrites in `vercel.json`. Die Seitenliste wird bei jeder Anfrage aus den HTML-Dateien des Deployments ermittelt.

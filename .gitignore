@@ -9,7 +9,3 @@ vergleich.html
 assets/videos/smartflap-demo.mp4
 assets/videos/smartflap-elevoniq.mp4
 node_modules/
-
-# Beim Deployment erzeugt (scripts/build-seo.mjs)
-/sitemap.xml
-/robots.txt

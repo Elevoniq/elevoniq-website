@@ -1,26 +1,26 @@
 /**
- * build-seo.mjs — erzeugt sitemap.xml und robots.txt beim Vercel-Deployment.
+ * _seo.mjs — Logik für /sitemap.xml und /robots.txt (Unterstrich: keine eigene Vercel-Funktion).
  *
- * Wird als "build"-Script von Vercel vor jedem Deployment ausgeführt
- * (package.json). Die Dateien werden nicht eingecheckt (.gitignore), damit es
- * keine zweite, manuell gepflegte Seitenliste gibt.
+ * Ausgeliefert über api/sitemap.js und api/robots.js (Rewrites in vercel.json).
+ * Die Seitenliste wird bei jeder Anfrage aus den HTML-Dateien des Deployments
+ * ermittelt – keine zweite, manuell gepflegte Liste.
  *
- * Sitemap: jede HTML-Seite im Projekt, deren <link rel="canonical"> auf ihre
- * eigene Produktions-URL zeigt und die kein "noindex" trägt. Damit fallen
- * automatisch heraus: Danke-/Rechtsseiten mit noindex, Testvarianten
- * (index-A.html), Seiten mit Canonical auf eine andere URL und Seiten ohne
- * Canonical. Kein <lastmod>: ein zuverlässiges Änderungsdatum gibt es beim
- * Deployment nicht (Git-Historie ist dort flach).
+ * Sitemap: jede HTML-Seite, deren <link rel="canonical"> auf ihre eigene
+ * Produktions-URL zeigt und die kein "noindex" trägt. Damit fallen automatisch
+ * heraus: Danke-/Rechtsseiten mit noindex, Testvarianten (index-A.html), Seiten
+ * mit Canonical auf eine andere URL und Seiten ohne Canonical. Redirect-Quellen
+ * aus vercel.json werden ausgeschlossen. Kein <lastmod>: ein zuverlässiges
+ * Änderungsdatum steht im Deployment nicht zur Verfügung.
  *
  * robots.txt: Nur Produktion (VERCEL_ENV=production) erlaubt das Crawlen und
- * verweist auf die Sitemap. Preview- und lokale Builds sperren alles.
+ * verweist auf die Sitemap. Preview- und lokale Umgebungen sperren alles.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const BASE = "https://elevoniq.de";
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKIP_DIRS = new Set(["node_modules", "tests", "api", "assets", "scripts", ".git", ".claude", ".github", ".vercel"]);
 
 function walk(dir, out = []) {
@@ -36,7 +36,7 @@ function walk(dir, out = []) {
 }
 
 /** Öffentliche URL einer Datei: /a/b/index.html → /a/b/, /a/x.html → /a/x.html */
-export function urlPathFor(file, root = ROOT) {
+export function urlPathFor(file, root) {
   const rel = path.relative(root, file).split(path.sep).join("/");
   if (rel === "index.html") return "/";
   if (rel.endsWith("/index.html")) return "/" + rel.slice(0, -"index.html".length);
@@ -53,7 +53,7 @@ function redirectSources(root) {
 }
 
 /** Liste der Seiten für die Sitemap: [{ loc, file }] sortiert nach URL. */
-export function collectPages(root = ROOT) {
+export function collectPages(root) {
   const redirects = redirectSources(root);
   const pages = [];
   for (const file of walk(root)) {
@@ -92,12 +92,4 @@ export function buildRobots(env) {
     `Sitemap: ${BASE}/sitemap.xml`,
     "",
   ].join("\n");
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const env = process.env.VERCEL_ENV || "local";
-  const pages = collectPages();
-  fs.writeFileSync(path.join(ROOT, "sitemap.xml"), buildSitemap(pages));
-  fs.writeFileSync(path.join(ROOT, "robots.txt"), buildRobots(env));
-  console.log(`[build-seo] ${pages.length} URLs in sitemap.xml, robots.txt für "${env}"`);
 }
