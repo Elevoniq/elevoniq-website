@@ -64,3 +64,14 @@ test("interne Links im Inhalt zeigen auf existierende Seiten", () => {
   }
   for (const l of links) assert.ok(existsSync(new URL("." + l + "index.html", root)), `Seite existiert nicht: ${l}`);
 });
+
+test("fachlich freigegebene Formulierungen: keine absoluten Rechtsaussagen mehr", () => {
+  for (const bad of [/30\.000/, /§25|&#167;25/, /[Ss]eit 2023/, /Kein Versicherungsschutz/, /Persönliche Haftung/,
+    /Steuerberater/, /ohne eine eigene Bestandsaufnahme/, /ohne eigene Bestandsaufnahme/, /behördliche Anforderungen erfüllt/]) {
+    assert.doesNotMatch(html, bad, String(bad));
+  }
+  assert.match(html, /Gefährdeter Versicherungsschutz/);
+  assert.match(html, /Haftungsrisiko/);
+  assert.match(html, /mietrechtlich prüfen/);
+  assert.match(html, /TRBS 1115 Teil 1 ist eine technische Regel/);
+});
