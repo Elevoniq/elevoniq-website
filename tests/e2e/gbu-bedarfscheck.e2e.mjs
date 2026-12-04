@@ -180,3 +180,38 @@ test("mobil: kein horizontales Ueberlaufen, Ergebnis lesbar", async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("Einzelleistung Cybersecurity: Hinweis sichtbar, Leistung wird ans Formular uebergeben", async () => {
+  const { context, page, errors } = await open();
+  await page.locator(".js-gbu-check-start").click();
+  await pick(page, "Ja, innerhalb der letzten zwei Jahre");
+  await pick(page, "Nein.");
+  await pick(page, "Nein.");
+  assert.match(await q(page).textContent(), /Ergänzen Sie Ihre Cybersecurity-Bewertung/);
+  const text = await page.locator("#bedarfscheck").textContent();
+  assert.match(text, /Vorhandene Unterlagen können berücksichtigt werden/);
+  assert.match(text, /Preis wird nach Prüfung des Leistungsumfangs festgelegt/);
+  assert.doesNotMatch(text, /Zwei Leistungen\. Ein Termin/);
+  assert.equal(await page.locator("#bedarfscheck .gbu-check__cta").textContent(), "Cybersecurity anfragen");
+  if (SHOTS) await page.locator("#bedarfscheck").screenshot({ path: path.join(SHOTS, "desktop-ergebnis-C.png") });
+  await page.locator("#bedarfscheck .gbu-check__cta").click();
+  await page.waitForTimeout(500);
+  const msg = await page.locator('#anfragen [name="nachricht"]').inputValue();
+  assert.match(msg, /Empfohlene Leistung: Cybersecurity-Bewertung \(Einzelleistung\)/);
+  assert.match(await page.locator("#gbu-check-uebernahme").textContent(), /Cybersecurity-Bewertung \(Einzelleistung\)/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("Einzelleistung GBU: Button 'Gefährdungsbeurteilung anfragen'", async () => {
+  const { context, page } = await open({ width: 375, height: 812 });
+  await page.locator(".js-gbu-check-start").click();
+  await pick(page, "Nein.");
+  await pick(page, "Ja.");
+  await pick(page, "Nein.");
+  assert.equal(await page.locator("#bedarfscheck .gbu-check__cta").textContent(), "Gefährdungsbeurteilung anfragen");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 0);
+  if (SHOTS) await page.locator("#bedarfscheck").screenshot({ path: path.join(SHOTS, "mobil-ergebnis-D.png") });
+  await context.close();
+});

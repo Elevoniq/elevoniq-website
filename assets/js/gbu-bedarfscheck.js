@@ -124,7 +124,8 @@
     if (code === 'H') {
       service = combined
         ? 'Fachliche Überprüfung nach technischer Veränderung – Gefährdungsbeurteilung und Cybersecurity gemeinsam'
-        : 'Fachliche Überprüfung nach technischer Veränderung';
+        : 'Fachliche Überprüfung nach technischer Veränderung (Einzelleistung: '
+          + (isAction(needs.gbu) ? 'Gefährdungsbeurteilung' : 'Cybersecurity-Bewertung') + ')';
     }
 
     return {
@@ -159,20 +160,20 @@
     C: {
       title: 'Ergänzen Sie Ihre Cybersecurity-Bewertung.',
       text: 'Ihre vorhandene Gefährdungsbeurteilung kann nach fachlicher Prüfung weiterhin berücksichtigt werden. Wir empfehlen, die noch fehlende Bewertung der Cybergefährdungen zu ergänzen.',
-      button: 'Cybersecurity beauftragen', action: 'form', kind: 'single',
-      service: 'Cybersecurity-Bewertung (Ergänzung)'
+      button: 'Cybersecurity anfragen', action: 'form', kind: 'single',
+      service: 'Cybersecurity-Bewertung (Einzelleistung)'
     },
     D: {
       title: 'Lassen Sie Ihre Gefährdungsbeurteilung erstellen.',
       text: 'Ihre bereits vorhandene Cybersecurity-Bewertung kann nach fachlicher Prüfung in die weitere Bearbeitung einbezogen werden.',
-      button: 'Gefährdungsbeurteilung beauftragen', action: 'form', kind: 'single',
-      service: 'Gefährdungsbeurteilung (Erstellung)'
+      button: 'Gefährdungsbeurteilung anfragen', action: 'form', kind: 'single',
+      service: 'Gefährdungsbeurteilung (Einzelleistung, Erstellung)'
     },
     E: {
       title: 'Lassen Sie die Aktualität Ihrer Gefährdungsbeurteilung überprüfen.',
       text: 'Die letzte Überprüfung Ihrer Gefährdungsbeurteilung liegt länger als zwei Jahre zurück. Wir empfehlen eine fachliche Überprüfung und bei Bedarf eine Aktualisierung. Ihre vorhandene Cybersecurity-Bewertung berücksichtigen wir dabei.',
       button: 'Überprüfung veranlassen', action: 'form', kind: 'single',
-      service: 'Überprüfung der Gefährdungsbeurteilung'
+      service: 'Gefährdungsbeurteilung (Einzelleistung, Überprüfung/Aktualisierung)'
     },
     F: {
       title: 'Derzeit kein offensichtlicher Handlungsbedarf.',
@@ -193,6 +194,9 @@
       service: ''
     }
   };
+
+  // Hinweis bei Einzelleistungen (keine separaten Festpreise veröffentlicht)
+  var SINGLE_NOTE = 'Vorhandene Unterlagen können berücksichtigt werden. Der Preis wird nach Prüfung des Leistungsumfangs festgelegt.';
 
   // Text für das Nachrichtenfeld des Anfrageformulars
   var BLOCK_START = '--- Angaben aus dem GBU-Bedarfscheck ---';
@@ -225,7 +229,8 @@
     evaluate: evaluate,
     needsChangeQuestion: needsChangeQuestion,
     buildMessageBlock: buildMessageBlock,
-    mergeMessage: mergeMessage
+    mergeMessage: mergeMessage,
+    SINGLE_NOTE: SINGLE_NOTE
   };
 
   if (typeof document === 'undefined') return;
@@ -398,6 +403,13 @@
           el('p', { className: 'gbu-check__combo-title', text: 'Zwei Leistungen. Ein Termin. Weniger Aufwand.' }),
           cl,
           el('p', { className: 'gbu-check__combo-note', text: 'Wir bündeln die Termine, soweit es die Anlage und die Gegebenheiten vor Ort zulassen.' })
+        ]));
+      }
+
+      if (r.kind === 'single') {
+        parts.push(el('div', { className: 'gbu-check__details-box gbu-check__single-note' }, [
+          el('p', { className: 'gbu-check__details-title', text: 'Hinweis zur Einzelleistung' }),
+          el('p', { className: 'gbu-check__single-text', text: SINGLE_NOTE })
         ]));
       }
 

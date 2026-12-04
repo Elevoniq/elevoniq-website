@@ -137,3 +137,34 @@ test('Seite: Abschnitt unter dem Hero, Hero-Link verbunden, SEO unverändert', (
   assert.match(html, /keine gesetzliche Ablauffrist/);
   assert.match(html, /assets\/js\/gbu-bedarfscheck\.js/);
 });
+
+test('Einzelleistungen: Button-Texte, Leistungsbezeichnung, Kombileistung bei Bedarf an beiden', () => {
+  const c = B.evaluate({ gbu: 'current', cyber: 'no', change: 'no' });
+  assert.equal(c.code, 'C'); assert.equal(c.button, 'Cybersecurity anfragen');
+  assert.equal(c.kind, 'single'); assert.match(c.service, /Cybersecurity-Bewertung \(Einzelleistung\)/);
+  const d = B.evaluate({ gbu: 'missing', cyber: 'yes', change: 'no' });
+  assert.equal(d.code, 'D'); assert.equal(d.button, 'Gefährdungsbeurteilung anfragen');
+  assert.match(d.service, /Gefährdungsbeurteilung \(Einzelleistung/);
+  for (const a of allPaths()) {
+    const r = B.evaluate(a);
+    if (r.kind === 'single') assert.match(r.service, /Einzelleistung/, JSON.stringify(a));
+    if (r.kind === 'combined') assert.doesNotMatch(r.service, /Einzelleistung/, JSON.stringify(a));
+    if (r.code === 'A' || r.code === 'B') assert.equal(r.button, 'Jetzt Kombileistung beauftragen');
+    assert.equal(!!r.price, r.code === 'A'); // keine neuen Preise
+  }
+  const hSingle = B.evaluate({ gbu: 'unknown', cyber: 'yes', change: 'yes' });
+  assert.match(hSingle.service, /Einzelleistung: Cybersecurity-Bewertung/);
+  assert.match(B.SINGLE_NOTE, /Vorhandene Unterlagen können berücksichtigt werden/);
+  assert.match(B.SINGLE_NOTE, /Preis wird nach Prüfung des Leistungsumfangs festgelegt/);
+  assert.doesNotMatch(B.SINGLE_NOTE, /€/);
+});
+
+test('Seite: Hinweis unter der Preisbox, Preisbox unverändert', () => {
+  const html = readFileSync(new URL('../einzelleistungen/gefaehrdungsbeurteilung/index.html', import.meta.url), 'utf8');
+  const box = html.indexOf('class="price-box price-box--coral"');
+  const hint = html.indexOf('class="price-box-hint"');
+  const end = html.indexOf('</section>', box);
+  assert.ok(box > 0 && hint > box && hint < end);
+  assert.equal((html.match(/class="price-box[ "]/g) || []).length, 1);
+  assert.match(html, /<span class="price-row__value">im Paket enthalten<\/span>/);
+});
