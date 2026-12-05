@@ -1,0 +1,163 @@
+/**
+ * smart-flap/config.js — Zentrale Annahmen des SMART FLAP Quick Checks (V1)
+ * Seite: /laufende-betreuung/smart-flap/
+ *
+ * ALLE Zahlen, mit denen der Quick Check rechnet, stehen ausschließlich hier.
+ * Änderungen an Preisen, Energiepreis, Szenarien oder Emissionsfaktoren
+ * erfolgen nur in dieser Datei. Rechenlogik: energy.js (energetisch) und
+ * commercial.js (kaufmännisch), beide ohne eigene Zahlenwerte.
+ *
+ * Status V1: Das physikalische Energiemodell ist NICHT freigegeben
+ * (energy.modelReleased = false). Der Quick Check zeigt deshalb keine
+ * objektbezogene Einsparprognose, sondern eine Amortisations-Schwelle und
+ * ausdrücklich gekennzeichnete Rechenbeispiele.
+ *
+ * Fachliche Erläuterung und Freigabestatus: docs/smart-flap-quick-check.md
+ */
+(function (root) {
+  'use strict';
+
+  root.ElevonIQSmartFlapConfig = {
+    version: '2026-12-v1',
+
+    // ── Kaufmännische Parameter (VORLÄUFIGE Rechenannahmen, netto, je Anlage)
+    // Werden im Rechner ausdrücklich als vorläufig gekennzeichnet.
+    commercial: {
+      assumptionsProvisional: true,     // Kennzeichnung "vorläufige Rechenannahme" im Rechner
+      installationNet: 6490,            // "ab"-Preis Installation je Anlage (seit 05.12.2026, vorher 7.900 €)
+      feasibilityStudyNet: 1499,        // Machbarkeitsstudie
+      feasibilityCreditedOnInstallation: true, // Anrechnung bei Installationsauftrag
+      // Laufende Betreuung je Jahr. Kaufmännisch NICHT bestätigt (F-13): Website
+      // bisher 399 €, interne Wartungsvertragsvorlage 08/2026 Beispielkalkulation
+      // 449 €. Leistungsumfang (ELEVATOR LIVE, CO₂-Reporting) offen. Wird auf der
+      // Seite nicht als Preis veröffentlicht, nur im Rechner als vorläufige Annahme.
+      annualServiceNet: 399,
+      annualMaintenanceSavingsNet: 0,   // zusätzliche Wartungseinsparungen (Standard 0)
+      defaultEnergyPriceEurPerKWh: 0.16,// Beispiel-Energiepreis, vom Nutzer änderbar
+      energyPriceMinEurPerKWh: 0.01,    // Plausibilitätsgrenzen für Eingaben
+      energyPriceMaxEurPerKWh: 1.5,
+      paybackHorizonsYears: [3, 4, 5, 10, 15], // Horizonte für die Schwellenberechnung
+      targetPaybackYears: [3, 4],       // wirtschaftliches Zielszenario (keine Garantie)
+      paybackDisplayCapYears: 30        // darüber: "mehr als 30 Jahre"
+    },
+
+    // ── Energetische Modellkomponente ─────────────────────────────────
+    energy: {
+      // Solange false: keine objektbezogene Prognose, keine Koeffizienten.
+      modelReleased: false,
+      // Platzhalter für das spätere, freigegebene Modell. Erwartete Form:
+      // { id, version, approvedBy, approvedAt, estimate: function (input) {
+      //     return { savedFinalEnergyKWh: { low, high } } } }
+      model: null,
+
+      // Parameter für das zukünftige Energiemodell (zentral, noch NICHT genutzt).
+      // Schachtkopf, Schachtgrube und wirksame Auftriebshöhe sind getrennt zu
+      // behandeln; Klappenöffnungszeiten sind unvalidierte Szenarioannahmen und
+      // keine Vorgaben für die sicherheitstechnische Steuerung.
+      modelParameters: {
+        doorGapAreaPerStopM2: { upToKg: 1000, valueM2: 0.029, source: 'ifeu-Modellansatz' },
+        doorGapAreaAboveLimitM2: null,          // > 1.000 kg: noch nicht validiert
+        gravityMS2: 9.81,
+        airVolumetricHeatCapacityKJm3K: 1.23,
+        referenceDeltaTK: 10,                   // interne Vergleichsberechnungen
+        flapClosedShare: { conservative: 0.80, base: 0.90, optimistic: 0.95 },
+        heatingEfficiencyExample: 0.85,         // konventionelle Heizsysteme
+        climateData: { source: 'DWD, regionale stündliche Klimadaten', released: false }
+      },
+
+      // Rechenbeispiele: frei gewählte, runde Einsparmengen an ENDENERGIE
+      // je Anlage und Jahr. Keine Mess- oder Prognosewerte. Sie zeigen nur,
+      // wie sich unterschiedliche Einsparungen kaufmännisch auswirken würden.
+      exampleScenarios: [
+        { id: 'S1', label: 'Rechenbeispiel A', savedFinalEnergyKWh: 4000 },
+        { id: 'S2', label: 'Rechenbeispiel B', savedFinalEnergyKWh: 8000 },
+        { id: 'S3', label: 'Rechenbeispiel C', savedFinalEnergyKWh: 12000 },
+        { id: 'S4', label: 'Rechenbeispiel D', savedFinalEnergyKWh: 16000 },
+        { id: 'S5', label: 'Rechenbeispiel E', savedFinalEnergyKWh: 25000 }
+      ],
+
+      // Dokumentierte Referenzfälle. Angezeigt werden nur Einträge mit
+      // approved: true. Pflichtangaben: Quelle, Objektart, Messzeitraum,
+      // Bezugsgröße (Endenergie) und Messmethode.
+      referenceCases: [
+        {
+          id: 'R1',
+          approved: false, // Freigabe offen, siehe docs (F-01)
+          label: 'Feldstudie GWH / EBZ Business School (2023)',
+          summary: 'Reduktion des Gesamtenergiebedarfs um 7,5 % im untersuchten Objekt',
+          quantity: 'Gesamtenergiebedarf (Bezugsgröße zu klären)',
+          source: 'Studie GWH, Simplifa, EBZ Business School, 2023'
+        }
+      ]
+    },
+
+    // ── Gebäude- und Schachtparameter (vorläufige ElevonIQ-Modellannahmen) ──
+    // Spezifikation vom 05.12.2026. Werden aus den Kundenangaben automatisch
+    // abgeleitet und mit der Anfrage übermittelt (getrennt von Kundenangaben).
+    // Keine statistisch validierten Durchschnittswerte des deutschen Bestands.
+    building: {
+      // Referenz-Schachtmaße nach Tragfähigkeit (m). Abgeleitet aus
+      // Herstellerplanungsunterlagen und AMEV-Planungsempfehlungen.
+      // Grundfläche = Breite × Tiefe (wird berechnet, nicht gespeichert).
+      shaftSizesByCapacity: [
+        { key: '300_320', label: '300–320 kg', maxKg: 320, widthM: 1.40, depthM: 1.35 },
+        { key: '450', label: '450 kg', maxKg: 450, widthM: 1.55, depthM: 1.55 },
+        { key: '630', label: '630 kg', maxKg: 630, widthM: 1.65, depthM: 1.75 },
+        { key: '800', label: '800 kg', maxKg: 800, widthM: 1.90, depthM: 1.80 },
+        { key: '1000', label: '1.000 kg', maxKg: 1000, widthM: 1.80, depthM: 2.35 },
+        { key: '1250_1275', label: '1.250–1.275 kg', maxKg: 1275, widthM: 1.90, depthM: 2.65 },
+        { key: '1600', label: '1.600 kg', maxKg: 1600, widthM: 2.15, depthM: 2.70 },
+        { key: '2000', label: '2.000 kg', maxKg: 2000, widthM: 2.40, depthM: 3.20 },
+        { key: '2500', label: '2.500 kg', maxKg: 2500, widthM: 2.80, depthM: 3.20 },
+        { key: '3000', label: '3.000 kg', maxKg: 3000, widthM: 2.96, depthM: 3.15 },
+        { key: '3500', label: '3.500 kg', maxKg: 3500, widthM: 3.01, depthM: 3.40 }
+      ],
+      defaultCapacityKey: '630',        // Modellannahme bei unbekannter Tragfähigkeit
+      shaftsPerElevator: 1,             // Standard: Schächte = Aufzüge (gemeinsame Schächte in der Detailberatung)
+      // Freier Mindestöffnungsquerschnitt je Schacht = max(minAreaM2, Grundfläche × ratio)
+      minOpening: {
+        ratio: 0.025,
+        minAreaM2: 0.10,
+        source: '§ 39 Abs. 3 Musterbauordnung; maßgeblich sind die jeweilige Landesbauordnung und die konkreten baulichen Anforderungen'
+      },
+      // Geschosshöhe (m) und Modell-Innentemperatur (°C) der für den Wärmeverlust
+      // relevanten Gebäudebereiche. Temperaturen Wohnen/Büro/Krankenhaus nach
+      // ifeu-Studie Aufzugsschachtbelüftung (30.06.2021), übrige ergänzende Annahmen.
+      profiles: {
+        wohnen:   { label: 'Wohngebäude', floorHeightM: 2.90, indoorTempC: 15, tempSource: 'ifeu 2021' },
+        buero:    { label: 'Bürogebäude', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'ifeu 2021' },
+        hotel:    { label: 'Hotel', floorHeightM: 3.20, indoorTempC: 20, tempSource: 'Modellannahme' },
+        klinik:   { label: 'Krankenhaus', floorHeightM: 4.00, indoorTempC: 22, tempSource: 'ifeu 2021' },
+        handel:   { label: 'Handel/Einkaufszentrum', floorHeightM: 4.50, indoorTempC: 19, tempSource: 'Modellannahme' },
+        sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme' }
+      },
+      defaultProfileKey: 'sonstige',    // bei unbekanntem Gebäudetyp
+      // Haltestellen werden mangels Angabe den Geschossen gleichgesetzt (dokumentierte Annahme).
+      stopsEqualFloorsAssumption: true
+    },
+
+    // ── CO₂ (nur bei bekanntem Energieträger) ─────────────────────────
+    // Emissionsfaktoren in g CO₂-Äquivalent je kWh ENDENERGIE.
+    // Quelle: Gebäudeenergiegesetz (GEG), Anlage 9. Fachliche Bestätigung
+    // vor Livegang: siehe docs (F-14). null = kein Faktor → keine CO₂-Angabe.
+    co2: {
+      source: 'GEG, Anlage 9 (Emissionsfaktoren bezogen auf Endenergie)',
+      carriers: {
+        erdgas:     { label: 'Erdgas', gPerKWh: 240 },
+        heizoel:    { label: 'Heizöl', gPerKWh: 310 },
+        fluessiggas:{ label: 'Flüssiggas', gPerKWh: 270 },
+        strom:      { label: 'Strom (Netzbezug, z. B. Wärmepumpe)', gPerKWh: 560 },
+        fernwaerme: { label: 'Fernwärme', gPerKWh: null }, // objektabhängig
+        sonstige:   { label: 'Sonstiger Energieträger', gPerKWh: null },
+        unbekannt:  { label: 'Weiß ich nicht', gPerKWh: null }
+      }
+    },
+
+    // ── Eingabegrenzen ────────────────────────────────────────────────
+    limits: {
+      floorsMin: 1, floorsMax: 80,
+      elevatorsMin: 1, elevatorsMax: 200,
+      heatingCostsMaxEur: 50000000
+    }
+  };
+})(typeof window !== 'undefined' ? window : this);

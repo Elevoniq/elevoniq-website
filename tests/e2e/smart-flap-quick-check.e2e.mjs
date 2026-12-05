@@ -1,0 +1,373 @@
+// Browser-Test: SMART FLAP Quick Check V1 und Lead-Tracking (/laufende-betreuung/smart-flap/).
+// Ausfuehren: `npm run test:e2e`. Eigener statischer Server, System-Chrome, /api/contact simuliert,
+// fremde Hosts blockiert (gtag.js durch lokalen Stellvertreter ersetzt). Es wird nichts verschickt.
+// Mit SCREENSHOT_DIR=/pfad werden Screenshots (mobil/desktop) abgelegt.
+import { test, describe, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PAGE = "/laufende-betreuung/smart-flap/";
+const SHOTS = process.env.SCREENSHOT_DIR;
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2",
+};
+
+function startServer() {
+  const server = http.createServer((req, res) => {
+    let file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    if (!file.startsWith(root)) return res.writeHead(403).end();
+    try {
+      if (fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+      res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream" });
+      res.end(fs.readFileSync(file));
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  return new Promise((r) => server.listen(0, "127.0.0.1", () => r(server)));
+}
+
+let server, baseUrl, browser;
+before(async () => {
+  server = await startServer();
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const { chromium } = await import("playwright-core");
+  const opts = { headless: true };
+  if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH;
+  else opts.channel = "chrome";
+  browser = await chromium.launch(opts);
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((r) => (server ? server.close(r) : r()));
+});
+
+// dataLayer-Events in sessionStorage spiegeln (überstehen die Weiterleitung auf /danke/)
+const MIRROR = () => {
+  const dl = [];
+  const origPush = Array.prototype.push;
+  dl.push = function () {
+    for (const a of arguments) {
+      try {
+        if (a && a[0] === "event") {
+          const log = JSON.parse(sessionStorage.getItem("__ev") || "[]");
+          const params = {};
+          for (const k in a[2] || {}) params[k] = typeof a[2][k] === "function" ? "[fn]" : a[2][k];
+          log.push({ name: a[1], params });
+          sessionStorage.setItem("__ev", JSON.stringify(log));
+        }
+      } catch {}
+    }
+    return origPush.apply(this, arguments);
+  };
+  window.dataLayer = dl;
+};
+const FAKE_GTAG = `(function(){var dl=window.dataLayer=window.dataLayer||[];
+function h(a){if(a&&a[0]==='event'&&a[2]&&typeof a[2].event_callback==='function'){setTimeout(a[2].event_callback,20);}}
+for(var i=0;i<dl.length;i++)h(dl[i]);var p=dl.push;dl.push=function(){for(var j=0;j<arguments.length;j++)h(arguments[j]);return p.apply(this,arguments);};})();`;
+
+async function session({ consent, apiStatus = 200, viewport = { width: 1280, height: 900 } }) {
+  const context = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce", viewport });
+  const local = new URL(baseUrl).host;
+  const s = { apiCalls: 0, bodies: [], google: 0, errors: [] };
+  await context.addInitScript(MIRROR);
+  await context.route("**/*", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.host === local && u.pathname === "/api/contact") {
+      s.apiCalls++;
+      s.bodies.push(route.request().postData() || "");
+      return route.fulfill({ status: apiStatus, contentType: "application/json", body: JSON.stringify(apiStatus === 200 ? { ok: true } : { error: "Testfehler" }) });
+    }
+    if (u.host === local || u.protocol === "data:") return route.continue();
+    if (/google/.test(u.hostname)) s.google++;
+    if (u.hostname === "www.googletagmanager.com" && u.pathname === "/gtag/js") {
+      return route.fulfill({ status: 200, contentType: "text/javascript", body: FAKE_GTAG });
+    }
+    return route.abort();
+  });
+  s.page = await context.newPage();
+  s.page.on("pageerror", (e) => s.errors.push(e.message));
+  s.open = async () => {
+    await s.page.goto(baseUrl + PAGE, { waitUntil: "domcontentloaded" });
+    await s.page.waitForTimeout(150);
+    if (consent === "accept") await s.page.click("#cookie-accept");
+    if (consent === "decline") await s.page.click("#cookie-decline");
+    await s.page.waitForTimeout(150);
+  };
+  s.events = async () => JSON.parse((await s.page.evaluate(() => sessionStorage.getItem("__ev"))) || "[]");
+  s.close = () => context.close();
+  return s;
+}
+
+async function runCheck(page, { optional = true } = {}) {
+  await page.click('.cta-row a[href="#quick-check"] >> nth=0');
+  await page.click(".js-sf-check-start");
+  await page.click('.sf-check__option[data-value="buero"]');
+  await page.fill(".sf-check__input", "8");
+  await page.click(".sf-check__next");
+  await page.fill(".sf-check__input", "1");
+  await page.click(".sf-check__next");
+  await page.fill(".sf-check__input", "80331");
+  await page.click(".sf-check__next");
+  await page.click('.sf-check__option[data-value="gemischt"]');
+  if (optional) {
+    await page.locator(".sf-check__optional .sf-check__input").nth(0).fill("60.000");
+    await page.selectOption(".sf-check__optional select >> nth=0", "erdgas");
+    await page.selectOption('.sf-check__optional select[name="capacity"]', "1000");
+    await page.selectOption('.sf-check__optional select[name="ventilation"]', "nein");
+    await page.click('.sf-check__optional button[type="submit"]');
+  } else {
+    await page.click("text=Ohne weitere Angaben zum Ergebnis");
+  }
+  await page.waitForSelector(".sf-check__step--result");
+}
+
+describe("SMART FLAP Quick Check", { concurrency: true }, () => {
+  test("Schnellstart unter dem Hero: Auswahl übernommen, weiter mit Frage 2, einmal scrollen, Herkunft bis zum Lead", async () => {
+    const s = await session({ consent: "accept" });
+    await s.open();
+    const p = s.page;
+    const y0 = await p.evaluate(() => scrollY);
+    await p.click('.js-sf-entry[data-value="hotel"]');
+    // warten, bis die (ggf. weiche) Scrollbewegung zum Rechner abgeschlossen ist
+    let y1 = -1;
+    for (let i = 0; i < 40; i++) {
+      await p.waitForTimeout(100);
+      const y = await p.evaluate(() => scrollY);
+      if (y === y1) break;
+      y1 = y;
+    }
+    assert.ok(y1 > y0 + 500, "einmal zum Rechner gescrollt");
+    assert.match(await p.locator(".sf-check__progress-text").innerText(), /Frage 2 von 5/);
+    assert.ok(await p.locator(".sf-check__card").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }), "Rechner sichtbar");
+    // danach kein Springen zwischen den Fragen
+    for (const v of ["6", "1", "10115"]) {
+      await p.fill(".sf-check__input", v);
+      await p.keyboard.press("Enter");
+      await p.waitForTimeout(250);
+      assert.equal(await p.evaluate(() => scrollY), y1, "Scrollposition bleibt");
+    }
+    await p.locator('.sf-check__option[data-value="vermietung"]').evaluate((b) => b.click());
+    await p.waitForTimeout(250);
+    assert.equal(await p.evaluate(() => scrollY), y1);
+    // Zurück bis Frage 2 möglich, Gebäudetyp bleibt (keine doppelte Eingabe)
+    await p.evaluate(() => document.querySelector(".sf-check__skip").click()); // ohne weitere Angaben
+    await p.waitForSelector(".sf-check__step--result");
+    await p.click(".sf-check__cta");
+    await p.waitForTimeout(500);
+    assert.match(await p.inputValue('[name="quick_check"]'), /Gebäudetyp: Hotel[\s\S]*/);
+    assert.match(await p.inputValue('[name="quick_check"]'), /Einstieg: Schnellstart unter dem Hero/);
+    // erneuter Klick im Hero-Einstieg erzeugt keinen zweiten Start
+    await p.fill('.js-contact-form [name="name"]', "Test Person");
+    await p.fill('.js-contact-form [name="email"]', "test@example.com");
+    await p.click(".js-contact-submit");
+    await p.waitForURL(/\/danke\//, { timeout: 5000 });
+    const ev = await s.events();
+    const by = (n) => ev.filter((e) => e.name === n);
+    assert.equal(by("smart_flap_check_start").length, 1);
+    assert.deepEqual(by("smart_flap_check_start")[0].params, { entry_point: "hero" });
+    assert.equal(by("smart_flap_check_complete").length, 1);
+    assert.equal(by("smart_flap_check_complete")[0].params.entry_point, "hero");
+    assert.equal(by("smart_flap_check_complete")[0].params.gebaeudetyp, "hotel");
+    assert.equal(by("smart_flap_result_cta_click").length, 1);
+    assert.equal(by("smart_flap_lead_submit").length, 1);
+    assert.deepEqual(by("smart_flap_lead_submit")[0].params, { quelle: "quick_check", entry_point: "hero" });
+    assert.equal(by("form_submit_kontakt").length, 1);
+    await s.close();
+  });
+
+  test("Schnellstart mehrfach geklickt: ein Start-Ereignis, Rechner bleibt eine Instanz", async () => {
+    const s = await session({ consent: "accept" });
+    await s.open();
+    await s.page.click('.js-sf-entry[data-value="wohnen"]');
+    await s.page.waitForTimeout(300);
+    await s.page.evaluate(() => document.querySelector('.js-sf-entry[data-value="buero"]').click());
+    await s.page.click(".sf-check__back");
+    assert.equal(await s.page.locator('.sf-check__option.is-selected').getAttribute("data-value"), "buero");
+    assert.equal(await s.page.locator(".js-sf-check-panel").count(), 1);
+    assert.equal((await s.events()).filter((e) => e.name === "smart_flap_check_start").length, 1);
+    await s.close();
+  });
+
+  test("Mobil: Schnellstart mit drei Optionen je Zeile", async () => {
+    const s = await session({ consent: "decline", viewport: { width: 390, height: 780 } });
+    await s.open();
+    const tops = await s.page.locator(".js-sf-entry").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    assert.equal(new Set(tops).size, 2, "zwei Zeilen");
+    assert.equal(tops.filter((t) => t === tops[0]).length, 3);
+    const h = await s.page.locator(".sf-entry").evaluate((e) => e.getBoundingClientRect().height);
+    assert.ok(h < 250, `Höhe ${h}px`);
+    if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, "smart-flap-mobil-schnellstart.png") });
+    await s.close();
+  });
+
+  test("Desktop: Illustration nebeneinander, oberhalb des Rechners", async () => {
+    const s = await session({ consent: "decline" });
+    await s.open();
+    const boxes = await s.page.locator(".sf-illu__panel").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left }; }));
+    assert.equal(boxes.length, 2);
+    assert.ok(Math.abs(boxes[0].top - boxes[1].top) < 2 && boxes[1].left > boxes[0].left, "nebeneinander");
+    const figTop = await s.page.locator(".sf-illu").evaluate((e) => e.getBoundingClientRect().top + scrollY);
+    const cardTop = await s.page.locator(".sf-check__card").evaluate((e) => e.getBoundingClientRect().top + scrollY);
+    assert.ok(figTop < cardTop);
+    await s.close();
+  });
+
+  test("mit Einwilligung: Events in Reihenfolge, ohne PLZ/PII, Lead erst nach Server-Erfolg, genau einmal", async () => {
+    const s = await session({ consent: "accept" });
+    await s.open();
+    await runCheck(s.page);
+    const resultText = await s.page.locator(".sf-check__step--result").innerText();
+    assert.match(resultText, /Rechenbeispiel – keine Prognose/);
+    assert.match(resultText, /Ab welcher Ersparnis rechnet sich die Investition/);
+    assert.match(resultText, /3 Jahren · Zielszenario/);
+    assert.match(resultText, /wirtschaftliches Zielszenario, keine Garantie/);
+    assert.match(resultText, /25\.000 kWh/);
+    assert.match(resultText, /Anteil Ihrer Energiekosten/);
+    assert.match(resultText, /vorläufige Rechenannahmen/i);
+    assert.match(resultText, /CO₂ pro Jahr/);
+    assert.doesNotMatch(resultText, /garantiert|NaN|undefined/);
+
+    await s.page.click(".sf-check__cta");
+    await s.page.waitForTimeout(500);
+    const qc = await s.page.inputValue('[name="quick_check"]');
+    assert.match(qc, /Gebäudetyp: Büro/);
+    assert.match(qc, /PLZ: 80331/);
+    assert.match(qc, /\[A\] KUNDENANGABEN[\s\S]*Tragfähigkeit: 1\.000 kg[\s\S]*\[B\] MODELLANNAHMEN[\s\S]*Freier Mindestöffnungsquerschnitt je Schacht: 0,106 m²/);
+    assert.equal(await s.page.inputValue('[name="anzahl_aufzuege"]'), "1");
+    assert.equal(await s.page.inputValue('[name="standort"]'), "80331");
+    assert.ok(await s.page.locator("#sf-check-uebernahme").isVisible());
+
+    // vor dem Absenden: kein Lead-Event
+    assert.ok(!(await s.events()).some((e) => e.name === "smart_flap_lead_submit"));
+
+    await s.page.fill('.js-contact-form [name="name"]', "Test Person");
+    await s.page.fill('.js-contact-form [name="email"]', "test@example.com");
+    await s.page.fill('.js-contact-form [name="unternehmen"]', "Muster GmbH");
+    const btn = s.page.locator(".js-contact-submit");
+    await btn.click();
+    await btn.click({ force: true }).catch(() => {});
+    await s.page.waitForURL(/\/danke\/\?produkt=smart-flap$/, { timeout: 5000 });
+    assert.equal(s.apiCalls, 1);
+    assert.match(s.bodies[0], /name="quick_check"[\s\S]*PLZ: 80331/);
+    assert.match(s.bodies[0], /name="quick_check"[\s\S]*Vorläufige Rechenannahmen/);
+    assert.match(s.bodies[0], /name="unternehmen"\r?\n\r?\nMuster GmbH/);
+
+    const ev = await s.events();
+    const names = ev.map((e) => e.name);
+    assert.deepEqual(names.filter((n) => n.startsWith("smart_flap_")),
+      ["smart_flap_check_start", "smart_flap_check_complete", "smart_flap_result_cta_click", "smart_flap_lead_submit"]);
+    assert.equal(names.filter((n) => n === "form_submit_kontakt").length, 1);
+    assert.equal(ev.find((e) => e.name === "smart_flap_lead_submit").params.quelle, "quick_check");
+    assert.deepEqual(ev.find((e) => e.name === "smart_flap_check_complete").params, { gebaeudetyp: "buero", nutzung: "gemischt", aufzuege: "1", entry_point: "calculator" });
+    assert.deepEqual(ev.find((e) => e.name === "smart_flap_check_start").params, { entry_point: "calculator" });
+    assert.equal(ev.find((e) => e.name === "smart_flap_lead_submit").params.entry_point, "calculator");
+    assert.doesNotMatch(JSON.stringify(ev), /80331|Test Person|test@example\.com|60\.000|60000|Muster GmbH/);
+    assert.deepEqual(s.errors, []);
+    await s.close();
+  });
+
+  test("ohne Einwilligung: Check funktioniert, keine Events, keine Anfrage an Google", async () => {
+    const s = await session({ consent: "decline" });
+    await s.open();
+    await runCheck(s.page, { optional: false });
+    await s.page.click(".sf-check__cta");
+    assert.deepEqual(await s.events(), []);
+    assert.equal(s.google, 0);
+    await s.close();
+  });
+
+  test("fehlgeschlagene Übermittlung: kein Lead-Event, keine Weiterleitung", async () => {
+    const s = await session({ consent: "accept", apiStatus: 500 });
+    await s.open();
+    await s.page.fill('.js-contact-form [name="name"]', "Test Person");
+    await s.page.fill('.js-contact-form [name="email"]', "test@example.com");
+    await s.page.click(".js-contact-submit");
+    await s.page.waitForTimeout(600);
+    assert.match(s.page.url(), /smart-flap\/$/);
+    const ev = await s.events();
+    assert.ok(!ev.some((e) => e.name === "smart_flap_lead_submit" || e.name === "form_submit_kontakt"));
+    await s.close();
+  });
+
+  test("Direktanfrage ohne Quick Check: nur Name und E-Mail nötig, Lead mit quelle=formular", async () => {
+    const s = await session({ consent: "accept" });
+    await s.open();
+    await s.page.fill('.js-contact-form [name="name"]', "Test Person");
+    await s.page.fill('.js-contact-form [name="email"]', "test@example.com");
+    await s.page.click(".js-contact-submit");
+    await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
+    const lead = (await s.events()).filter((e) => e.name === "smart_flap_lead_submit");
+    assert.equal(lead.length, 1);
+    assert.equal(lead[0].params.quelle, "formular");
+    await s.close();
+  });
+
+  test("Tastatur, Überspringen, Fehlermeldung, Zurück mit erhaltenen Angaben", async () => {
+    const s = await session({ consent: "decline" });
+    await s.open();
+    const p = s.page;
+    await p.focus(".js-sf-check-start");
+    await p.keyboard.press("Enter");
+    // Fokus liegt auf der Frage; per Tab zur ersten Option und Enter
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Enter");
+    assert.match(await p.locator(".sf-check__progress-text").innerText(), /Frage 2 von 5/);
+    assert.equal(await p.evaluate(() => document.activeElement.className), "sf-check__input");
+    // Geschosse überspringen
+    await p.click("text=Weiß ich nicht, überspringen");
+    // Aufzüge: ungültig → Meldung, Fokus bleibt
+    await p.fill(".sf-check__input", "0");
+    await p.keyboard.press("Enter");
+    const err = p.locator(".sf-check__error");
+    assert.ok(await err.isVisible());
+    assert.match(await err.innerText(), /zwischen 1 und 200/);
+    await p.fill(".sf-check__input", "3");
+    await p.keyboard.press("Enter");
+    // Zurück: Wert 3 bleibt erhalten
+    await p.click(".sf-check__back");
+    assert.equal(await p.inputValue(".sf-check__input"), "3");
+    await p.keyboard.press("Enter");
+    await p.click("text=Überspringen");
+    await p.click('.sf-check__option[data-value="eigen"]');
+    await p.click("text=Ohne weitere Angaben zum Ergebnis");
+    const t = await p.locator(".sf-check__step--result").innerText();
+    assert.match(t, /Werte je Anlage/);
+    assert.match(t, /nicht pauschal/);
+    // Neustart
+    await p.click("text=Check neu starten");
+    assert.match(await p.locator(".sf-check__progress-text").innerText(), /Frage 1 von 5/);
+    await s.close();
+  });
+
+  test("Mobil (360 px): kein horizontales Scrollen, Energiepreis änderbar", async () => {
+    const s = await session({ consent: "decline", viewport: { width: 360, height: 780 } });
+    await s.open();
+    // Illustration: untereinander, ohne Überlauf
+    const panels = await s.page.locator(".sf-illu__panel").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    assert.equal(panels.length, 2);
+    assert.ok(panels[1] > panels[0] + 200, "Panels untereinander");
+    if (SHOTS) await s.page.locator(".sf-illu").screenshot({ path: path.join(SHOTS, "smart-flap-mobil-illustration.png") });
+    if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, "smart-flap-mobil-hero.png") });
+    await runCheck(s.page);
+    const overflow = await s.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(overflow <= 0, `horizontaler Überlauf ${overflow}px`);
+    const before = await s.page.locator(".sf-check__calc").innerText();
+    await s.page.click(".sf-check__assumptions summary");
+    await s.page.fill(".sf-check__input--price", "0,30");
+    await s.page.locator(".sf-check__input--price").press("Tab");
+    await s.page.waitForTimeout(100);
+    const after = await s.page.locator(".sf-check__calc").innerText();
+    assert.notEqual(before, after);
+    assert.match(await s.page.locator(".sf-check__assumptions").innerText(), /0,30 €\/kWh \(Ihre Angabe\)/);
+    // CTA ist ohne Aufklappen sichtbar erreichbar
+    assert.ok(await s.page.locator(".sf-check__cta").isVisible());
+    if (SHOTS) await s.page.locator(".sf-check__card").screenshot({ path: path.join(SHOTS, "smart-flap-mobil-ergebnis.png") });
+    await s.close();
+  });
+});

@@ -79,15 +79,23 @@ describe("Pflichtfelder auf allen Seiten mit gemeinsamem Anfrageformular", { con
       await page.waitForTimeout(150);
       assert.equal(apiCalls, 0, "leeres Formular darf nicht gesendet werden");
       const msg = await form.locator(".js-contact-status").textContent();
-      assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail, Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger/);
-      assert.equal(await form.locator('[aria-invalid="true"]').count(), 5);
+      // SMART FLAP ist eine Beratungsanfrage: nur Name und E-Mail sind Pflicht
+      const contactOnly = p === "/laufende-betreuung/smart-flap/";
+      if (contactOnly) {
+        assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail\./);
+        assert.equal(await form.locator('[aria-invalid="true"]').count(), 2);
+      } else {
+        assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail, Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger/);
+        assert.equal(await form.locator('[aria-invalid="true"]').count(), 5);
+      }
       assert.equal(await page.evaluate(() => document.activeElement.name), "name");
       // Optionale Felder werden nie markiert
       assert.equal(await form.locator('[name="telefon"][aria-invalid]').count(), 0);
 
       // Falsche E-Mail
       for (const [n, v] of [["name", "Test"], ["email", "keine-mail"], ["anzahl_aufzuege", "1"], ["standort", "Teststr. 1"], ["leistungsempfaenger", "Test GmbH"]]) {
-        await form.locator(`[name="${n}"]`).fill(v);
+        const f = form.locator(`[name="${n}"]`);
+        if (await f.count()) await f.fill(v);
       }
       assert.equal(await form.locator('[aria-invalid="true"]').count(), 1, "Markierung verschwindet beim Ausfuellen");
       await submit.click();

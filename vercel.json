@@ -71,6 +71,11 @@
       "permanent": true
     },
     {
+      "source": "/assets/downloads/smartflap-2pager.pdf",
+      "destination": "/laufende-betreuung/smart-flap/",
+      "permanent": false
+    },
+    {
       "source": "/datenschutzerklaerung{/}?",
       "destination": "/datenschutz/",
       "permanent": true
