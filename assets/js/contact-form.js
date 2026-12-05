@@ -61,6 +61,12 @@
           if (result.ok) {
             sent = true;
             var produkt = (form.querySelector('[name="produkt"]') || {}).value || '';
+            // SMART FLAP: zusätzliches Lead-Event, erst nach erfolgreicher Server-Antwort,
+            // genau einmal (sent-Sperre oben). Keine personenbezogenen Daten.
+            if (produkt === 'smart-flap') {
+              var qc = form.querySelector('[name="quick_check"]');
+              pushEvent('smart_flap_lead_submit', { quelle: qc && qc.value ? 'quick_check' : 'formular' });
+            }
             // GA4-Event — nur nach Analytics-Consent, nur Produkt-Kennung (keine personenbezogenen Daten).
             // Weiterleitung erst, wenn das Event übergeben ist (max. 2 s), sonst geht es beim Seitenwechsel verloren.
             trackEvent('form_submit_kontakt', { produkt: produkt }, function () {
@@ -199,6 +205,15 @@
     } catch (e) {
       finish();
     }
+  }
+
+  /** Einzelnes GA4-Event ohne Callback (nur mit Analytics-Consent). */
+  function pushEvent(name, params) {
+    try {
+      if (!window.elevoniqConsent || !window.elevoniqConsent.hasAnalytics()) return;
+      window.dataLayer = window.dataLayer || [];
+      (function () { window.dataLayer.push(arguments); })('event', name, params || {});
+    } catch (e) { /* ignorieren */ }
   }
 
   // ──────────────────────────────────────────────────────────────

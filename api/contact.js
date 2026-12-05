@@ -25,6 +25,11 @@ const ALLOWED_PRODUCTS = [
   'sonstiges',
 ];
 
+// Produkte, deren Anfrage eine Beratungsanfrage ist: nur Name und E-Mail sind Pflicht
+const CONTACT_ONLY_PRODUCTS = ['sonstiges', 'smart-flap'];
+
+const QUICK_CHECK_MAX = 4000; // Übergabetext des SMART FLAP Quick Checks
+
 const RATE_LIMIT = 5;              // max. Anfragen pro IP pro Fenster
 const RATE_LIMIT_WINDOW_S = 3_600; // 60 Minuten
 
@@ -65,6 +70,7 @@ function buildMailBody(fields) {
     fields.baujahr ? `Baujahr Aufzug(e): ${fields.baujahr}` : null,
     fields.vertragsende ? `Aktuelles Vertragsende: ${fields.vertragsende}` : null,
     fields.nachricht ? `\nNachricht:\n${fields.nachricht}` : null,
+    fields.quick_check ? `\nAngaben aus dem SMART FLAP Quick Check (vom Interessenten übernommen, keine Prognose):\n${fields.quick_check}` : null,
   ].filter(Boolean);
   return lines.join('\n');
 }
@@ -168,6 +174,8 @@ export default async function handler(request) {
     baujahr:             (formData.get('baujahr') || '').trim(),             // nur Modernisierung
     vertragsende:        (formData.get('vertragsende') || '').trim(),        // nur Wartungsvertrag ausschreiben
     nachricht:           (formData.get('nachricht') || '').trim(),
+    // Übergabe aus dem SMART FLAP Quick Check (Steuerzeichen außer Zeilenumbruch entfernen)
+    quick_check:         (formData.get('quick_check') || '').replace(/\r\n?/g, '\n').replace(/[^\S\n ]|[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim(),
   };
 
   // Produkt-Allowlist
@@ -185,7 +193,7 @@ export default async function handler(request) {
   }
 
   // Weitere Pflichtfelder der Anfrageformulare (auf allen Seiten mit * markiert)
-  if (raw.produkt !== 'sonstiges') {
+  if (!CONTACT_ONLY_PRODUCTS.includes(raw.produkt)) {
     const missing = [];
     if (!raw.anzahl_aufzuege) missing.push('Anzahl Aufzüge');
     if (!raw.standort) missing.push('Standort der Anlage(n)');
@@ -199,11 +207,12 @@ export default async function handler(request) {
   if (raw.name.length > 200 || raw.email.length > 254 || raw.nachricht.length > 5000
     || raw.telefon.length > 100 || raw.anzahl_aufzuege.length > 100 || raw.standort.length > 500
     || raw.leistungsempfaenger.length > 300 || raw.rechnungsempfaenger.length > 300
-    || raw.baujahr.length > 100 || raw.vertragsende.length > 100) {
+    || raw.baujahr.length > 100 || raw.vertragsende.length > 100
+    || raw.quick_check.length > QUICK_CHECK_MAX) {
     return err(400, 'Ein Feld überschreitet die maximale Länge.');
   }
 
-  const subject = `Neue Anfrage: ${raw.produkt} — ElevonIQ`;
+  const subject = `Neue Anfrage: ${raw.produkt}${raw.quick_check ? ' (Quick Check)' : ''} — ElevonIQ`;
   const body = buildMailBody(raw);
 
   // Mail senden über hub-backend (Azure Communication Services, Absender DoNotReply@elevoniq.de)

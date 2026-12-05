@@ -147,3 +147,32 @@ test("Mail-Texte von Kontakt und Vertragscheck nutzen echte Zeilenumbrüche", as
     for (const lit of seps) assert.equal(lit, "'\\n'", `${f}: ${lit}`);
   }
 });
+
+test("SMART FLAP: Beratungsanfrage braucht nur Name und E-Mail", async () => {
+  const r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", "cf-turnstile-response": "token" });
+  assert.equal(r.status, 200);
+  assert.equal(r.mails.length, 1);
+});
+
+test("SMART FLAP: Quick-Check-Angaben stehen in der Anfrage-Mail, Betreff markiert", async () => {
+  const qc = "Quelle: SMART FLAP Quick Check (Konfiguration test)\nGebäudetyp: Wohnen\nAufzüge: 2";
+  const r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", quick_check: qc, "cf-turnstile-response": "token" });
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /Angaben aus dem SMART FLAP Quick Check[^\n]*\nQuelle: SMART FLAP Quick Check \(Konfiguration test\)\nGebäudetyp: Wohnen\nAufzüge: 2/);
+  assert.match(r.mails[0].subject, /smart-flap \(Quick Check\)/);
+});
+
+test("SMART FLAP: Quick-Check-Feld mit Längenlimit und ohne Steuerzeichen", async () => {
+  let r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", quick_check: "x".repeat(4001), "cf-turnstile-response": "token" });
+  assert.equal(r.status, 400);
+  assert.equal(r.mails.length, 0);
+  r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", quick_check: "A\u0007B\tC\nD", "cf-turnstile-response": "token" });
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /A B C\nD/);
+});
+
+test("ohne Quick Check keine Quick-Check-Zeilen in der Mail", async () => {
+  const r = await run(COMPLETE);
+  assert.doesNotMatch(r.mails[0].body.text, /Quick Check/);
+  assert.doesNotMatch(r.mails[0].subject, /Quick Check/);
+});

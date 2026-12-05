@@ -1,0 +1,833 @@
+/**
+ * smart-flap/quick-check.js — SMART FLAP Quick Check V1 (Oberfläche + Ergebnis)
+ * Seite: /laufende-betreuung/smart-flap/  ·  Abschnitt #quick-check
+ *
+ * Benötigt (vorher geladen): config.js, energy.js, commercial.js
+ *
+ * - Fünf Einstiegsfragen, eine pro Schritt, mit Fortschritt und Zurück
+ * - Danach optionale Angaben; alles überspringbar, nichts blockiert
+ * - Keine Registrierung vor dem Ergebnis
+ * - Ergebnis: Amortisations-Schwelle und gekennzeichnete Rechenbeispiele,
+ *   solange das Energiemodell nicht freigegeben ist
+ * - "Jetzt kostenlos Potenzial besprechen" übernimmt Angaben und Annahmen in
+ *   das bestehende Anfrageformular (#anfragen, Feld quick_check). Es wird
+ *   nichts automatisch gesendet.
+ * - Tracking nur mit Analytics-Consent, keine personenbezogenen Daten,
+ *   keine Postleitzahl.
+ *
+ * Die reine Logik ist als window.ElevonIQSmartFlapCheck verfügbar
+ * (tests/smart-flap-quick-check.test.mjs).
+ */
+(function (root) {
+  'use strict';
+
+  var CFG = root.ElevonIQSmartFlapConfig;
+  var Energy = root.ElevonIQSmartFlapEnergy;
+  var Commercial = root.ElevonIQSmartFlapCommercial;
+  if (!CFG || !Energy || !Commercial) return;
+
+  // ──────────────────────────────────────────────────────────────
+  // Fragen
+  // ──────────────────────────────────────────────────────────────
+  var BUILDING_TYPES = [
+    { value: 'wohnen', label: 'Wohnen' },
+    { value: 'buero', label: 'Büro' },
+    { value: 'hotel', label: 'Hotel' },
+    { value: 'klinik', label: 'Klinik' },
+    { value: 'handel', label: 'Handel' },
+    { value: 'sonstige', label: 'Sonstige' }
+  ];
+  var USAGES = [
+    { value: 'eigen', label: 'Eigennutzung' },
+    { value: 'vermietung', label: 'Vermietung' },
+    { value: 'gemischt', label: 'Gemischte Nutzung' }
+  ];
+  var VENTILATION = [
+    { value: 'offen', label: 'Dauerhaft offene Öffnung' },
+    { value: 'klappe_ungesteuert', label: 'Klappe vorhanden, nicht bedarfsgesteuert' },
+    { value: 'gesteuert', label: 'Gesteuerte Lösung vorhanden' },
+    { value: 'unbekannt', label: 'Weiß ich nicht' }
+  ];
+
+  var QUESTIONS = [
+    { key: 'buildingType', type: 'choice', text: 'Um welchen Gebäudetyp handelt es sich?', options: BUILDING_TYPES },
+    { key: 'floors', type: 'number', text: 'Wie viele Geschosse hat das Gebäude?',
+      hint: 'Oberirdische Geschosse inklusive Erdgeschoss. Ein ungefährer Wert genügt.',
+      min: CFG.limits.floorsMin, max: CFG.limits.floorsMax, placeholder: 'z. B. 6', unit: 'Geschosse' },
+    { key: 'elevators', type: 'number', text: 'Wie viele Aufzüge hat die Immobilie?',
+      min: CFG.limits.elevatorsMin, max: CFG.limits.elevatorsMax, placeholder: 'z. B. 1', unit: 'Aufzüge' },
+    { key: 'postcode', type: 'postcode', text: 'Wie lautet die Postleitzahl der Immobilie?',
+      hint: 'Wir nutzen sie nur für die Vorbereitung Ihres Beratungsgesprächs. Sie wird nicht an Analysedienste übertragen.',
+      placeholder: 'z. B. 10115' },
+    { key: 'usage', type: 'choice', text: 'Wie wird die Immobilie genutzt?', options: USAGES }
+  ];
+
+  // ──────────────────────────────────────────────────────────────
+  // Hilfsfunktionen (rein)
+  // ──────────────────────────────────────────────────────────────
+  function isNum(x) { return typeof x === 'number' && isFinite(x); }
+
+  function parseIntInRange(value, min, max) {
+    var s = String(value == null ? '' : value).trim();
+    if (s === '') return { value: null, error: null };
+    if (!/^\d+$/.test(s)) return { value: null, error: 'Bitte geben Sie eine ganze Zahl ein.' };
+    var n = parseInt(s, 10);
+    if (n < min || n > max) return { value: null, error: 'Bitte geben Sie einen Wert zwischen ' + min + ' und ' + max + ' ein.' };
+    return { value: n, error: null };
+  }
+
+  function parseDecimal(value, min, max) {
+    var s = String(value == null ? '' : value).trim().replace(/\s/g, '');
+    if (s === '') return { value: null, error: null };
+    // deutsches Format: Tausenderpunkte entfernen, Komma als Dezimaltrenner
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '');
+    s = s.replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(s)) return { value: null, error: 'Bitte geben Sie eine Zahl ein.' };
+    var n = parseFloat(s);
+    if (!isNum(n) || n < min || n > max) return { value: null, error: 'Bitte prüfen Sie den Wert.' };
+    return { value: n, error: null };
+  }
+
+  function validatePostcode(value) {
+    var s = String(value == null ? '' : value).trim();
+    if (s === '') return { value: null, error: null };
+    if (!/^(0[1-9]|[1-9]\d)\d{3}$/.test(s)) return { value: null, error: 'Bitte geben Sie eine gültige fünfstellige Postleitzahl ein.' };
+    return { value: s, error: null };
+  }
+
+  function labelOf(list, value) {
+    for (var i = 0; i < list.length; i++) if (list[i].value === value) return list[i].label;
+    return null;
+  }
+
+  var nfCache = {};
+  function fmt(n, digits) {
+    if (!isNum(n)) return '–';
+    var d = digits || 0;
+    try {
+      if (!nfCache[d]) nfCache[d] = new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+      return nfCache[d].format(n);
+    } catch (e) {
+      return n.toFixed(d).replace('.', ',');
+    }
+  }
+  function eur(n) { return fmt(Math.round(n)) + ' €'; }
+  function kwh(n) { return fmt(Math.round(n / 10) * 10) + ' kWh'; }
+  function years(p) {
+    if (p.status === 'not_positive') return 'keine Amortisation';
+    if (p.status === 'over_cap') return 'mehr als ' + CFG.commercial.paybackDisplayCapYears + ' Jahre';
+    if (p.status !== 'ok') return '–';
+    return 'ca. ' + fmt(p.years, 1) + ' Jahre';
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // Eingaben normalisieren
+  // ──────────────────────────────────────────────────────────────
+  function normalizeInput(raw) {
+    raw = raw || {};
+    var L = CFG.limits;
+    function int(v, min, max) { return isNum(v) && v % 1 === 0 && v >= min && v <= max ? v : null; }
+    function dec(v, min, max) { return isNum(v) && v >= min && v <= max ? v : null; }
+    return {
+      buildingType: labelOf(BUILDING_TYPES, raw.buildingType) ? raw.buildingType : null,
+      floors: int(raw.floors, L.floorsMin, L.floorsMax),
+      elevators: int(raw.elevators, L.elevatorsMin, L.elevatorsMax),
+      postcode: validatePostcode(raw.postcode).value,
+      usage: labelOf(USAGES, raw.usage) ? raw.usage : null,
+      heatingCostsEur: dec(raw.heatingCostsEur, 1, L.heatingCostsMaxEur),
+      energyPrice: raw.energyPrice === undefined ? null : raw.energyPrice,
+      carrier: raw.carrier && CFG.co2.carriers[raw.carrier] ? raw.carrier : null,
+      ventilation: labelOf(VENTILATION, raw.ventilation) ? raw.ventilation : null,
+      shafts: int(raw.shafts, L.shaftsMin, L.shaftsMax),
+      openingAreaM2: dec(raw.openingAreaM2, 0.01, L.openingAreaMaxM2)
+    };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // Ergebnis berechnen (rein)
+  // ──────────────────────────────────────────────────────────────
+  function compute(rawInput) {
+    var input = normalizeInput(rawInput);
+    var c = CFG.commercial;
+    var priceInfo = Commercial.sanitizePrice(input.energyPrice, c);
+    var price = priceInfo.price;
+    var inv = Commercial.investment(c);
+    var extra = Commercial.annualExtraCosts(c);
+    var units = Math.max(input.elevators || 1, input.shafts || 1);
+    var multiUnit = units > 1;
+
+    // Energetische Komponente
+    var energy = Energy.estimate(input, CFG.energy);
+
+    // Individuelle Prognose nur mit freigegebenem Modell und nur für eine Anlage
+    var individual = null;
+    if (energy.available && !multiUnit) {
+      var lo = energy.savedFinalEnergyKWh.low, hi = energy.savedFinalEnergyKWh.high;
+      var gLo = Commercial.grossSavings(lo, price), gHi = Commercial.grossSavings(hi, price);
+      individual = {
+        savedFinalEnergyKWh: { low: lo, high: hi },
+        gross: { low: gLo, high: gHi },
+        net: { low: Commercial.netSavings(gLo, extra), high: Commercial.netSavings(gHi, extra) },
+        payback: {
+          best: Commercial.staticPayback(inv.total, Commercial.netSavings(gHi, extra), c.paybackDisplayCapYears),
+          worst: Commercial.staticPayback(inv.total, Commercial.netSavings(gLo, extra), c.paybackDisplayCapYears)
+        },
+        co2: { low: Energy.co2Kg(lo, input.carrier, CFG.co2), high: Energy.co2Kg(hi, input.carrier, CFG.co2) }
+      };
+    }
+
+    // Amortisations-Schwelle (immer, je Anlage)
+    var thresholds = c.paybackHorizonsYears.map(function (y) {
+      var t = Commercial.threshold(inv.total, y, extra, price);
+      if (t && input.heatingCostsEur && !multiUnit) t.shareOfHeatingCosts = t.requiredGross / input.heatingCostsEur;
+      return t;
+    }).filter(Boolean);
+
+    // Gekennzeichnete Rechenbeispiele (je Anlage)
+    var scenarios = Energy.scenarios(CFG.energy).map(function (s) {
+      var gross = Commercial.grossSavings(s.savedFinalEnergyKWh, price);
+      var net = Commercial.netSavings(gross, extra);
+      return {
+        id: s.id, label: s.label, savedFinalEnergyKWh: s.savedFinalEnergyKWh,
+        gross: gross, net: net,
+        payback: Commercial.staticPayback(inv.total, net, c.paybackDisplayCapYears),
+        co2: Energy.co2Kg(s.savedFinalEnergyKWh, input.carrier, CFG.co2)
+      };
+    });
+
+    return {
+      configVersion: CFG.version,
+      input: input,
+      price: price,
+      priceUsedDefault: priceInfo.usedDefault,
+      priceError: priceInfo.error,
+      investment: inv,
+      annualExtraCosts: extra,
+      energy: energy,
+      individual: individual,
+      thresholds: thresholds,
+      scenarios: scenarios,
+      references: Energy.referenceCases(CFG.energy),
+      multiUnit: multiUnit,
+      units: units,
+      beneficiaries: beneficiaries(input),
+      hints: hints(input, multiUnit, priceInfo),
+      furtherOptions: furtherOptions(input)
+    };
+  }
+
+  function beneficiaries(input) {
+    var out = [];
+    if (input.usage === 'eigen' || input.usage === 'gemischt') {
+      out.push('Selbst genutzte Flächen: Sie tragen die Energiekosten selbst. Geringere Wärmeverluste über den Aufzugsschacht wirken sich unmittelbar auf Ihre Heizkosten aus.');
+    }
+    if (input.usage === 'vermietung' || input.usage === 'gemischt') {
+      out.push('Vermietete Flächen: Heizkosten tragen häufig die Mieter über die Betriebskostenabrechnung. Sie profitieren dann direkt. Für Eigentümer können ESG-Ziele, Vermietbarkeit und die Gestaltung der Mietverträge relevant sein. Das bewerten wir im Beratungsgespräch.');
+    }
+    if (input.buildingType === 'buero' || input.buildingType === 'handel') {
+      out.push('Gewerbeflächen: Wer Kosten und Nutzen trägt, hängt vom Mietvertrag ab, etwa bei Double-Net-, Triple-Net- oder Green-Lease-Regelungen.');
+    }
+    if (input.buildingType === 'wohnen') {
+      out.push('Wohnungseigentum: In einer Eigentümergemeinschaft ist für die Nachrüstung in der Regel ein Beschluss der Eigentümerversammlung erforderlich. Wir unterstützen bei der Vorbereitung.');
+    }
+    if (input.buildingType === 'hotel' || input.buildingType === 'klinik') {
+      out.push('Betrieb rund um die Uhr: Bei Hotels und Kliniken zählt eine Montage mit wenig Beeinträchtigung des laufenden Betriebs. Den Ablauf stimmen wir vorab mit Ihnen ab.');
+    }
+    if (!out.length) out.push('Eigentümer, Nutzer und Verwaltung können profitieren. Wer welchen Vorteil hat, klären wir gemeinsam anhand Ihrer Nutzung und Verträge.');
+    return out;
+  }
+
+  function hints(input, multiUnit, priceInfo) {
+    var out = [];
+    if (multiUnit) {
+      out.push('Sie haben mehrere Aufzüge bzw. Schächte angegeben. Investition und Einsparung lassen sich nicht pauschal mit der Anzahl multiplizieren. Alle Werte unten gelten je Anlage; für Ihr Objekt erstellen wir eine individuelle Kalkulation.');
+    }
+    if (input.floors !== null && input.floors <= 2) {
+      out.push('Bei niedrigen Gebäuden ist der Kamineffekt im Aufzugsschacht geringer. Ob sich die Maßnahme lohnt, sollte besonders sorgfältig geprüft werden.');
+    }
+    if (input.ventilation === 'gesteuert') {
+      out.push('Eine gesteuerte Lösung ist bereits vorhanden. Sinnvoll kann dann vor allem eine Prüfung von Funktion, Wartungszustand und digitaler Überwachung sein.');
+    }
+    if (input.ventilation === 'klappe_ungesteuert') {
+      out.push('Eine vorhandene, nicht bedarfsgesteuerte Klappe beziehen wir in die Machbarkeitsprüfung ein.');
+    }
+    if (priceInfo.error) {
+      out.push('Der eingegebene Energiepreis liegt außerhalb des plausiblen Bereichs. Wir rechnen daher mit dem Beispielpreis von ' + fmt(CFG.commercial.defaultEnergyPriceEurPerKWh, 2) + ' €/kWh.');
+    }
+    return out;
+  }
+
+  function furtherOptions(input) {
+    var out = [
+      { title: 'ELEVATOR HUB®', text: 'Alle Aufzugsdaten, Prüfberichte und Mängel im digitalen Cockpit.', href: '/laufende-betreuung/elevator-hub/' },
+      { title: 'ELEVATOR LIVE', text: 'Status und Betriebsbereitschaft digital überwachen.', href: '/laufende-betreuung/iot-monitoring/' },
+      { title: 'Vertragscheck', text: 'Kostenlose Prüfung Ihres Aufzugswartungsvertrags.', href: '/einzelleistungen/vertragscheck/' }
+    ];
+    if (input.ventilation === 'gesteuert' || input.ventilation === 'klappe_ungesteuert') {
+      out.unshift({ title: 'Wartung von Schachtentrauchungsklappen', text: 'Bedarfsorientierte Wartung vorhandener Klappen.', href: '/laufende-betreuung/wartung-klappen/' });
+    }
+    return out;
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // Übergabetext für Formular und interne Anfrage-E-Mail
+  // ──────────────────────────────────────────────────────────────
+  function summaryLines(r) {
+    var i = r.input, c = CFG.commercial;
+    var ka = 'keine Angabe';
+    var carrier = i.carrier ? CFG.co2.carriers[i.carrier].label : ka;
+    var lines = [
+      'Quelle: SMART FLAP Quick Check (Konfiguration ' + r.configVersion + ')',
+      'Gebäudetyp: ' + (labelOf(BUILDING_TYPES, i.buildingType) || ka),
+      'Geschosse: ' + (i.floors !== null ? i.floors : ka),
+      'Aufzüge: ' + (i.elevators !== null ? i.elevators : ka),
+      'PLZ: ' + (i.postcode || ka),
+      'Nutzung: ' + (labelOf(USAGES, i.usage) || ka),
+      'Jährliche Energiekosten: ' + (i.heatingCostsEur ? eur(i.heatingCostsEur) : ka),
+      'Energieträger: ' + carrier,
+      'Vorhandene Schachtentrauchung: ' + (labelOf(VENTILATION, i.ventilation) || ka),
+      'Anzahl Schächte: ' + (i.shafts !== null ? i.shafts : ka),
+      'Öffnungsquerschnitt: ' + (i.openingAreaM2 !== null ? fmt(i.openingAreaM2, 2) + ' m²' : ka),
+      'Energiepreis: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Nutzerangabe)'),
+      'Energiemodell: ' + (r.energy.available ? 'freigegeben (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'),
+      'Annahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
+        + ', Machbarkeitsstudie ' + eur(r.investment.study)
+        + (r.investment.studyCredit ? ' (bei Installationsauftrag anrechenbar)' : '')
+        + ', Gesamtinvestition ' + eur(r.investment.total)
+        + ', Betreuung ab ' + eur(c.annualServiceNet) + '/Jahr'
+        + ', Wartungseinsparung ' + eur(c.annualMaintenanceSavingsNet) + '/Jahr'
+    ];
+    r.thresholds.forEach(function (t) {
+      lines.push('Schwelle Amortisation ' + t.years + ' Jahre: Bruttoeinsparung ' + eur(t.requiredGross)
+        + '/Jahr, entspricht ca. ' + kwh(t.requiredFinalEnergyKWh) + ' Endenergie/Jahr');
+    });
+    if (r.multiUnit) lines.push('Hinweis: mehrere Anlagen, Werte je Anlage, keine Hochrechnung');
+    return lines;
+  }
+
+  root.ElevonIQSmartFlapCheck = {
+    QUESTIONS: QUESTIONS,
+    VENTILATION: VENTILATION,
+    parseIntInRange: parseIntInRange,
+    parseDecimal: parseDecimal,
+    validatePostcode: validatePostcode,
+    normalizeInput: normalizeInput,
+    compute: compute,
+    summaryLines: summaryLines,
+    format: { eur: eur, kwh: kwh, years: years, num: fmt }
+  };
+
+  if (typeof document === 'undefined') return;
+
+  // ──────────────────────────────────────────────────────────────
+  // Tracking — nur mit Analytics-Consent, keine personenbezogenen Daten
+  // ──────────────────────────────────────────────────────────────
+  function track(name, params) {
+    try {
+      if (!root.elevoniqConsent || !root.elevoniqConsent.hasAnalytics()) return;
+      root.dataLayer = root.dataLayer || [];
+      (function () { root.dataLayer.push(arguments); })('event', name, params || {});
+    } catch (e) { /* ignorieren */ }
+  }
+  function elevatorClass(n) { return n === null ? 'k_a' : n === 1 ? '1' : n <= 5 ? '2_5' : '6_plus'; }
+  function trackParams(i) {
+    return { gebaeudetyp: i.buildingType || 'k_a', nutzung: i.usage || 'k_a', aufzuege: elevatorClass(i.elevators) };
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // UI
+  // ──────────────────────────────────────────────────────────────
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, k) || attrs[k] === null || attrs[k] === undefined) continue;
+        if (k === 'text') n.textContent = attrs[k];
+        else if (k === 'className') n.className = attrs[k];
+        else n.setAttribute(k, attrs[k]);
+      }
+    }
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  function reducedMotion() {
+    return root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  var uid = 0;
+  function nextId(p) { uid += 1; return 'sf-' + p + '-' + uid; }
+
+  function init(section) {
+    var startBtn = section.querySelector('.js-sf-check-start');
+    var intro = section.querySelector('.js-sf-check-intro');
+    var panel = section.querySelector('.js-sf-check-panel');
+    if (!startBtn || !panel) return;
+
+    var answers = {};
+    var history = [];
+    var lastResult = null;
+    var completedTracked = false;
+
+    function show(node, focusSel) {
+      panel.innerHTML = '';
+      panel.appendChild(node);
+      if (!reducedMotion()) {
+        node.classList.add('sf-check__step--enter');
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { node.classList.remove('sf-check__step--enter'); });
+        });
+      }
+      var f = focusSel && panel.querySelector(focusSel);
+      if (f) f.focus({ preventScroll: true });
+      var top = section.getBoundingClientRect().top;
+      if (top < 0) section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    function progress(label, pct) {
+      return el('div', { className: 'sf-check__progress' }, [
+        el('p', { className: 'sf-check__progress-text', text: label }),
+        el('div', {
+          className: 'sf-check__progress-bar', role: 'progressbar',
+          'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct),
+          'aria-label': 'Fortschritt des Quick Checks'
+        }, [el('span', { className: 'sf-check__progress-fill', style: 'width:' + pct + '%' })])
+      ]);
+    }
+
+    function backButton() {
+      if (!history.length) return null;
+      var b = el('button', { type: 'button', className: 'sf-check__back', text: '← Zurück' });
+      b.addEventListener('click', goBack);
+      return b;
+    }
+
+    // Schritt: Einstiegsfrage i (0–4)
+    function renderQuestion(i) {
+      var q = QUESTIONS[i];
+      var headingId = nextId('q');
+      var pct = Math.round((i / (QUESTIONS.length + 1)) * 100);
+      var body;
+
+      if (q.type === 'choice') {
+        body = el('div', { className: 'sf-check__options sf-check__options--grid', role: 'group', 'aria-labelledby': headingId });
+        q.options.forEach(function (o) {
+          var sel = answers[q.key] === o.value;
+          var b = el('button', {
+            type: 'button', className: 'sf-check__option' + (sel ? ' is-selected' : ''),
+            'aria-pressed': sel ? 'true' : 'false', 'data-value': o.value
+          }, [
+            el('span', { className: 'sf-check__option-marker', 'aria-hidden': 'true', text: sel ? '✓' : '' }),
+            el('span', { text: o.label })
+          ]);
+          b.addEventListener('click', function () {
+            answers[q.key] = o.value;
+            history.push(i);
+            next(i);
+          });
+          body.appendChild(b);
+        });
+      } else {
+        var inputId = nextId('in'), errId = nextId('err');
+        var val = answers[q.key];
+        var input = el('input', {
+          className: 'sf-check__input', id: inputId, type: 'text',
+          inputmode: 'numeric', autocomplete: q.type === 'postcode' ? 'postal-code' : 'off',
+          maxlength: q.type === 'postcode' ? '5' : '4',
+          placeholder: q.placeholder, 'aria-describedby': errId,
+          value: val !== undefined && val !== null ? String(val) : null
+        });
+        var err = el('p', { className: 'sf-check__error', id: errId, hidden: 'hidden' });
+        var form = el('form', { className: 'sf-check__field', novalidate: 'novalidate' }, [
+          el('label', { className: 'sf-check__label', 'for': inputId, text: q.unit ? 'Anzahl ' + q.unit : 'Postleitzahl' }),
+          el('div', { className: 'sf-check__field-row' }, [
+            input,
+            el('button', { type: 'submit', className: 'btn-primary sf-check__next', text: 'Weiter' })
+          ]),
+          err
+        ]);
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var res = q.type === 'postcode' ? validatePostcode(input.value) : parseIntInRange(input.value, q.min, q.max);
+          if (res.error) {
+            err.textContent = res.error; err.hidden = false; err.setAttribute('role', 'alert');
+            input.setAttribute('aria-invalid', 'true'); input.focus();
+            return;
+          }
+          if (res.value === null) {
+            err.textContent = 'Bitte geben Sie einen Wert ein oder wählen Sie „Überspringen“.';
+            err.hidden = false; err.setAttribute('role', 'alert'); input.focus();
+            return;
+          }
+          answers[q.key] = res.value;
+          history.push(i);
+          next(i);
+        });
+        input.addEventListener('input', function () {
+          if (input.getAttribute('aria-invalid')) { input.removeAttribute('aria-invalid'); err.hidden = true; }
+        });
+        var skip = el('button', { type: 'button', className: 'sf-check__skip', text: q.type === 'postcode' ? 'Überspringen' : 'Weiß ich nicht, überspringen' });
+        skip.addEventListener('click', function () {
+          answers[q.key] = null;
+          history.push(i);
+          next(i);
+        });
+        body = el('div', null, [form, skip]);
+      }
+
+      show(el('div', { className: 'sf-check__step' }, [
+        progress('Frage ' + (i + 1) + ' von ' + QUESTIONS.length, pct),
+        el('h3', { className: 'sf-check__question', id: headingId, tabindex: '-1', text: q.text }),
+        q.hint ? el('p', { className: 'sf-check__hint', text: q.hint }) : null,
+        body,
+        el('div', { className: 'sf-check__nav' }, [backButton()])
+      ]), q.type === 'choice' ? '.sf-check__question' : '.sf-check__input');
+    }
+
+    function next(i) {
+      if (i + 1 < QUESTIONS.length) renderQuestion(i + 1);
+      else renderOptional();
+    }
+
+    // Schritt: optionale Angaben
+    function renderOptional() {
+      var headingId = nextId('q');
+      var fields = [];
+      function textField(key, label, hint, opts) {
+        var id = nextId('opt'), errId = nextId('err');
+        var v = answers[key];
+        var input = el('input', {
+          className: 'sf-check__input', id: id, type: 'text', inputmode: opts.inputmode || 'decimal',
+          placeholder: opts.placeholder || '', 'aria-describedby': errId + (hint ? ' ' + errId + '-h' : ''),
+          value: v !== undefined && v !== null ? String(v).replace('.', ',') : null
+        });
+        var err = el('p', { className: 'sf-check__error', id: errId, hidden: 'hidden' });
+        fields.push({ key: key, input: input, err: err, parse: opts.parse });
+        return el('div', { className: 'sf-check__opt' }, [
+          el('label', { className: 'sf-check__label', 'for': id, text: label }),
+          hint ? el('p', { className: 'sf-check__opt-hint', id: errId + '-h', text: hint }) : null,
+          input, err
+        ]);
+      }
+      function selectField(key, label, options) {
+        var id = nextId('opt');
+        var sel = el('select', { className: 'sf-check__select', id: id });
+        sel.appendChild(el('option', { value: '', text: 'Keine Angabe' }));
+        options.forEach(function (o) {
+          var opt = el('option', { value: o.value, text: o.label });
+          if (answers[key] === o.value) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        fields.push({ key: key, input: sel, select: true });
+        return el('div', { className: 'sf-check__opt' }, [el('label', { className: 'sf-check__label', 'for': id, text: label }), sel]);
+      }
+      var carriers = Object.keys(CFG.co2.carriers).map(function (k) { return { value: k, label: CFG.co2.carriers[k].label }; });
+      var c = CFG.commercial, L = CFG.limits;
+
+      var grid = el('div', { className: 'sf-check__opt-grid' }, [
+        textField('heatingCostsEur', 'Jährliche Heiz- bzw. Energiekosten des Gebäudes (€)', null,
+          { placeholder: 'z. B. 40.000', parse: function (v) { return parseDecimal(v, 1, L.heatingCostsMaxEur); } }),
+        textField('energyPrice', 'Energiepreis (€/kWh)', 'Beispielwert ' + fmt(c.defaultEnergyPriceEurPerKWh, 2) + ' €/kWh, wenn leer.',
+          { placeholder: fmt(c.defaultEnergyPriceEurPerKWh, 2), parse: function (v) { return parseDecimal(v, c.energyPriceMinEurPerKWh, c.energyPriceMaxEurPerKWh); } }),
+        selectField('carrier', 'Energieträger der Heizung', carriers),
+        selectField('ventilation', 'Vorhandene Schachtentrauchung', VENTILATION),
+        textField('shafts', 'Anzahl der Aufzugsschächte', null,
+          { inputmode: 'numeric', placeholder: 'z. B. 1', parse: function (v) { return parseIntInRange(v, L.shaftsMin, L.shaftsMax); } }),
+        textField('openingAreaM2', 'Öffnungsquerschnitt der Schachtöffnung (m²)', 'Falls bekannt, z. B. aus Bauunterlagen.',
+          { placeholder: 'z. B. 0,10', parse: function (v) { return parseDecimal(v, 0.01, L.openingAreaMaxM2); } })
+      ]);
+
+      var form = el('form', { className: 'sf-check__optional', novalidate: 'novalidate' }, [
+        grid,
+        el('div', { className: 'sf-check__actions' }, [
+          el('button', { type: 'submit', className: 'btn-primary', text: 'Ergebnis anzeigen' })
+        ])
+      ]);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var firstBad = null;
+        fields.forEach(function (f) {
+          if (f.select) { answers[f.key] = f.input.value || null; return; }
+          var res = f.parse(f.input.value);
+          if (res.error) {
+            f.err.textContent = res.error; f.err.hidden = false;
+            f.input.setAttribute('aria-invalid', 'true');
+            if (!firstBad) firstBad = f.input;
+          } else {
+            f.err.hidden = true; f.input.removeAttribute('aria-invalid');
+            answers[f.key] = res.value;
+          }
+        });
+        if (firstBad) { firstBad.focus(); return; }
+        history.push('optional');
+        renderResult();
+      });
+      var skip = el('button', { type: 'button', className: 'sf-check__skip', text: 'Ohne weitere Angaben zum Ergebnis' });
+      skip.addEventListener('click', function () {
+        history.push('optional');
+        renderResult();
+      });
+
+      show(el('div', { className: 'sf-check__step' }, [
+        progress('Optionale Angaben', Math.round((QUESTIONS.length / (QUESTIONS.length + 1)) * 100)),
+        el('h3', { className: 'sf-check__question', id: headingId, tabindex: '-1', text: 'Möchten Sie weitere Angaben machen?' }),
+        el('p', { className: 'sf-check__hint', text: 'Alle Felder sind freiwillig. Unbekannte Angaben einfach leer lassen.' }),
+        form, skip,
+        el('div', { className: 'sf-check__nav' }, [backButton()])
+      ]), '.sf-check__question');
+    }
+
+    // Ergebnis
+    function renderResult() {
+      var r = compute(answers);
+      lastResult = r;
+      if (!completedTracked) {
+        track('smart_flap_check_complete', trackParams(r.input));
+        completedTracked = true;
+      }
+
+      var priceId = nextId('price');
+      var priceInput = el('input', {
+        className: 'sf-check__input sf-check__input--price', id: priceId, type: 'text', inputmode: 'decimal',
+        value: fmt(r.price, 2)
+      });
+      var calc = el('div', { className: 'sf-check__calc', 'aria-live': 'polite' });
+
+      function fillCalc(res) {
+        calc.innerHTML = '';
+        calc.appendChild(calcBlock(res));
+      }
+      function onPrice() {
+        var p = parseDecimal(priceInput.value, CFG.commercial.energyPriceMinEurPerKWh, CFG.commercial.energyPriceMaxEurPerKWh);
+        if (p.error || p.value === null) { priceInput.setAttribute('aria-invalid', 'true'); return; }
+        priceInput.removeAttribute('aria-invalid');
+        answers.energyPrice = p.value;
+        lastResult = compute(answers);
+        fillCalc(lastResult);
+      }
+      priceInput.addEventListener('change', onPrice);
+      fillCalc(r);
+
+      var cta = el('button', { type: 'button', className: 'btn-primary sf-check__cta', text: 'Jetzt kostenlos Potenzial besprechen' });
+      cta.addEventListener('click', function () {
+        track('smart_flap_result_cta_click', trackParams(lastResult.input));
+        handOver(lastResult);
+      });
+      var restart = el('button', { type: 'button', className: 'btn-secondary sf-check__restart', text: 'Check neu starten' });
+      restart.addEventListener('click', function () { start(true); });
+
+      var lists = el('div', { className: 'sf-check__lists' }, [
+        listBox('Wer von der Maßnahme profitieren kann', r.beneficiaries),
+        optionsBox(r.furtherOptions)
+      ]);
+
+      show(el('div', { className: 'sf-check__step sf-check__step--result' }, [
+        progress('Ergebnis', 100),
+        el('p', { className: 'sf-check__result-label', text: 'Ihre Orientierung' }),
+        el('h3', { className: 'sf-check__question', tabindex: '-1', text: r.multiUnit
+          ? 'Erste Einordnung für Ihre Immobilie (Werte je Anlage)'
+          : 'Erste Einordnung für Ihre Immobilie' }),
+        r.hints.length ? listBox('Hinweise zu Ihren Angaben', r.hints, 'sf-check__box--hint') : null,
+        el('div', { className: 'sf-check__price-row' }, [
+          el('label', { className: 'sf-check__label', 'for': priceId, text: 'Energiepreis für die Berechnung (€/kWh)' }),
+          priceInput,
+          el('p', { className: 'sf-check__opt-hint', text: 'Ändern Sie den Wert, die Berechnung passt sich an.' })
+        ]),
+        calc,
+        lists,
+        el('div', { className: 'sf-check__cta-box' }, [
+          el('p', { className: 'sf-check__cta-title', text: 'Das konkrete Potenzial ermitteln wir gemeinsam.' }),
+          el('p', { className: 'sf-check__cta-text', text: 'Im kostenlosen Gespräch ordnen wir Ihre Angaben ein und klären, ob eine Machbarkeitsstudie sinnvoll ist. Ihre Angaben aus dem Quick Check übernehmen wir in die Anfrage. Eine Anfrage ist keine Beauftragung.' }),
+          el('div', { className: 'sf-check__actions' }, [cta, restart])
+        ]),
+        el('div', { className: 'sf-check__nav' }, [backButton()])
+      ]), '.sf-check__question');
+    }
+
+    function calcBlock(r) {
+      var wrap = el('div');
+      var unitNote = r.multiUnit ? ' je Anlage' : '';
+
+      // 1. Energetisches Einsparpotenzial / individuelle Prognose
+      if (r.individual) {
+        var ind = r.individual;
+        var rows = [
+          ['Eingesparte Endenergie', kwh(ind.savedFinalEnergyKWh.low) + ' bis ' + kwh(ind.savedFinalEnergyKWh.high) + ' pro Jahr'],
+          ['Mögliche Heizkostenersparnis (brutto)', eur(ind.gross.low) + ' bis ' + eur(ind.gross.high) + ' pro Jahr'],
+          ['Orientierende Amortisation', years(ind.payback.best) + ' bis ' + years(ind.payback.worst)]
+        ];
+        if (ind.co2.low.available) rows.push(['CO₂-Einsparpotenzial', fmt(ind.co2.low.kg / 1000, 1) + ' bis ' + fmt(ind.co2.high.kg / 1000, 1) + ' t pro Jahr']);
+        wrap.appendChild(el('div', { className: 'sf-check__box' }, [
+          el('p', { className: 'sf-check__box-title', text: 'Individuelle Abschätzung (Modell ' + r.energy.modelId + ')' }),
+          table(['Kennzahl', 'Wert'], rows),
+          el('p', { className: 'sf-check__note', text: 'Abschätzung auf Basis Ihrer Angaben. Keine Zusage; das belastbare Ergebnis liefert die Machbarkeitsstudie.' })
+        ]));
+      } else {
+        wrap.appendChild(el('div', { className: 'sf-check__box sf-check__box--neutral' }, [
+          el('p', { className: 'sf-check__box-title', text: 'Energetisches Einsparpotenzial' }),
+          el('p', { text: r.multiUnit && r.energy.available
+            ? 'Für mehrere Anlagen geben wir keine pauschale Einsparprognose aus. Das Potenzial ermitteln wir objektbezogen.'
+            : 'Eine objektbezogene Einsparprognose geben wir online bewusst noch nicht aus. Wie viel Energie über Ihren Aufzugsschacht verloren geht, hängt unter anderem von Gebäudehöhe, Dichtheit der Schachttüren, Öffnungsquerschnitt und Heizsystem ab. Das ermitteln wir im Beratungsgespräch bzw. in der Machbarkeitsstudie.' })
+        ]));
+      }
+
+      // 2. Amortisations-Schwelle
+      var tRows = r.thresholds.map(function (t) {
+        var row = ['In ' + t.years + ' Jahren', eur(t.requiredGross) + ' pro Jahr', 'ca. ' + kwh(t.requiredFinalEnergyKWh) + ' pro Jahr'];
+        if (r.thresholds.some(function (x) { return x.shareOfHeatingCosts; })) {
+          row.push(t.shareOfHeatingCosts ? 'ca. ' + fmt(t.shareOfHeatingCosts * 100, 1) + ' %' : '–');
+        }
+        return row;
+      });
+      var tHead = ['Amortisation', 'nötige Heizkostenersparnis', 'entspricht Endenergie'];
+      if (tRows.length && tRows[0].length === 4) tHead.push('Anteil an Ihren Energiekosten');
+      wrap.appendChild(el('div', { className: 'sf-check__box' }, [
+        el('p', { className: 'sf-check__box-title', text: 'Ab wann rechnet sich SMART FLAP®?' + unitNote }),
+        el('p', { text: 'So viel müsste eine Anlage jährlich einsparen, damit sich eine Investition von ' + eur(r.investment.total)
+          + ' netto in der jeweiligen Zeit statisch amortisiert. Berücksichtigt sind laufende Betreuungskosten von '
+          + eur(CFG.commercial.annualServiceNet) + ' pro Jahr.' }),
+        table(tHead, tRows),
+        el('p', { className: 'sf-check__note', text: 'Energiepreis ' + fmt(r.price, 2) + ' €/kWh'
+          + (r.priceUsedDefault ? ' (Beispielwert)' : '') + '. Alle Beträge netto. Zusätzliche Wartungseinsparungen sind mit '
+          + eur(CFG.commercial.annualMaintenanceSavingsNet) + ' angesetzt.' })
+      ]));
+
+      // 3. Rechenbeispiele
+      var anyCo2 = r.scenarios.some(function (s) { return s.co2.available; });
+      var sHead = ['Angenommene Einsparung', 'Heizkostenersparnis', 'nach Betreuungskosten', 'Amortisation'];
+      if (anyCo2) sHead.push('CO₂ pro Jahr');
+      var sRows = r.scenarios.map(function (s) {
+        var row = [kwh(s.savedFinalEnergyKWh) + ' pro Jahr', eur(s.gross), eur(s.net), years(s.payback)];
+        if (anyCo2) row.push(s.co2.available ? 'ca. ' + fmt(s.co2.kg / 1000, 1) + ' t' : '–');
+        return row;
+      });
+      var co2Note = anyCo2
+        ? ' CO₂ mit dem Emissionsfaktor für ' + r.scenarios[0].co2.carrierLabel + ' (' + fmt(r.scenarios[0].co2.gPerKWh) + ' g/kWh, ' + CFG.co2.source + ').'
+        : (r.input.carrier ? ' Für den gewählten Energieträger liegt kein allgemeiner Emissionsfaktor vor, daher ohne CO₂-Angabe.' : ' CO₂-Angaben erscheinen, wenn Sie in den optionalen Angaben einen Energieträger wählen.');
+      wrap.appendChild(el('div', { className: 'sf-check__box sf-check__box--example' }, [
+        el('p', { className: 'sf-check__badge', text: 'Rechenbeispiel – keine Prognose' }),
+        el('p', { className: 'sf-check__box-title', text: 'Was wäre, wenn …?' + unitNote }),
+        el('p', { text: 'Die Einsparmengen sind frei gewählte Beispielwerte, keine Mess- oder Prognosewerte für Ihr Gebäude. Sie zeigen, wie sich unterschiedliche Einsparungen auf Heizkosten und Amortisation auswirken würden.' }),
+        table(sHead, sRows),
+        el('p', { className: 'sf-check__note', text: 'Statische Amortisation = Gesamtinvestition ÷ jährliche Nettoeinsparung. Ist die Nettoeinsparung nicht positiv, gibt es keine Amortisation.' + co2Note })
+      ]));
+
+      // 4. Referenzfälle (nur freigegebene)
+      if (r.references.length) {
+        var ul = el('ul', { className: 'sf-check__list' });
+        r.references.forEach(function (ref) {
+          ul.appendChild(el('li', null, [el('strong', { text: ref.label + ': ' }), ref.summary + ' (Quelle: ' + ref.source + ')']));
+        });
+        wrap.appendChild(el('div', { className: 'sf-check__box' }, [
+          el('p', { className: 'sf-check__box-title', text: 'Dokumentierte Referenzfälle' }), ul,
+          el('p', { className: 'sf-check__note', text: 'Ergebnisse einzelner Objekte sind nicht ohne Prüfung auf andere Gebäude übertragbar.' })
+        ]));
+      }
+      return wrap;
+    }
+
+    function table(head, rows) {
+      var thead = el('thead', null, [el('tr', null, head.map(function (h) { return el('th', { scope: 'col', text: h }); }))]);
+      var tbody = el('tbody', null, rows.map(function (r) {
+        return el('tr', null, r.map(function (c, i) {
+          return i === 0 ? el('th', { scope: 'row', text: c }) : el('td', { 'data-label': head[i], text: c });
+        }));
+      }));
+      return el('div', { className: 'sf-check__table-wrap' }, [el('table', { className: 'sf-check__table' }, [thead, tbody])]);
+    }
+
+    function listBox(title, items, extra) {
+      var ul = el('ul', { className: 'sf-check__list' });
+      items.forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+      return el('div', { className: 'sf-check__box ' + (extra || '') }, [el('p', { className: 'sf-check__box-title', text: title }), ul]);
+    }
+
+    function optionsBox(opts) {
+      var ul = el('ul', { className: 'sf-check__list sf-check__list--links' });
+      opts.forEach(function (o) {
+        ul.appendChild(el('li', null, [el('a', { href: o.href, text: o.title }), ' – ' + o.text]));
+      });
+      return el('div', { className: 'sf-check__box' }, [
+        el('p', { className: 'sf-check__box-title', text: 'Weitere Möglichkeiten zur Betriebskostenoptimierung' }), ul
+      ]);
+    }
+
+    // Übergabe an das bestehende Anfrageformular
+    function handOver(r) {
+      var formSection = document.getElementById('anfragen');
+      var form = formSection && formSection.querySelector('.js-contact-form');
+      if (!form) return;
+      var hidden = form.querySelector('[name="quick_check"]');
+      if (hidden) hidden.value = summaryLines(r).join('\n');
+
+      var elev = form.querySelector('[name="anzahl_aufzuege"]');
+      if (elev && !elev.value && r.input.elevators !== null) elev.value = String(r.input.elevators);
+      var loc = form.querySelector('[name="standort"]');
+      if (loc && !loc.value && r.input.postcode) loc.value = r.input.postcode;
+
+      var note = document.getElementById('sf-check-uebernahme');
+      if (!note) {
+        note = el('div', { id: 'sf-check-uebernahme', className: 'sf-check__handover', role: 'status' });
+        form.parentNode.insertBefore(note, form);
+      }
+      note.innerHTML = '';
+      var details = el('details', { className: 'sf-check__handover-details' }, [
+        el('summary', { text: 'Übernommene Angaben anzeigen' }),
+        el('pre', { className: 'sf-check__handover-pre', text: summaryLines(r).join('\n') })
+      ]);
+      var discard = el('button', { type: 'button', className: 'sf-check__skip', text: 'Angaben aus dem Quick Check nicht übermitteln' });
+      discard.addEventListener('click', function () {
+        if (hidden) hidden.value = '';
+        note.innerHTML = '';
+        note.appendChild(el('span', { text: 'Die Angaben aus dem Quick Check werden nicht übermittelt.' }));
+      });
+      note.appendChild(el('strong', { text: 'Ihre Angaben aus dem Quick Check sind übernommen. ' }));
+      note.appendChild(el('span', { text: 'Sie werden erst mit „Anfrage senden“ übermittelt. Eine Anfrage ist keine Beauftragung.' }));
+      note.appendChild(details);
+      note.appendChild(discard);
+
+      formSection.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      var first = form.querySelector('input:not([type="hidden"]):not([tabindex="-1"])');
+      if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 400);
+    }
+
+    function goBack() {
+      var prev = history.pop();
+      if (prev === undefined) return;
+      if (prev === 'optional') renderOptional();
+      else renderQuestion(prev);
+    }
+
+    function start(isRestart) {
+      answers = {};
+      history = [];
+      completedTracked = false;
+      startBtn.hidden = true;
+      if (intro) intro.hidden = true;
+      panel.hidden = false;
+      if (!isRestart) track('smart_flap_check_start', {});
+      renderQuestion(0);
+    }
+
+    startBtn.addEventListener('click', function () { start(false); });
+
+    // Links auf #quick-check → Abschnitt + Fokus auf Start
+    document.querySelectorAll('a[href="#quick-check"]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        e.preventDefault();
+        section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        var target = startBtn.hidden ? panel.querySelector('.sf-check__question') : startBtn;
+        if (target) setTimeout(function () { target.focus({ preventScroll: true }); }, 400);
+        if (root.history && root.history.replaceState) root.history.replaceState(null, '', '#quick-check');
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var s = document.getElementById('quick-check');
+    if (s) init(s);
+  });
+})(typeof window !== 'undefined' ? window : this);
