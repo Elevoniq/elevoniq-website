@@ -118,6 +118,8 @@ async function runCheck(page, { optional = true } = {}) {
   if (optional) {
     await page.locator(".sf-check__optional .sf-check__input").nth(0).fill("60.000");
     await page.selectOption(".sf-check__optional select >> nth=0", "erdgas");
+    await page.selectOption('.sf-check__optional select[name="capacity"]', "1000");
+    await page.selectOption('.sf-check__optional select[name="ventilation"]', "nein");
     await page.click('.sf-check__optional button[type="submit"]');
   } else {
     await page.click("text=Ohne weitere Angaben zum Ergebnis");
@@ -126,6 +128,18 @@ async function runCheck(page, { optional = true } = {}) {
 }
 
 describe("SMART FLAP Quick Check", { concurrency: true }, () => {
+  test("Desktop: Illustration nebeneinander, oberhalb des Rechners", async () => {
+    const s = await session({ consent: "decline" });
+    await s.open();
+    const boxes = await s.page.locator(".sf-illu__panel").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left }; }));
+    assert.equal(boxes.length, 2);
+    assert.ok(Math.abs(boxes[0].top - boxes[1].top) < 2 && boxes[1].left > boxes[0].left, "nebeneinander");
+    const figTop = await s.page.locator(".sf-illu").evaluate((e) => e.getBoundingClientRect().top + scrollY);
+    const cardTop = await s.page.locator(".sf-check__card").evaluate((e) => e.getBoundingClientRect().top + scrollY);
+    assert.ok(figTop < cardTop);
+    await s.close();
+  });
+
   test("mit Einwilligung: Events in Reihenfolge, ohne PLZ/PII, Lead erst nach Server-Erfolg, genau einmal", async () => {
     const s = await session({ consent: "accept" });
     await s.open();
@@ -146,6 +160,7 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     const qc = await s.page.inputValue('[name="quick_check"]');
     assert.match(qc, /Gebäudetyp: Büro/);
     assert.match(qc, /PLZ: 80331/);
+    assert.match(qc, /\[A\] KUNDENANGABEN[\s\S]*Tragfähigkeit: 1\.000 kg[\s\S]*\[B\] MODELLANNAHMEN[\s\S]*Freier Mindestöffnungsquerschnitt je Schacht: 0,106 m²/);
     assert.equal(await s.page.inputValue('[name="anzahl_aufzuege"]'), "1");
     assert.equal(await s.page.inputValue('[name="standort"]'), "80331");
     assert.ok(await s.page.locator("#sf-check-uebernahme").isVisible());
@@ -253,6 +268,11 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
   test("Mobil (360 px): kein horizontales Scrollen, Energiepreis änderbar", async () => {
     const s = await session({ consent: "decline", viewport: { width: 360, height: 780 } });
     await s.open();
+    // Illustration: untereinander, ohne Überlauf
+    const panels = await s.page.locator(".sf-illu__panel").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+    assert.equal(panels.length, 2);
+    assert.ok(panels[1] > panels[0] + 200, "Panels untereinander");
+    if (SHOTS) await s.page.locator(".sf-illu").screenshot({ path: path.join(SHOTS, "smart-flap-mobil-illustration.png") });
     if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, "smart-flap-mobil-hero.png") });
     await runCheck(s.page);
     const overflow = await s.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

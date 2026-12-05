@@ -132,7 +132,7 @@ test('freigegebenes Modell: individuelle Spanne; ungültige Modellausgabe wird v
 // ── Mehrere Anlagen ────────────────────────────────────────────
 test('mehrere Anlagen: keine lineare Hochrechnung, keine pauschale Prognose', () => {
   const one = Q.compute(BASE);
-  for (const extra of [{ elevators: 3 }, { shafts: 2 }, { elevators: 50, shafts: 50 }]) {
+  for (const extra of [{ elevators: 2 }, { elevators: 3 }, { elevators: 50 }]) {
     const r = Q.compute({ ...BASE, ...extra, heatingCostsEur: 40000 });
     assert.equal(r.multiUnit, true);
     assert.ok(r.hints[0].includes('nicht pauschal'));
@@ -212,10 +212,10 @@ test('Nutzen nach Nutzungsart und Gebäudetyp', () => {
 });
 
 test('Übergabetext: alle Angaben und Annahmen, keine Garantie-Formulierungen', () => {
-  const lines = Q.summaryLines(Q.compute({ ...BASE, heatingCostsEur: 40000, carrier: 'erdgas', ventilation: 'offen', shafts: 1, openingAreaM2: 0.1 }));
+  const lines = Q.summaryLines(Q.compute({ ...BASE, heatingCostsEur: 40000, carrier: 'erdgas', ventilation: 'nein', capacity: '1000' }));
   const t = lines.join('\n');
   for (const k of ['Gebäudetyp: Wohnen', 'Geschosse: 6', 'Aufzüge: 1', 'PLZ: 10115', 'Nutzung: Eigennutzung', 'Energieträger: Erdgas',
-    'Öffnungsquerschnitt: 0,10 m²', 'Energiepreis: 0,16 €/kWh (Beispielwert)', 'Installation ab 7.900 €', 'Betreuung 399 €/Jahr (vorläufig', 'Vorläufige Rechenannahmen', 'Schwelle Amortisation 3 Jahre (Zielszenario)', 'Konfiguration ' + CFG.version]) {
+    'Tragfähigkeit: 1.000 kg', 'Verschließbare Schachtentrauchung vorhanden: Nein', 'Energiepreis für Berechnung: 0,16 €/kWh (Beispielwert)', 'Installation ab 7.900 €', 'Betreuung 399 €/Jahr (vorläufig', 'Vorläufige Rechenannahmen', 'Schwelle Amortisation 3 Jahre (Zielszenario)', 'Konfiguration ' + CFG.version]) {
     assert.ok(t.includes(k), k);
   }
   assert.ok(t.length < 4000, 'passt in das Serverlimit');
@@ -360,4 +360,156 @@ test('Tracking: Ereignisse vorhanden, keine PLZ/PII in Parametern, Lead erst nac
   const lead = cf.indexOf("pushEvent('smart_flap_lead_submit'");
   assert.ok(ok > 0 && lead > ok, 'Lead-Event nur im Erfolgszweig');
   assert.ok(cf.indexOf('sent = true') < lead, 'nach Sperre gegen Doppelversand');
+});
+
+
+// ── Modellparameter Spezifikation 05.12.2026 ──────────────────
+const B = CFG.building;
+const SPEC = [
+  ['300_320', 1.40, 1.35, 1.8900, 0.1000], ['450', 1.55, 1.55, 2.4025, 0.1000], ['630', 1.65, 1.75, 2.8875, 0.1000],
+  ['800', 1.90, 1.80, 3.4200, 0.1000], ['1000', 1.80, 2.35, 4.2300, 0.10575], ['1250_1275', 1.90, 2.65, 5.0350, 0.125875],
+  ['1600', 2.15, 2.70, 5.8050, 0.145125], ['2000', 2.40, 3.20, 7.6800, 0.1920], ['2500', 2.80, 3.20, 8.9600, 0.2240],
+  ['3000', 2.96, 3.15, 9.3240, 0.2331], ['3500', 3.01, 3.40, 10.2340, 0.25585],
+];
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} != ${b}`);
+
+test('Schachtgrößen nach Tragfähigkeit: Maße, Grundfläche und Mindestöffnung laut Spezifikation', () => {
+  assert.equal(B.shaftSizesByCapacity.length, SPEC.length);
+  for (const [key, w, d, area, open] of SPEC) {
+    const row = B.shaftSizesByCapacity.find((r) => r.key === key);
+    assert.ok(row, key);
+    assert.equal(row.widthM, w); assert.equal(row.depthM, d);
+    const bd = E.deriveBuilding({ capacity: key, elevators: 1 }, B, CFG.energy);
+    near(bd.shaft.areaM2, area, key + ' Fläche');
+    near(bd.minOpeningPerShaftM2, open, key + ' Mindestöffnung');
+    assert.equal(bd.capacity.source, 'customer');
+  }
+});
+
+test('Mindestöffnung = max(0,10 m²; 2,5 % der Grundfläche), Quelle MBO § 39 Abs. 3, ungerundet', () => {
+  assert.equal(B.minOpening.ratio, 0.025);
+  assert.equal(B.minOpening.minAreaM2, 0.10);
+  assert.match(B.minOpening.source, /§ 39 Abs\. 3 Musterbauordnung/);
+  assert.match(B.minOpening.source, /Landesbauordnung/);
+  const bd = E.deriveBuilding({ capacity: '1250_1275', elevators: 1 }, B, CFG.energy);
+  assert.equal(bd.minOpeningPerShaftM2, Math.max(0.10, 1.90 * 2.65 * 0.025)); // ungerundet
+});
+
+test('unbekannte Tragfähigkeit: 630 kg als Modellannahme; Schächte = Aufzüge; Gesamtöffnung = Summe', () => {
+  const bd = E.deriveBuilding({ elevators: 3 }, B, CFG.energy);
+  assert.equal(bd.capacity.key, '630');
+  assert.equal(bd.capacity.source, 'assumption');
+  assert.equal(bd.shaft.count, 3);
+  assert.equal(bd.shaft.countSource, 'derived');
+  near(bd.minOpeningTotalM2, 0.3, 'gesamt');
+  const big = E.deriveBuilding({ elevators: 2, capacity: '3500' }, B, CFG.energy);
+  near(big.minOpeningTotalM2, 2 * 3.01 * 3.40 * 0.025, 'gesamt 3500');
+  const none = E.deriveBuilding({}, B, CFG.energy);
+  assert.equal(none.shaft.count, 1);
+  assert.equal(none.shaft.countSource, 'assumption');
+});
+
+test('Geschosshöhen und Modell-Innentemperaturen je Gebäudetyp laut Spezifikation', () => {
+  const exp = { wohnen: [2.90, 15], buero: [3.50, 17.5], hotel: [3.20, 20], klinik: [4.00, 22], handel: [4.50, 19], sonstige: [3.50, 17.5] };
+  for (const [type, [h, t]] of Object.entries(exp)) {
+    assert.equal(B.profiles[type].floorHeightM, h, type);
+    assert.equal(B.profiles[type].indoorTempC, t, type);
+    const bd = E.deriveBuilding({ buildingType: type, floors: 4 }, B, CFG.energy);
+    near(bd.buildingHeightM, 4 * h, type);
+    assert.equal(bd.profile.source, 'derived');
+  }
+  for (const t of ['wohnen', 'buero', 'klinik']) assert.equal(B.profiles[t].tempSource, 'ifeu 2021');
+  assert.equal(E.deriveBuilding({ floors: 4 }, B, CFG.energy).profile.source, 'assumption');
+});
+
+test('Haltestellen = Geschosse nur als dokumentierte Annahme; Türspaltfläche nur bis 1.000 kg', () => {
+  const small = E.deriveBuilding({ floors: 6, capacity: '1000' }, B, CFG.energy);
+  assert.equal(small.stopsAssumed, 6);
+  near(small.doorGapTotalM2, 6 * 0.029, 'Türspalt');
+  const big = E.deriveBuilding({ floors: 6, capacity: '1600' }, B, CFG.energy);
+  assert.equal(big.doorGapTotalM2, null);
+  assert.equal(big.doorGapStatus, 'not_validated');
+  const nofloors = E.deriveBuilding({ capacity: '630' }, B, CFG.energy);
+  assert.equal(nofloors.stopsAssumed, null);
+  assert.equal(nofloors.buildingHeightM, null);
+  const t = Q.summaryLines(Q.compute({ floors: 6, capacity: '1000', buildingType: 'wohnen' })).join('\n');
+  assert.match(t, /Haltestellen: 6 \(Annahme: = Geschosse, nicht geprüft\)/);
+  assert.match(t, /ohne Schachtkopf\/-grube/);
+});
+
+test('Parameter des zukünftigen Energiemodells zentral hinterlegt; Prognose bleibt deaktiviert', () => {
+  const mp = CFG.energy.modelParameters;
+  assert.equal(mp.doorGapAreaPerStopM2.valueM2, 0.029);
+  assert.equal(mp.doorGapAreaPerStopM2.upToKg, 1000);
+  assert.equal(mp.doorGapAreaAboveLimitM2, null);
+  assert.equal(mp.gravityMS2, 9.81);
+  assert.equal(mp.airVolumetricHeatCapacityKJm3K, 1.23);
+  assert.equal(mp.referenceDeltaTK, 10);
+  assert.deepEqual({ ...mp.flapClosedShare }, { conservative: 0.80, base: 0.90, optimistic: 0.95 });
+  assert.equal(mp.heatingEfficiencyExample, 0.85);
+  assert.equal(mp.climateData.released, false);
+  assert.equal(CFG.energy.modelReleased, false);
+  assert.equal(CFG.commercial.defaultEnergyPriceEurPerKWh, 0.16);
+  assert.equal(CFG.commercial.installationNet, 7900);
+  assert.equal(CFG.commercial.annualServiceNet, 399);
+  assert.equal(CFG.commercial.annualMaintenanceSavingsNet, 0);
+  const r = Q.compute({ buildingType: 'wohnen', floors: 8, elevators: 1, capacity: '630', carrier: 'erdgas' });
+  assert.equal(r.energy.available, false);
+  assert.equal(r.individual, null);
+});
+
+test('Übergabe trennt Kundenangaben [A] und Modellannahmen [B] eindeutig', () => {
+  const t = Q.summaryLines(Q.compute({ buildingType: 'buero', floors: 5, elevators: 2, postcode: '10115', usage: 'eigen' })).join('\n');
+  const a = t.indexOf('[A] KUNDENANGABEN'), b = t.indexOf('[B] MODELLANNAHMEN');
+  assert.ok(a > 0 && b > a);
+  const partA = t.slice(a, b), partB = t.slice(b);
+  assert.match(partA, /Tragfähigkeit: nicht bekannt/);
+  assert.match(partB, /Tragfähigkeit für Modell: 630 kg \(Modellannahme\)/);
+  assert.match(partB, /Anzahl Schächte: 2 \(Annahme: Schächte = Aufzüge\)/);
+  assert.match(partB, /Mindestöffnungsquerschnitt gesamt: 0,200 m²/);
+  assert.match(partB, /Geschosshöhe: 3,50 m/);
+  assert.match(partB, /Modell-Innentemperatur: 17,5 °C/);
+  assert.doesNotMatch(partA, /Modellannahme|Geschosshöhe|Schachtmaß/);
+  assert.ok(t.length < 4000);
+});
+
+test('keine zusätzlichen technischen Pflichtfelder; Tragfähigkeit optional mit „Nicht bekannt“', () => {
+  const qc = read(FILES[3]);
+  assert.match(qc, /selectField\('capacity', 'Tragfähigkeit des Aufzugs', CAPACITIES, 'Nicht bekannt'\)/);
+  assert.match(qc, /Bereits vorhandene verschließbare Schachtentrauchung/);
+  assert.deepEqual([...Q.VENTILATION.map((v) => v.label)], ['Ja', 'Nein', 'Unbekannt']);
+  assert.equal(Q.QUESTIONS.length, 5);
+  assert.doesNotMatch(qc, /Schachtbreite|Schachttiefe|Türspaltfläche'|'shafts'|openingAreaM2|floorHeight'/);
+  assert.equal(Q.CAPACITIES.length, SPEC.length);
+});
+
+test('Illustration Kamineffekt oberhalb des Quick Checks, barrierefrei, fachlich korrekt, ohne Einsparwerte', () => {
+  const fig = html.indexOf('<figure class="sf-illu"');
+  const card = html.indexOf('<div class="sf-check__card">');
+  const qcSection = html.search(/<section[^>]*id="quick-check"/);
+  assert.ok(qcSection > 0 && fig > qcSection && fig < card, 'Grafik im Quick-Check-Abschnitt vor dem Rechner');
+  const figure = html.slice(fig, html.indexOf('</figure>', fig));
+  const svgs = [...figure.matchAll(/<svg\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(svgs.length, 2);
+  for (const sv of svgs) {
+    assert.match(sv, /role="img"/); assert.match(sv, /aria-labelledby="[^"]+-t [^"]+-d"/);
+    assert.match(sv, /width="320" height="400"/); // feste Maße gegen Layoutverschiebung
+  }
+  assert.equal((figure.match(/<title id=/g) || []).length, 2);
+  assert.equal((figure.match(/<desc id=/g) || []).length, 2);
+  assert.match(figure, /ELEVATOR LIVE/); assert.match(figure, /ELEVATOR HUB/);
+  const ftext = figure.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(ftext, /2,5 % der Schachtgrundfläche, mindestens 0,10 m²/);
+  assert.match(ftext, /insbesondere im Brandfall und bei erforderlicher Schachtlüftung/);
+  assert.doesNotMatch(ftext, /\d+\s?% (weniger|Einsparung|gespart)|\d[\d.]* ?(kWh|€|t CO)/);
+  // Text innerhalb der Grafiken bleibt knapp
+  const svgText = [...figure.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  assert.ok(svgText.length <= 4, svgText.join(' | '));
+  assert.match(html, /@media \(max-width:640px\) \{ \.sf-illu__grid \{ grid-template-columns:1fr; \}/);
+});
+
+test('bisherige Bilder und Videos bleiben erhalten; Klappe öffnet bedarfsgerecht laut Text', () => {
+  for (const f of ['karl-theodor-referenz.jpg', 'karl-theodor-nachher.jpg', 'smartflap-vorher.mp4', 'smartflap-nachher.mp4', 'data-vimeo="1199554766"']) assert.ok(html.includes(f), f);
+  assert.match(text, /öffnen sie bedarfsgerecht – insbesondere im Brandfall und bei erforderlicher Schachtlüftung/);
+  assert.match(text, /§ 39 Abs\. 3 Musterbauordnung beträgt der freie Querschnitt mindestens 2,5 % der Schachtgrundfläche, mindestens 0,10 m²/);
 });

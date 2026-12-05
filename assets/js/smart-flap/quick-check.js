@@ -43,11 +43,11 @@
     { value: 'gemischt', label: 'Gemischte Nutzung' }
   ];
   var VENTILATION = [
-    { value: 'offen', label: 'Dauerhaft offene Öffnung' },
-    { value: 'klappe_ungesteuert', label: 'Klappe vorhanden, nicht bedarfsgesteuert' },
-    { value: 'gesteuert', label: 'Gesteuerte Lösung vorhanden' },
-    { value: 'unbekannt', label: 'Weiß ich nicht' }
+    { value: 'ja', label: 'Ja' },
+    { value: 'nein', label: 'Nein' },
+    { value: 'unbekannt', label: 'Unbekannt' }
   ];
+  var CAPACITIES = (CFG.building.shaftSizesByCapacity || []).map(function (c) { return { value: c.key, label: c.label }; });
 
   var QUESTIONS = [
     { key: 'buildingType', type: 'choice', text: 'Um welchen Gebäudetyp handelt es sich?', options: BUILDING_TYPES },
@@ -138,8 +138,7 @@
       energyPrice: raw.energyPrice === undefined ? null : raw.energyPrice,
       carrier: raw.carrier && CFG.co2.carriers[raw.carrier] ? raw.carrier : null,
       ventilation: labelOf(VENTILATION, raw.ventilation) ? raw.ventilation : null,
-      shafts: int(raw.shafts, L.shaftsMin, L.shaftsMax),
-      openingAreaM2: dec(raw.openingAreaM2, 0.01, L.openingAreaMaxM2)
+      capacity: labelOf(CAPACITIES, raw.capacity) ? raw.capacity : null
     };
   }
 
@@ -153,7 +152,8 @@
     var price = priceInfo.price;
     var inv = Commercial.investment(c);
     var extra = Commercial.annualExtraCosts(c);
-    var units = Math.max(input.elevators || 1, input.shafts || 1);
+    var building = Energy.deriveBuilding(input, CFG.building, CFG.energy);
+    var units = building.shaft ? building.shaft.count : (input.elevators || 1);
     var multiUnit = units > 1;
 
     // Energetische Komponente
@@ -204,6 +204,7 @@
       priceError: priceInfo.error,
       investment: inv,
       annualExtraCosts: extra,
+      building: building,
       energy: energy,
       individual: individual,
       thresholds: thresholds,
@@ -241,16 +242,13 @@
   function hints(input, multiUnit, priceInfo) {
     var out = [];
     if (multiUnit) {
-      out.push('Sie haben mehrere Aufzüge bzw. Schächte angegeben. Investition und Einsparung lassen sich nicht pauschal mit der Anzahl multiplizieren. Alle Werte unten gelten je Anlage; für Ihr Objekt erstellen wir eine individuelle Kalkulation.');
+      out.push('Sie haben mehrere Aufzüge angegeben. Investition und Einsparung lassen sich nicht pauschal mit der Anzahl multiplizieren. Alle Werte unten gelten je Anlage; für Ihr Objekt erstellen wir eine individuelle Kalkulation.');
     }
     if (input.floors !== null && input.floors <= 2) {
       out.push('Bei niedrigen Gebäuden ist der Kamineffekt im Aufzugsschacht geringer. Ob sich die Maßnahme lohnt, sollte besonders sorgfältig geprüft werden.');
     }
-    if (input.ventilation === 'gesteuert') {
-      out.push('Eine gesteuerte Lösung ist bereits vorhanden. Sinnvoll kann dann vor allem eine Prüfung von Funktion, Wartungszustand und digitaler Überwachung sein.');
-    }
-    if (input.ventilation === 'klappe_ungesteuert') {
-      out.push('Eine vorhandene, nicht bedarfsgesteuerte Klappe beziehen wir in die Machbarkeitsprüfung ein.');
+    if (input.ventilation === 'ja') {
+      out.push('Eine verschließbare Schachtentrauchung ist bereits vorhanden. Sinnvoll kann dann vor allem eine Prüfung von Funktion, Steuerung, Wartungszustand und digitaler Überwachung sein.');
     }
     if (priceInfo.error) {
       out.push('Der eingegebene Energiepreis liegt außerhalb des plausiblen Bereichs. Wir rechnen daher mit dem Beispielpreis von ' + fmt(CFG.commercial.defaultEnergyPriceEurPerKWh, 2) + ' €/kWh.');
@@ -264,7 +262,7 @@
       { title: 'ELEVATOR LIVE', text: 'Status und Betriebsbereitschaft digital überwachen.', href: '/laufende-betreuung/iot-monitoring/' },
       { title: 'Vertragscheck', text: 'Kostenlose Prüfung Ihres Aufzugswartungsvertrags.', href: '/einzelleistungen/vertragscheck/' }
     ];
-    if (input.ventilation === 'gesteuert' || input.ventilation === 'klappe_ungesteuert') {
+    if (input.ventilation === 'ja') {
       out.unshift({ title: 'Wartung von Schachtentrauchungsklappen', text: 'Bedarfsorientierte Wartung vorhandener Klappen.', href: '/laufende-betreuung/wartung-klappen/' });
     }
     return out;
@@ -273,31 +271,52 @@
   // ──────────────────────────────────────────────────────────────
   // Übergabetext für Formular und interne Anfrage-E-Mail
   // ──────────────────────────────────────────────────────────────
+  function m2(n) { return isNum(n) ? fmt(n, 3) + ' m²' : 'nicht ableitbar'; }
+  function srcLabel(src) { return src === 'customer' ? 'Kundenangabe' : src === 'derived' ? 'abgeleitet' : 'Modellannahme'; }
+
   function summaryLines(r) {
-    var i = r.input, c = CFG.commercial;
+    var i = r.input, c = CFG.commercial, bd = r.building;
     var ka = 'keine Angabe';
     var carrier = i.carrier ? CFG.co2.carriers[i.carrier].label : ka;
     var lines = [
       'Quelle: SMART FLAP Quick Check (Konfiguration ' + r.configVersion + ')',
+      '',
+      '[A] KUNDENANGABEN',
       'Gebäudetyp: ' + (labelOf(BUILDING_TYPES, i.buildingType) || ka),
       'Geschosse: ' + (i.floors !== null ? i.floors : ka),
       'Aufzüge: ' + (i.elevators !== null ? i.elevators : ka),
       'PLZ: ' + (i.postcode || ka),
       'Nutzung: ' + (labelOf(USAGES, i.usage) || ka),
+      'Tragfähigkeit: ' + (labelOf(CAPACITIES, i.capacity) || 'nicht bekannt'),
+      'Verschließbare Schachtentrauchung vorhanden: ' + (labelOf(VENTILATION, i.ventilation) || ka),
       'Jährliche Energiekosten: ' + (i.heatingCostsEur ? eur(i.heatingCostsEur) : ka),
       'Energieträger: ' + carrier,
-      'Vorhandene Schachtentrauchung: ' + (labelOf(VENTILATION, i.ventilation) || ka),
-      'Anzahl Schächte: ' + (i.shafts !== null ? i.shafts : ka),
-      'Öffnungsquerschnitt: ' + (i.openingAreaM2 !== null ? fmt(i.openingAreaM2, 2) + ' m²' : ka),
-      'Energiepreis: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Nutzerangabe)'),
-      'Energiemodell: ' + (r.energy.available ? 'freigegeben (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'),
-      'Vorläufige Rechenannahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
-        + ', Machbarkeitsstudie ' + eur(r.investment.study)
-        + (r.investment.studyCredit ? ' (bei Installationsauftrag anrechenbar)' : '')
-        + ', Gesamtinvestition ' + eur(r.investment.total)
-        + ', Betreuung ' + eur(c.annualServiceNet) + '/Jahr (vorläufig, nicht bestätigt)'
-        + ', Wartungseinsparung ' + eur(c.annualMaintenanceSavingsNet) + '/Jahr'
+      'Energiepreis: ' + (r.priceUsedDefault ? ka : fmt(r.price, 2) + ' €/kWh'),
+      '',
+      '[B] MODELLANNAHMEN (automatisch abgeleitet, vorläufig, nicht validiert)'
     ];
+    if (bd.capacity) lines.push('Tragfähigkeit für Modell: ' + bd.capacity.label + ' (' + srcLabel(bd.capacity.source) + ')');
+    if (bd.shaft) {
+      lines.push('Anzahl Schächte: ' + bd.shaft.count + ' (' + (bd.shaft.countSource === 'derived' ? 'Annahme: Schächte = Aufzüge' : 'Annahme: 1, Anzahl Aufzüge unbekannt') + ')');
+      lines.push('Referenz-Schachtmaß: ' + fmt(bd.shaft.widthM, 2) + ' × ' + fmt(bd.shaft.depthM, 2) + ' m, Grundfläche ' + m2(bd.shaft.areaM2));
+    }
+    lines.push('Freier Mindestöffnungsquerschnitt je Schacht: ' + m2(bd.minOpeningPerShaftM2) + ' (2,5 % der Grundfläche, mindestens 0,10 m², § 39 Abs. 3 MBO)');
+    lines.push('Mindestöffnungsquerschnitt gesamt: ' + m2(bd.minOpeningTotalM2));
+    if (bd.profile) {
+      lines.push('Geschosshöhe: ' + fmt(bd.profile.floorHeightM, 2) + ' m (' + bd.profile.label + ', ' + srcLabel(bd.profile.source) + ')');
+      lines.push('Modell-Innentemperatur: ' + fmt(bd.profile.indoorTempC, 1) + ' °C (' + bd.profile.tempSource + ')');
+    }
+    lines.push('Gebäudehöhe rechnerisch: ' + (isNum(bd.buildingHeightM) ? fmt(bd.buildingHeightM, 1) + ' m (Geschosse × Geschosshöhe, ohne Schachtkopf/-grube)' : 'nicht ableitbar'));
+    lines.push('Haltestellen: ' + (bd.stopsAssumed !== null ? bd.stopsAssumed + ' (Annahme: = Geschosse, nicht geprüft)' : 'nicht ableitbar'));
+    lines.push('Türspaltfläche gesamt: ' + (bd.doorGapStatus === 'model' ? m2(bd.doorGapTotalM2) + ' (ifeu-Modellansatz)' : bd.doorGapStatus === 'not_validated' ? 'nicht validiert (> 1.000 kg)' : 'nicht ableitbar'));
+    lines.push('Energiepreis für Berechnung: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Kundenangabe)'));
+    lines.push('Energiemodell: ' + (r.energy.available ? 'freigegeben (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'));
+    lines.push('Vorläufige Rechenannahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
+      + ', Machbarkeitsstudie ' + eur(r.investment.study)
+      + (r.investment.studyCredit ? ' (bei Installationsauftrag anrechenbar)' : '')
+      + ', Gesamtinvestition ' + eur(r.investment.total)
+      + ', Betreuung ' + eur(c.annualServiceNet) + '/Jahr (vorläufig, nicht bestätigt)'
+      + ', Wartungseinsparung ' + eur(c.annualMaintenanceSavingsNet) + '/Jahr');
     r.thresholds.forEach(function (t) {
       lines.push('Schwelle Amortisation ' + t.years + ' Jahre' + (t.isTarget ? ' (Zielszenario)' : '') + ': Bruttoeinsparung ' + eur(t.requiredGross)
         + '/Jahr, entspricht ca. ' + kwh(t.requiredFinalEnergyKWh) + ' Endenergie/Jahr');
@@ -309,6 +328,7 @@
   root.ElevonIQSmartFlapCheck = {
     QUESTIONS: QUESTIONS,
     VENTILATION: VENTILATION,
+    CAPACITIES: CAPACITIES,
     parseIntInRange: parseIntInRange,
     parseDecimal: parseDecimal,
     validatePostcode: validatePostcode,
@@ -513,10 +533,10 @@
           input, err
         ]);
       }
-      function selectField(key, label, options) {
+      function selectField(key, label, options, emptyLabel) {
         var id = nextId('opt');
-        var sel = el('select', { className: 'sf-check__select', id: id });
-        sel.appendChild(el('option', { value: '', text: 'Keine Angabe' }));
+        var sel = el('select', { className: 'sf-check__select', id: id, name: key });
+        sel.appendChild(el('option', { value: '', text: emptyLabel || 'Keine Angabe' }));
         options.forEach(function (o) {
           var opt = el('option', { value: o.value, text: o.label });
           if (answers[key] === o.value) opt.selected = true;
@@ -534,11 +554,8 @@
         textField('energyPrice', 'Energiepreis (€/kWh)', 'Beispielwert ' + fmt(c.defaultEnergyPriceEurPerKWh, 2) + ' €/kWh, wenn leer.',
           { placeholder: fmt(c.defaultEnergyPriceEurPerKWh, 2), parse: function (v) { return parseDecimal(v, c.energyPriceMinEurPerKWh, c.energyPriceMaxEurPerKWh); } }),
         selectField('carrier', 'Energieträger der Heizung', carriers),
-        selectField('ventilation', 'Vorhandene Schachtentrauchung', VENTILATION),
-        textField('shafts', 'Anzahl der Aufzugsschächte', null,
-          { inputmode: 'numeric', placeholder: 'z. B. 1', parse: function (v) { return parseIntInRange(v, L.shaftsMin, L.shaftsMax); } }),
-        textField('openingAreaM2', 'Öffnungsquerschnitt der Schachtöffnung (m²)', 'Falls bekannt, z. B. aus Bauunterlagen.',
-          { placeholder: 'z. B. 0,10', parse: function (v) { return parseDecimal(v, 0.01, L.openingAreaMaxM2); } })
+        selectField('capacity', 'Tragfähigkeit des Aufzugs', CAPACITIES, 'Nicht bekannt'),
+        selectField('ventilation', 'Bereits vorhandene verschließbare Schachtentrauchung', VENTILATION)
       ]);
 
       var form = el('form', { className: 'sf-check__optional', novalidate: 'novalidate' }, [
@@ -733,6 +750,12 @@
       if (r.scenarios.some(function (s) { return s.co2.available; })) {
         var s0 = r.scenarios[0].co2;
         items.push('CO₂: Emissionsfaktor ' + s0.carrierLabel + ' ' + fmt(s0.gPerKWh) + ' g/kWh Endenergie (' + CFG.co2.source + ').');
+      }
+      var bd = r.building;
+      if (bd.shaft) {
+        items.push('Ihr Aufzugsschacht (Modellannahme' + (bd.capacity.source === 'assumption' ? ', Tragfähigkeit ' + bd.capacity.label + ' angenommen' : ', ' + bd.capacity.label) + '): ca. '
+          + fmt(bd.shaft.widthM, 2) + ' × ' + fmt(bd.shaft.depthM, 2) + ' m, freie Mindestöffnung ca. ' + fmt(bd.minOpeningPerShaftM2, 2)
+          + ' m² je Schacht (2,5 % der Schachtgrundfläche, mindestens 0,10 m² nach Musterbauordnung; maßgeblich ist die Landesbauordnung).');
       }
       if (r.multiUnit) items.push('Alle Werte gelten je Anlage. Für mehrere Anlagen erstellen wir eine individuelle Kalkulation.');
       var ul = el('ul', { className: 'sf-check__list' });

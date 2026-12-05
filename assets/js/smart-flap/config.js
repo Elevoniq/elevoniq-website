@@ -50,6 +50,21 @@
       //     return { savedFinalEnergyKWh: { low, high } } } }
       model: null,
 
+      // Parameter für das zukünftige Energiemodell (zentral, noch NICHT genutzt).
+      // Schachtkopf, Schachtgrube und wirksame Auftriebshöhe sind getrennt zu
+      // behandeln; Klappenöffnungszeiten sind unvalidierte Szenarioannahmen und
+      // keine Vorgaben für die sicherheitstechnische Steuerung.
+      modelParameters: {
+        doorGapAreaPerStopM2: { upToKg: 1000, valueM2: 0.029, source: 'ifeu-Modellansatz' },
+        doorGapAreaAboveLimitM2: null,          // > 1.000 kg: noch nicht validiert
+        gravityMS2: 9.81,
+        airVolumetricHeatCapacityKJm3K: 1.23,
+        referenceDeltaTK: 10,                   // interne Vergleichsberechnungen
+        flapClosedShare: { conservative: 0.80, base: 0.90, optimistic: 0.95 },
+        heatingEfficiencyExample: 0.85,         // konventionelle Heizsysteme
+        climateData: { source: 'DWD, regionale stündliche Klimadaten', released: false }
+      },
+
       // Rechenbeispiele: frei gewählte, runde Einsparmengen an ENDENERGIE
       // je Anlage und Jahr. Keine Mess- oder Prognosewerte. Sie zeigen nur,
       // wie sich unterschiedliche Einsparungen kaufmännisch auswirken würden.
@@ -76,6 +91,51 @@
       ]
     },
 
+    // ── Gebäude- und Schachtparameter (vorläufige ElevonIQ-Modellannahmen) ──
+    // Spezifikation vom 05.12.2026. Werden aus den Kundenangaben automatisch
+    // abgeleitet und mit der Anfrage übermittelt (getrennt von Kundenangaben).
+    // Keine statistisch validierten Durchschnittswerte des deutschen Bestands.
+    building: {
+      // Referenz-Schachtmaße nach Tragfähigkeit (m). Abgeleitet aus
+      // Herstellerplanungsunterlagen und AMEV-Planungsempfehlungen.
+      // Grundfläche = Breite × Tiefe (wird berechnet, nicht gespeichert).
+      shaftSizesByCapacity: [
+        { key: '300_320', label: '300–320 kg', maxKg: 320, widthM: 1.40, depthM: 1.35 },
+        { key: '450', label: '450 kg', maxKg: 450, widthM: 1.55, depthM: 1.55 },
+        { key: '630', label: '630 kg', maxKg: 630, widthM: 1.65, depthM: 1.75 },
+        { key: '800', label: '800 kg', maxKg: 800, widthM: 1.90, depthM: 1.80 },
+        { key: '1000', label: '1.000 kg', maxKg: 1000, widthM: 1.80, depthM: 2.35 },
+        { key: '1250_1275', label: '1.250–1.275 kg', maxKg: 1275, widthM: 1.90, depthM: 2.65 },
+        { key: '1600', label: '1.600 kg', maxKg: 1600, widthM: 2.15, depthM: 2.70 },
+        { key: '2000', label: '2.000 kg', maxKg: 2000, widthM: 2.40, depthM: 3.20 },
+        { key: '2500', label: '2.500 kg', maxKg: 2500, widthM: 2.80, depthM: 3.20 },
+        { key: '3000', label: '3.000 kg', maxKg: 3000, widthM: 2.96, depthM: 3.15 },
+        { key: '3500', label: '3.500 kg', maxKg: 3500, widthM: 3.01, depthM: 3.40 }
+      ],
+      defaultCapacityKey: '630',        // Modellannahme bei unbekannter Tragfähigkeit
+      shaftsPerElevator: 1,             // Standard: Schächte = Aufzüge (gemeinsame Schächte in der Detailberatung)
+      // Freier Mindestöffnungsquerschnitt je Schacht = max(minAreaM2, Grundfläche × ratio)
+      minOpening: {
+        ratio: 0.025,
+        minAreaM2: 0.10,
+        source: '§ 39 Abs. 3 Musterbauordnung; maßgeblich sind die jeweilige Landesbauordnung und die konkreten baulichen Anforderungen'
+      },
+      // Geschosshöhe (m) und Modell-Innentemperatur (°C) der für den Wärmeverlust
+      // relevanten Gebäudebereiche. Temperaturen Wohnen/Büro/Krankenhaus nach
+      // ifeu-Studie Aufzugsschachtbelüftung (30.06.2021), übrige ergänzende Annahmen.
+      profiles: {
+        wohnen:   { label: 'Wohngebäude', floorHeightM: 2.90, indoorTempC: 15, tempSource: 'ifeu 2021' },
+        buero:    { label: 'Bürogebäude', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'ifeu 2021' },
+        hotel:    { label: 'Hotel', floorHeightM: 3.20, indoorTempC: 20, tempSource: 'Modellannahme' },
+        klinik:   { label: 'Krankenhaus', floorHeightM: 4.00, indoorTempC: 22, tempSource: 'ifeu 2021' },
+        handel:   { label: 'Handel/Einkaufszentrum', floorHeightM: 4.50, indoorTempC: 19, tempSource: 'Modellannahme' },
+        sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme' }
+      },
+      defaultProfileKey: 'sonstige',    // bei unbekanntem Gebäudetyp
+      // Haltestellen werden mangels Angabe den Geschossen gleichgesetzt (dokumentierte Annahme).
+      stopsEqualFloorsAssumption: true
+    },
+
     // ── CO₂ (nur bei bekanntem Energieträger) ─────────────────────────
     // Emissionsfaktoren in g CO₂-Äquivalent je kWh ENDENERGIE.
     // Quelle: Gebäudeenergiegesetz (GEG), Anlage 9. Fachliche Bestätigung
@@ -97,9 +157,7 @@
     limits: {
       floorsMin: 1, floorsMax: 80,
       elevatorsMin: 1, elevatorsMax: 200,
-      shaftsMin: 1, shaftsMax: 200,
-      heatingCostsMaxEur: 50000000,
-      openingAreaMaxM2: 20
+      heatingCostsMaxEur: 50000000
     }
   };
 })(typeof window !== 'undefined' ? window : this);

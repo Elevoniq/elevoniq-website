@@ -75,7 +75,73 @@
     };
   }
 
+  function findByKey(list, key) {
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i];
+    return null;
+  }
+
+  /**
+   * Leitet Gebäude- und Schachtparameter aus den Kundenangaben ab
+   * (vorläufige ElevonIQ-Modellannahmen aus config.building).
+   * Jede Größe trägt ihre Herkunft: 'customer' (Kundenangabe), 'derived'
+   * (aus Kundenangabe abgeleitet) oder 'assumption' (Modellannahme mangels Angabe).
+   * Ungerundet; gerundet wird nur in der Anzeige.
+   */
+  function deriveBuilding(input, buildingCfg, energyCfg) {
+    var b = buildingCfg || {};
+    var sizes = b.shaftSizesByCapacity || [];
+    var capKnown = input && input.capacity ? findByKey(sizes, input.capacity) : null;
+    var size = capKnown || findByKey(sizes, b.defaultCapacityKey);
+
+    var elevKnown = input && isNum(input.elevators);
+    var perElevator = isNum(b.shaftsPerElevator) ? b.shaftsPerElevator : 1;
+    var shaftCount = (elevKnown ? input.elevators : 1) * perElevator;
+
+    var area = size ? size.widthM * size.depthM : null;
+    var mo = b.minOpening || {};
+    var minOpening = area !== null ? Math.max(mo.minAreaM2, area * mo.ratio) : null;
+
+    var profiles = b.profiles || {};
+    var profKnown = input && input.buildingType ? profiles[input.buildingType] : null;
+    var prof = profKnown || profiles[b.defaultProfileKey] || null;
+
+    var floors = input && isNum(input.floors) ? input.floors : null;
+    var stops = floors !== null && b.stopsEqualFloorsAssumption ? floors : null;
+
+    var mp = (energyCfg && energyCfg.modelParameters) || {};
+    var gap = mp.doorGapAreaPerStopM2;
+    var doorGapStatus = 'unknown';
+    var doorGapTotal = null;
+    if (stops !== null && size && gap) {
+      if (size.maxKg <= gap.upToKg) { doorGapTotal = stops * gap.valueM2; doorGapStatus = 'model'; }
+      else doorGapStatus = 'not_validated';
+    }
+
+    return {
+      capacity: size ? { key: size.key, label: size.label, source: capKnown ? 'customer' : 'assumption' } : null,
+      shaft: size ? {
+        widthM: size.widthM, depthM: size.depthM, areaM2: area,
+        count: shaftCount, countSource: elevKnown ? 'derived' : 'assumption'
+      } : null,
+      minOpeningPerShaftM2: minOpening,
+      minOpeningTotalM2: minOpening !== null ? minOpening * shaftCount : null,
+      minOpeningSource: mo.source || '',
+      profile: prof ? {
+        label: prof.label, floorHeightM: prof.floorHeightM, indoorTempC: prof.indoorTempC,
+        tempSource: prof.tempSource, source: profKnown ? 'derived' : 'assumption'
+      } : null,
+      floors: floors,
+      // rechnerisch Geschosse × Geschosshöhe; Schachtkopf, Schachtgrube und
+      // wirksame Auftriebshöhe sind NICHT enthalten und separat zu ermitteln
+      buildingHeightM: floors !== null && prof ? floors * prof.floorHeightM : null,
+      stopsAssumed: stops,
+      doorGapTotalM2: doorGapTotal,
+      doorGapStatus: doorGapStatus
+    };
+  }
+
   root.ElevonIQSmartFlapEnergy = {
+    deriveBuilding: deriveBuilding,
     estimate: estimate,
     scenarios: scenarios,
     referenceCases: referenceCases,

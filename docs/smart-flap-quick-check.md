@@ -69,6 +69,40 @@ Alle Zahlen in `config.js`; `energy.js` und `commercial.js` ohne eigene Zahlen (
 **CO₂:** nur mit Energieträger mit GEG-Faktor (Erdgas 240, Heizöl 310, Flüssiggas 270, Strom 560 g/kWh Endenergie).
 **Energiemodell anbinden:** `energy.model = { id, version, approvedBy, approvedAt, estimate(input) → { savedFinalEnergyKWh: { low, high } } }`, `modelReleased: true`. Ungültige Ausgaben werden verworfen.
 
+## 4a. Modellparameter (Spezifikation 05.12.2026, vorläufig, nicht validiert)
+
+Alle Werte in `config.js` → `building` und `energy.modelParameters`. Ableitung in `energy.js` → `deriveBuilding()`; Ergebnis wird **nicht** für eine Prognose genutzt, sondern nur dokumentiert und an die Anfrage übergeben.
+
+**Schachtgrößen nach Tragfähigkeit** (Herstellerplanungsunterlagen, AMEV-Planungsempfehlungen; keine Bestandsstatistik):
+
+| Tragfähigkeit | B × T (m) | Grundfläche (m²) | Mindestöffnung (m²) |
+|---|---|---:|---:|
+| 300–320 kg | 1,40 × 1,35 | 1,8900 | 0,1000 |
+| 450 kg | 1,55 × 1,55 | 2,4025 | 0,1000 |
+| 630 kg (Standard bei „Nicht bekannt“) | 1,65 × 1,75 | 2,8875 | 0,1000 |
+| 800 kg | 1,90 × 1,80 | 3,4200 | 0,1000 |
+| 1.000 kg | 1,80 × 2,35 | 4,2300 | 0,10575 |
+| 1.250–1.275 kg | 1,90 × 2,65 | 5,0350 | 0,125875 |
+| 1.600 kg | 2,15 × 2,70 | 5,8050 | 0,145125 |
+| 2.000 kg | 2,40 × 3,20 | 7,6800 | 0,1920 |
+| 2.500 kg | 2,80 × 3,20 | 8,9600 | 0,2240 |
+| 3.000 kg | 2,96 × 3,15 | 9,3240 | 0,2331 |
+| 3.500 kg | 3,01 × 3,40 | 10,2340 | 0,25585 |
+
+**Regeln:** Schächte = Aufzüge (unbekannt → 1, als Annahme gekennzeichnet) · Grundfläche = B × T · Mindestöffnung je Schacht = max(0,10; Grundfläche × 0,025) nach § 39 Abs. 3 MBO (maßgeblich: Landesbauordnung) · Gesamtöffnung = Summe · intern ungerundet.
+
+**Geschosshöhe / Modell-Innentemperatur:** Wohnen 2,90 m / 15 °C · Büro 3,50 m / 17,5 °C · Hotel 3,20 m / 20 °C · Krankenhaus 4,00 m / 22 °C · Handel 4,50 m / 19 °C · Sonstige 3,50 m / 17,5 °C (Temperaturen Wohnen/Büro/Krankenhaus nach ifeu 30.06.2021, übrige Modellannahmen). Gebäudehöhe rechnerisch = Geschosse × Geschosshöhe, **ohne** Schachtkopf/-grube; wirksame Auftriebshöhe separat. Haltestellen = Geschosse nur als dokumentierte Annahme.
+
+**Energiemodell (vorbereitet, nicht genutzt):** Türspaltfläche 0,029 m² je Haltestelle bis 1.000 kg (ifeu), darüber nicht validiert · g = 9,81 m/s² · Luft 1,23 kJ/(m³·K) · ΔT intern 10 K · Klappe geschlossen 80/90/95 % (konservativ/Basis/optimistisch; keine Vorgaben für die sicherheitstechnische Steuerung) · Heizungsnutzungsgrad 85 % · DWD-Stundenklimadaten nicht freigegeben. `modelReleased` bleibt `false`.
+
+**Kundeneingaben:** 5 Fragen unverändert (Gebäudetyp, Geschosse, Aufzüge, PLZ, Nutzung). Optional: Tragfähigkeit (mit „Nicht bekannt“), verschließbare Schachtentrauchung Ja/Nein/Unbekannt, Energiekosten, Energieträger, Energiepreis. Die bisherigen optionalen Felder „Anzahl Schächte“ und „Öffnungsquerschnitt“ entfallen. Keine Fragen nach Schachtmaßen, Öffnung, Türspalt oder Geschosshöhe.
+
+**Übergabe:** Block `[A] KUNDENANGABEN` und `[B] MODELLANNAHMEN (automatisch abgeleitet, vorläufig, nicht validiert)` im Feld `quick_check` und in der internen Mail.
+
+## 4b. Illustration Kamineffekt
+
+Inline-SVG (2 Grafiken, je ca. 6 KB, keine Zusatzanfrage) im Abschnitt `#quick-check` oberhalb des Rechners; Desktop nebeneinander, unter 640 px untereinander. Farben/Schrift aus dem ElevonIQ-Design (Navy #1E2761, Teal #69B0AB/#3D7E79, Coral #E8474A, Work Sans). Text in den Grafiken: nur „Wärmeverlust“, „Klappe geschlossen“, „LIVE · HUB“. Barrierefreiheit: `role="img"` mit `<title>`/`<desc>` je Grafik, Bildunterschrift mit MBO-Hinweis. Keine Einsparwerte. Die gestalterische Vorlage des Kunden ist nicht angekommen; Umsetzung nach Beschreibung, Abgleich mit der Vorlage offen.
+
 ## 5. Verbleibende Freigabepunkte
 
 Im Preview mit `?freigabe=1` sichtbar (rot gestrichelt).
@@ -84,6 +118,8 @@ Im Preview mit `?freigabe=1` sichtbar (rot gestrichelt).
 | F-14 | Emissionsfaktoren GEG Anlage 9 (`config.js`) | fachliche Bestätigung |
 | F-15 | Recht/Normen: BayBO Art. 37, MBO § 39, DIN EN 81-20, DIN VDE 0100-737, Haftung, Brandmeldeanbindung (Abschnitt 1, FAQ) | rechtliche/fachliche Prüfung; BayBO gilt nur in Bayern |
 | F-17 | Faktbox „Betroffen sind Gebäude …“ | fachliche Bestätigung |
+| F-19 | Modellparameter (Schachtgrößen, Geschosshöhen, Temperaturen, Energiemodell-Parameter) | fachliche Validierung vor Freigabe des Energiemodells |
+| F-20 | Illustration Kamineffekt | Abgleich mit der gestalterischen Vorlage (nicht übermittelt) |
 | F-18 | Neuer 2-Pager aus der PowerPoint-Quelle | Wiederaufnahme als freier Download ohne Registrierung (Datei nach `assets/downloads/`, Link auf der Seite, Umleitung in `vercel.json` entfernen) |
 
 Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. ersetzt).
@@ -110,9 +146,9 @@ Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. e
 
 ## 9. Testfälle
 
-**Automatisiert, `npm test` (150):** Formeln und Grenzfälle (Netto ≤ 0, Obergrenze, ungültige Werte, Anrechnung Studie), Schwellen 3/4/5/10/15 exakt, Zielszenario 3–4, Beispiele 4–25 MWh, Energiepreis-Grenzen, Modell nicht freigegeben/freigegeben/ungültig, mehrere Anlagen ohne Hochrechnung, CO₂ nur mit Faktor, nur Endenergie, keine Zahlen in Rechenmodulen, Eingabeprüfung, Übergabetext mit „vorläufig“; Seite: SEO, Reihenfolge, CTAs, verbotene Aussagen, keine Förderquoten, kein Betreuungspreis, 2-Pager entfernt + Umleitung, Instandhaltungshinweis, Pflichtfelder, Tracking ohne PII; API: nur Name/E-Mail, Quick-Check-Block, Unternehmen, Längenlimits.
+**Automatisiert, `npm test` (160):** Modellparameter (11 Schachtgrößen inkl. Fläche/Mindestöffnung, MBO-Regel, 630-kg-Standard, Schächte = Aufzüge, Geschosshöhen/Temperaturen, Haltestellen-Annahme, Türspalt ≤ 1.000 kg, Energiemodell-Parameter, Prognose deaktiviert), Trennung [A]/[B], keine technischen Pflichtfelder, Illustration (Position, Barrierefreiheit, Texte, keine Einsparwerte), Bilder/Videos erhalten; Formeln und Grenzfälle (Netto ≤ 0, Obergrenze, ungültige Werte, Anrechnung Studie), Schwellen 3/4/5/10/15 exakt, Zielszenario 3–4, Beispiele 4–25 MWh, Energiepreis-Grenzen, Modell nicht freigegeben/freigegeben/ungültig, mehrere Anlagen ohne Hochrechnung, CO₂ nur mit Faktor, nur Endenergie, keine Zahlen in Rechenmodulen, Eingabeprüfung, Übergabetext mit „vorläufig“; Seite: SEO, Reihenfolge, CTAs, verbotene Aussagen, keine Förderquoten, kein Betreuungspreis, 2-Pager entfernt + Umleitung, Instandhaltungshinweis, Pflichtfelder, Tracking ohne PII; API: nur Name/E-Mail, Quick-Check-Block, Unternehmen, Längenlimits.
 
-**Automatisiert, `npm run test:e2e` (70) – simulierter Formulartest:** kompletter Ablauf mit Consent (Ereignisreihenfolge, keine PLZ/PII, Lead nur nach Server-Erfolg, Doppelklick → ein Lead, ein `form_submit_kontakt`, Quick-Check-Daten und Unternehmen im Request), ohne Consent (keine Events, keine Google-Anfrage), Serverfehler (kein Lead), Direktanfrage (`quelle=formular`), Tastatur/Überspringen/Fehler/Zurück, Mobil 360 px ohne Überlauf, Energiepreis änderbar.
+**Automatisiert, `npm run test:e2e` (71) – simulierter Formulartest:** Illustration nebeneinander (Desktop) bzw. untereinander (360 px); kompletter Ablauf mit Consent (Ereignisreihenfolge, keine PLZ/PII, Lead nur nach Server-Erfolg, Doppelklick → ein Lead, ein `form_submit_kontakt`, Quick-Check-Daten und Unternehmen im Request), ohne Consent (keine Events, keine Google-Anfrage), Serverfehler (kein Lead), Direktanfrage (`quelle=formular`), Tastatur/Überspringen/Fehler/Zurück, Mobil 360 px ohne Überlauf, Energiepreis änderbar.
 
 **Manuell nach Veröffentlichung auf elevoniq.de (Go-Live-Test):**
 

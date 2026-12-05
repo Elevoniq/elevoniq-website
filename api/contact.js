@@ -71,7 +71,7 @@ function buildMailBody(fields) {
     fields.baujahr ? `Baujahr Aufzug(e): ${fields.baujahr}` : null,
     fields.vertragsende ? `Aktuelles Vertragsende: ${fields.vertragsende}` : null,
     fields.nachricht ? `\nNachricht:\n${fields.nachricht}` : null,
-    fields.quick_check ? `\nAngaben aus dem SMART FLAP Quick Check (vom Interessenten übernommen, keine Prognose):\n${fields.quick_check}` : null,
+    fields.quick_check ? `\nAngaben aus dem SMART FLAP Quick Check ([A] Kundenangaben, [B] automatisch abgeleitete Modellannahmen; keine Prognose):\n${fields.quick_check}` : null,
   ].filter(Boolean);
   return lines.join('\n');
 }
