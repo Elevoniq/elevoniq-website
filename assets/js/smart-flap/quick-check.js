@@ -404,8 +404,18 @@
       }
       var f = focusSel && panel.querySelector(focusSel);
       if (f) f.focus({ preventScroll: true });
-      var top = section.getBoundingClientRect().top;
-      if (top < 0) section.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      // Nur korrigieren, wenn der Anfang des Rechners nach dem Wechsel nicht mehr
+      // sichtbar ist (z. B. vom langen Ergebnis zurück zu einer Frage). Sonst bleibt
+      // die Seite ruhig stehen. Sprung ohne Animation, damit sich nichts "bewegt".
+      var offset = navOffset();
+      var top = panel.getBoundingClientRect().top;
+      if (top < offset) root.scrollTo(0, root.pageYOffset + top - offset);
+    }
+
+    function navOffset() {
+      var nav = document.querySelector('.site-nav');
+      var h = nav && root.getComputedStyle(nav).position !== 'static' ? nav.getBoundingClientRect().height : 0;
+      return h + 16;
     }
 
     function progress(label, pct) {
@@ -528,9 +538,10 @@
         var err = el('p', { className: 'sf-check__error', id: errId, hidden: 'hidden' });
         fields.push({ key: key, input: input, err: err, parse: opts.parse });
         return el('div', { className: 'sf-check__opt' }, [
-          el('label', { className: 'sf-check__label', 'for': id, text: label }),
+          el('label', { className: 'sf-check__label', 'for': id, text: label, title: label }),
+          input,
           hint ? el('p', { className: 'sf-check__opt-hint', id: errId + '-h', text: hint }) : null,
-          input, err
+          err
         ]);
       }
       function selectField(key, label, options, emptyLabel) {
@@ -543,19 +554,19 @@
           sel.appendChild(opt);
         });
         fields.push({ key: key, input: sel, select: true });
-        return el('div', { className: 'sf-check__opt' }, [el('label', { className: 'sf-check__label', 'for': id, text: label }), sel]);
+        return el('div', { className: 'sf-check__opt' }, [el('label', { className: 'sf-check__label', 'for': id, text: label, title: label }), sel]);
       }
       var carriers = Object.keys(CFG.co2.carriers).map(function (k) { return { value: k, label: CFG.co2.carriers[k].label }; });
       var c = CFG.commercial, L = CFG.limits;
 
       var grid = el('div', { className: 'sf-check__opt-grid' }, [
-        textField('heatingCostsEur', 'Jährliche Heiz- bzw. Energiekosten des Gebäudes (€)', null,
+        textField('heatingCostsEur', 'Energiekosten pro Jahr (€)', null,
           { placeholder: 'z. B. 40.000', parse: function (v) { return parseDecimal(v, 1, L.heatingCostsMaxEur); } }),
-        textField('energyPrice', 'Energiepreis (€/kWh)', 'Beispielwert ' + fmt(c.defaultEnergyPriceEurPerKWh, 2) + ' €/kWh, wenn leer.',
+        textField('energyPrice', 'Energiepreis (€/kWh)', 'Leer lassen für Beispielwert ' + fmt(c.defaultEnergyPriceEurPerKWh, 2) + ' €/kWh.',
           { placeholder: fmt(c.defaultEnergyPriceEurPerKWh, 2), parse: function (v) { return parseDecimal(v, c.energyPriceMinEurPerKWh, c.energyPriceMaxEurPerKWh); } }),
-        selectField('carrier', 'Energieträger der Heizung', carriers),
-        selectField('capacity', 'Tragfähigkeit des Aufzugs', CAPACITIES, 'Nicht bekannt'),
-        selectField('ventilation', 'Bereits vorhandene verschließbare Schachtentrauchung', VENTILATION)
+        selectField('carrier', 'Energieträger', carriers),
+        selectField('capacity', 'Tragfähigkeit', CAPACITIES, 'Nicht bekannt'),
+        selectField('ventilation', 'Verschließbare Entrauchung vorhanden?', VENTILATION)
       ]);
 
       var form = el('form', { className: 'sf-check__optional', novalidate: 'novalidate' }, [

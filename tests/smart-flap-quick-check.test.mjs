@@ -475,8 +475,8 @@ test('Übergabe trennt Kundenangaben [A] und Modellannahmen [B] eindeutig', () =
 
 test('keine zusätzlichen technischen Pflichtfelder; Tragfähigkeit optional mit „Nicht bekannt“', () => {
   const qc = read(FILES[3]);
-  assert.match(qc, /selectField\('capacity', 'Tragfähigkeit des Aufzugs', CAPACITIES, 'Nicht bekannt'\)/);
-  assert.match(qc, /Bereits vorhandene verschließbare Schachtentrauchung/);
+  assert.match(qc, /selectField\('capacity', 'Tragfähigkeit', CAPACITIES, 'Nicht bekannt'\)/);
+  assert.match(qc, /'Verschließbare Entrauchung vorhanden\?'/);
   assert.deepEqual([...Q.VENTILATION.map((v) => v.label)], ['Ja', 'Nein', 'Unbekannt']);
   assert.equal(Q.QUESTIONS.length, 5);
   assert.doesNotMatch(qc, /Schachtbreite|Schachttiefe|Türspaltfläche'|'shafts'|openingAreaM2|floorHeight'/);
@@ -512,4 +512,21 @@ test('bisherige Bilder und Videos bleiben erhalten; Klappe öffnet bedarfsgerech
   for (const f of ['karl-theodor-referenz.jpg', 'karl-theodor-nachher.jpg', 'smartflap-vorher.mp4', 'smartflap-nachher.mp4', 'data-vimeo="1199554766"']) assert.ok(html.includes(f), f);
   assert.match(text, /öffnen sie bedarfsgerecht – insbesondere im Brandfall und bei erforderlicher Schachtlüftung/);
   assert.match(text, /§ 39 Abs\. 3 Musterbauordnung beträgt der freie Querschnitt mindestens 2,5 % der Schachtgrundfläche, mindestens 0,10 m²/);
+});
+
+
+test('Gestaltung: keine farbigen Seiten-/Oberkanten an Kästen und Feldern, Optionsfelder im gleichmäßigen Raster', () => {
+  const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+  const rules = css.replace(/html\.show-review[^}]*\}/g, '');
+  assert.doesNotMatch(rules, /border-(left|top)\s*:\s*[2-9]px/);
+  assert.doesNotMatch(rules, /border:[^;]*dashed/);
+  assert.match(css, /\.sf-check__opt-grid \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.sf-check__opt \.sf-check__input, \.sf-check__opt \.sf-check__select \{[^}]*height:50px/);
+});
+
+test('kein Springen: Rechner scrollt nur, wenn sein Anfang unsichtbar ist, ohne Animation', () => {
+  const qc = read(FILES[3]);
+  assert.doesNotMatch(qc, /section\.scrollIntoView\(\{ behavior: reducedMotion\(\) \? 'auto' : 'smooth', block: 'start' \}\);\s*\}\s*\n\s*function navOffset/);
+  assert.match(qc, /if \(top < offset\) root\.scrollTo\(0, root\.pageYOffset \+ top - offset\);/);
+  assert.doesNotMatch(html, /\.sf-check__step--enter \{[^}]*translate/);
 });
