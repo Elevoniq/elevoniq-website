@@ -30,7 +30,7 @@ Seite: `/laufende-betreuung/smart-flap/` · Stand: Dezember 2026 · Konfiguratio
 
 | Bereich | Änderung |
 |---|---|
-| SEO | Titel, Meta-Description, H1 gemäß Vorgabe; OG/Twitter angeglichen; Canonical, URL, Breadcrumb-JSON-LD, Navigation, Sitemap unverändert; keine versteckten Überschriften, keine übersprungenen Ebenen |
+| SEO | Titel, Meta-Description (Preis ab 6.490 €), H1 gemäß Vorgabe; OG/Twitter angeglichen; Canonical, URL, Breadcrumb-JSON-LD, Navigation, Sitemap unverändert; keine versteckten Überschriften, keine übersprungenen Ebenen |
 | Struktur | Sechs Abschnitte entlang der Kundenfragen (`#energieverlust`, `#funktion`, `#vorteile`, `#quick-check`, `#projekt`, `#ueberwachung`) + Sprungnavigation + „Professionelle Beratung“ (`#beratung`) |
 | Erhalten | Vorher/Nachher-Fotos und -Videos, Vimeo-Video, Studien-Kacheln, alle bisherigen FAQ (Antworten teils entschärft) |
 | Entfernt | Kennzahlen 3–4 J./20 %/30–40 t, CO₂-Portfoliotabelle, Effizienzklassen-Skala, mailto-CTAs, Förderdetails, Betreuungspreis, 2-Pager + Download-Formular |
@@ -43,25 +43,25 @@ Seite: `/laufende-betreuung/smart-flap/` · Stand: Dezember 2026 · Konfiguratio
 
 Alle Zahlen in `config.js`; `energy.js` und `commercial.js` ohne eigene Zahlen (per Test abgesichert).
 
-**Formeln (je Anlage, netto):** Gesamtinvestition = 7.900 € (Machbarkeitsstudie 1.499 € anrechenbar, daher nicht zusätzlich) · Zusatzkosten = Betreuung 399 € (vorläufig) − Wartungseinsparung 0 € · Ersparnis = kWh × Preis (Standard 0,16 €/kWh, änderbar) · Amortisation = Investition ÷ (Ersparnis − Zusatzkosten); ≤ 0 → „rechnet sich nicht“, > 30 J. → „mehr als 30 Jahre“ · Schwelle n Jahre: nötige Ersparnis = Investition ÷ n + Zusatzkosten.
+**Formeln (je Anlage, netto):** Gesamtinvestition = 6.490 € (Installationspreis seit 05.12.2026, vorher 7.900 €; Machbarkeitsstudie 1.499 € anrechenbar, daher nicht zusätzlich) · Zusatzkosten = Betreuung 399 € (vorläufig) − Wartungseinsparung 0 € · Ersparnis = kWh × Preis (Standard 0,16 €/kWh, änderbar) · Amortisation = Investition ÷ (Ersparnis − Zusatzkosten); ≤ 0 → „rechnet sich nicht“, > 30 J. → „mehr als 30 Jahre“ · Schwelle n Jahre: nötige Ersparnis = Investition ÷ n + Zusatzkosten.
 
 **Orientierungswerte bei 0,16 €/kWh:**
 
 | Rechnet sich in | nötige Ersparnis/Jahr | entspricht ca. |
 |---|---|---|
-| 3 Jahren (Zielszenario) | 3.032 € | 18.950 kWh |
-| 4 Jahren (Zielszenario) | 2.374 € | 14.840 kWh |
-| 5 Jahren | 1.979 € | 12.370 kWh |
-| 10 Jahren | 1.189 € | 7.430 kWh |
-| 15 Jahren | 926 € | 5.790 kWh |
+| 3 Jahren (Zielszenario) | 2.562 € | 16.010 kWh |
+| 4 Jahren (Zielszenario) | 2.022 € | 12.630 kWh |
+| 5 Jahren | 1.697 € | 10.610 kWh |
+| 10 Jahren | 1.048 € | 6.550 kWh |
+| 15 Jahren | 832 € | 5.200 kWh |
 
 | Rechenbeispiel | Ersparnis/Jahr | Amortisation |
 |---|---|---|
-| 4.000 kWh | 640 € | mehr als 30 Jahre |
-| 8.000 kWh | 1.280 € | ca. 9,0 Jahre |
-| 12.000 kWh | 1.920 € | ca. 5,2 Jahre |
-| 16.000 kWh | 2.560 € | ca. 3,7 Jahre |
-| 25.000 kWh | 4.000 € | ca. 2,2 Jahre |
+| 4.000 kWh | 640 € | ca. 26,9 Jahre |
+| 8.000 kWh | 1.280 € | ca. 7,4 Jahre |
+| 12.000 kWh | 1.920 € | ca. 4,3 Jahre |
+| 16.000 kWh | 2.560 € | ca. 3,0 Jahre |
+| 25.000 kWh | 4.000 € | ca. 1,8 Jahre |
 
 **Ergebnisdarstellung:** Titel → (Hinweise) → Schwellen-Tabelle mit Zielszenario → Rechenbeispiele („Rechenbeispiel – keine Prognose“) → CTA „Jetzt kostenlos Potenzial besprechen“ → eingeklappt „So rechnen wir – vorläufige Rechenannahmen“ (Energiepreis änderbar) → Wer profitiert → weitere Möglichkeiten.
 
@@ -132,6 +132,8 @@ Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. e
 
 ## 7. Annahmen
 
+- Installationspreis ab 6.490 € netto je Anlage (Entscheidung 05.12.2026), auch auf der Übersichtsseite /laufende-betreuung/.
+
 - Preise je Anlage, netto; „ab“-Preise sind Einstiegspreise.
 - Betreuung 399 €/Jahr ist eine vorläufige Rechenannahme und die einzige zusätzliche jährliche Kostenposition.
 - Rechenbeispiele sind frei gewählte Werte, keine Erfahrungswerte.
@@ -167,7 +169,7 @@ Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. e
 
 - **Doppelte Conversion**, falls `smart_flap_lead_submit` in GA4/Ads als Schlüsselereignis/Conversion markiert wird (Abschnitt 6).
 - **Preview-Formular:** `/api/contact` akzeptiert nur Origin elevoniq.de, im Preview kommt deshalb 403 (bestehendes Verhalten). Abgedeckt durch den simulierten Test und den Go-Live-Test.
-- **Ehrliche Beispiele** zeigen auch unwirtschaftliche Fälle (4.000 kWh → mehr als 30 Jahre); Werte in `config.js` anpassbar.
+- **Ehrliche Beispiele** zeigen auch unwirtschaftliche Fälle (4.000 kWh → ca. 26,9 Jahre); Werte in `config.js` anpassbar.
 - **Weniger Pflichtfelder** können zu weniger qualifizierten Anfragen führen; das gleichen die übernommenen Quick-Check-Daten aus.
 - **Entfernte Inhalte** (CO₂-Zahlen, Förderdetails, 2-Pager) können Rankings und Lead-Magnet-Wirkung kurzfristig beeinflussen.
 - **Betreuungsannahme 399 €:** Bei einer Freigabe von 449 € steigen alle Schwellen um 50 €/Jahr; danach nur `config.js` ändern.

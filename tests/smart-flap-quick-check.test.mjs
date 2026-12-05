@@ -29,13 +29,13 @@ const BASE = { buildingType: 'wohnen', floors: 6, elevators: 1, postcode: '10115
 test('Formeln: Brutto = kWh × Preis, Netto = Brutto − Zusatzkosten, Amortisation = Invest / Netto', () => {
   assert.equal(C.grossSavings(10000, 0.16), 1600);
   assert.equal(C.netSavings(1600, 399), 1201);
-  close(C.staticPayback(7900, 1201, 30).years, 7900 / 1201);
-  assert.equal(C.staticPayback(7900, 1201, 30).status, 'ok');
+  close(C.staticPayback(6490, 1201, 30).years, 6490 / 1201);
+  assert.equal(C.staticPayback(6490, 1201, 30).status, 'ok');
 });
 
 test('nicht positive Nettoeinsparung: keine Amortisationszeit', () => {
   for (const net of [0, -1, -5000]) {
-    const p = C.staticPayback(7900, net, 30);
+    const p = C.staticPayback(6490, net, 30);
     assert.equal(p.years, null);
     assert.equal(p.status, 'not_positive');
   }
@@ -48,7 +48,7 @@ test('nicht positive Nettoeinsparung: keine Amortisationszeit', () => {
 });
 
 test('Amortisation über Obergrenze wird nicht als Zahl ausgegeben', () => {
-  const p = C.staticPayback(7900, 100, CFG.commercial.paybackDisplayCapYears);
+  const p = C.staticPayback(6490, 100, CFG.commercial.paybackDisplayCapYears);
   assert.equal(p.status, 'over_cap');
   assert.match(Q.format.years(p), /^mehr als \d+ Jahre$/);
 });
@@ -58,25 +58,25 @@ test('ungültige Eingaben in Formeln liefern null bzw. invalid statt Zahlen', ()
   assert.equal(C.grossSavings(-1, 0.16), null);
   assert.equal(C.netSavings(null, 399), null);
   assert.equal(C.staticPayback(NaN, 100).status, 'invalid');
-  assert.equal(C.threshold(7900, 0, 399, 0.16), null);
-  assert.equal(C.threshold(7900, 10, 399, 0), null);
+  assert.equal(C.threshold(6490, 0, 399, 0.16), null);
+  assert.equal(C.threshold(6490, 10, 399, 0), null);
 });
 
 test('Gesamtinvestition: Machbarkeitsstudie wird bei Anrechnung nicht doppelt gezählt', () => {
   const inv = C.investment(CFG.commercial);
-  assert.equal(inv.installation, 7900);
+  assert.equal(inv.installation, 6490);
   assert.equal(inv.study, 1499);
-  assert.equal(inv.total, 7900);
+  assert.equal(inv.total, 6490);
   const noCredit = C.investment({ ...CFG.commercial, feasibilityCreditedOnInstallation: false });
-  assert.equal(noCredit.total, 7900 + 1499);
+  assert.equal(noCredit.total, 6490 + 1499);
 });
 
 test('Schwellenberechnung je Horizont exakt', () => {
   const r = Q.compute(BASE);
   const t10 = r.thresholds.find((t) => t.years === 10);
-  close(t10.requiredNet, 790);
-  close(t10.requiredGross, 790 + 399);
-  close(t10.requiredFinalEnergyKWh, (790 + 399) / 0.16);
+  close(t10.requiredNet, 649);
+  close(t10.requiredGross, 649 + 399);
+  close(t10.requiredFinalEnergyKWh, (649 + 399) / 0.16);
   assert.deepEqual(r.thresholds.map((t) => t.years), CFG.commercial.paybackHorizonsYears);
 });
 
@@ -215,7 +215,7 @@ test('Übergabetext: alle Angaben und Annahmen, keine Garantie-Formulierungen', 
   const lines = Q.summaryLines(Q.compute({ ...BASE, heatingCostsEur: 40000, carrier: 'erdgas', ventilation: 'nein', capacity: '1000' }));
   const t = lines.join('\n');
   for (const k of ['Gebäudetyp: Wohnen', 'Geschosse: 6', 'Aufzüge: 1', 'PLZ: 10115', 'Nutzung: Eigennutzung', 'Energieträger: Erdgas',
-    'Tragfähigkeit: 1.000 kg', 'Verschließbare Schachtentrauchung vorhanden: Nein', 'Energiepreis für Berechnung: 0,16 €/kWh (Beispielwert)', 'Installation ab 7.900 €', 'Betreuung 399 €/Jahr (vorläufig', 'Vorläufige Rechenannahmen', 'Schwelle Amortisation 3 Jahre (Zielszenario)', 'Konfiguration ' + CFG.version]) {
+    'Tragfähigkeit: 1.000 kg', 'Verschließbare Schachtentrauchung vorhanden: Nein', 'Energiepreis für Berechnung: 0,16 €/kWh (Beispielwert)', 'Installation ab 6.490 €', 'Betreuung 399 €/Jahr (vorläufig', 'Vorläufige Rechenannahmen', 'Schwelle Amortisation 3 Jahre (Zielszenario)', 'Konfiguration ' + CFG.version]) {
     assert.ok(t.includes(k), k);
   }
   assert.ok(t.length < 4000, 'passt in das Serverlimit');
@@ -228,7 +228,7 @@ const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\
 
 test('SEO: Titel, Meta-Description, genau eine H1, Canonical unverändert, indexierbar', () => {
   assert.match(html, /<title>Aufzugsschachtentrauchung \| SMART FLAP® \| ElevonIQ<\/title>/);
-  assert.match(html, /<meta name="description" content="Aufzugsschachtentrauchung ab 7\.900 € netto\. Herstellerunabhängig, digital überwacht und minimalinvasiv\. Jetzt kostenlos Einsparpotenzial prüfen\.">/);
+  assert.match(html, /<meta name="description" content="Aufzugsschachtentrauchung ab 6\.490 € netto\. Herstellerunabhängig, digital überwacht und minimalinvasiv\. Jetzt kostenlos Einsparpotenzial prüfen\.">/);
   const h1 = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)];
   assert.equal(h1.length, 1);
   assert.equal(h1[0][1].trim(), 'Aufzugsschachtentrauchung – wenig investieren, Energie sparen, Wirkung sichtbar machen.');
@@ -327,10 +327,10 @@ test('Rechner-Konfiguration laut Entscheidung: Beispiele 4/8/12/16/25 MWh, Schwe
   assert.deepEqual([...r.scenarios.map((s) => s.savedFinalEnergyKWh)], [4000, 8000, 12000, 16000, 25000]);
   assert.deepEqual([...r.thresholds.map((t) => t.years)], [3, 4, 5, 10, 15]);
   assert.deepEqual([...r.thresholds.filter((t) => t.isTarget).map((t) => t.years)], [3, 4]);
-  close(r.thresholds[0].requiredGross, 7900 / 3 + 399);
-  close(r.thresholds[1].requiredFinalEnergyKWh, (7900 / 4 + 399) / 0.16);
+  close(r.thresholds[0].requiredGross, 6490 / 3 + 399);
+  close(r.thresholds[1].requiredFinalEnergyKWh, (6490 / 4 + 399) / 0.16);
   const s25 = r.scenarios.find((s) => s.savedFinalEnergyKWh === 25000);
-  close(s25.payback.years, 7900 / (25000 * 0.16 - 399));
+  close(s25.payback.years, 6490 / (25000 * 0.16 - 399));
   assert.equal(CFG.commercial.assumptionsProvisional, true);
   const qc = read(FILES[3]);
   assert.match(qc, /vorläufige Rechenannahme/);
@@ -450,7 +450,7 @@ test('Parameter des zukünftigen Energiemodells zentral hinterlegt; Prognose ble
   assert.equal(mp.climateData.released, false);
   assert.equal(CFG.energy.modelReleased, false);
   assert.equal(CFG.commercial.defaultEnergyPriceEurPerKWh, 0.16);
-  assert.equal(CFG.commercial.installationNet, 7900);
+  assert.equal(CFG.commercial.installationNet, 6490);
   assert.equal(CFG.commercial.annualServiceNet, 399);
   assert.equal(CFG.commercial.annualMaintenanceSavingsNet, 0);
   const r = Q.compute({ buildingType: 'wohnen', floors: 8, elevators: 1, capacity: '630', carrier: 'erdgas' });

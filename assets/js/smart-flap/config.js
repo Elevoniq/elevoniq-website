@@ -24,7 +24,7 @@
     // Werden im Rechner ausdrücklich als vorläufig gekennzeichnet.
     commercial: {
       assumptionsProvisional: true,     // Kennzeichnung "vorläufige Rechenannahme" im Rechner
-      installationNet: 7900,            // "ab"-Preis Installation je Anlage
+      installationNet: 6490,            // "ab"-Preis Installation je Anlage (seit 05.12.2026, vorher 7.900 €)
       feasibilityStudyNet: 1499,        // Machbarkeitsstudie
       feasibilityCreditedOnInstallation: true, // Anrechnung bei Installationsauftrag
       // Laufende Betreuung je Jahr. Kaufmännisch NICHT bestätigt (F-13): Website
