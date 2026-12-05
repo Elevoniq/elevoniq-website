@@ -65,6 +65,7 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 ## SMART FLAP Quick Check
 
 - `smart-flap-quick-check.test.mjs` (in `npm test`): Berechnungslogik mit Grenzfällen (Netto ≤ 0, Obergrenze, ungültige Eingaben, mehrere Anlagen ohne lineare Hochrechnung, CO₂ nur mit Emissionsfaktor, Modell nicht freigegeben/ungültig), Trennung Energie/Kaufmännisch, Übergabetext, SEO und Inhalte der Seite, Tracking ohne PII.
-- `contact-api.test.mjs`: SMART FLAP nur mit Name/E-Mail, Quick-Check-Block in der Mail, Längenlimit.
+- `contact-api.test.mjs`: SMART FLAP nur mit Name/E-Mail, Quick-Check-Block und Feld Unternehmen in der Mail, Längenlimits.
+- Manueller Go-Live-Test (echte Anfrage, E-Mail-Eingang, GA4 DebugView): `docs/smart-flap-quick-check.md`, Abschnitt 9.
 - `e2e/smart-flap-quick-check.e2e.mjs` (in `npm run test:e2e`): Ablauf im Browser mit/ohne Consent, Lead-Event nur nach Server-Erfolg und genau einmal, Tastatur, Mobil 360 px. Mit `SCREENSHOT_DIR=/pfad` werden Screenshots abgelegt.
 - Fachliche Doku und Freigabeliste: `docs/smart-flap-quick-check.md` (nicht deployt, `.vercelignore`).

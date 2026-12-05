@@ -70,6 +70,9 @@
     .pricing-sub { font-size:14px; color:#6B7280; margin-bottom:16px; }
     .pricing-row { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:12px 0; border-bottom:1px solid rgba(0,0,0,0.06); }
     .pricing-row:last-child { border-bottom:none; }
+    .pricing-pair > * { min-width:0; }
+    .pricing-row-label { min-width:0; overflow-wrap:anywhere; }
+    .pricing-row-value { flex-shrink:0; max-width:50%; }
     .pricing-row-label { font-size:14px; color:#374151; }
     .pricing-row-value { font-size:14px; font-weight:700; color:#1A1A1A; text-align:right; }
     .foerderung-badge { display:inline-block; background:#1E2761; color:#fff; padding:6px 16px; border-radius:20px; font-size:13px; font-weight:700; margin-top:16px; }
@@ -137,10 +140,7 @@
     .sf-study__body { padding:12px 14px; }
     .sf-study__org { font-size:12px; font-weight:700; color:var(--color-navy); margin:0 0 4px; }
     .sf-study__title { font-size:11px; color:var(--color-gray); margin:0; line-height:1.4; }
-    .sf-twopager { display:grid; grid-template-columns:repeat(2,1fr); gap:1.5rem; max-width:800px; margin:0 auto; }
-    .sf-twopager__page { border-radius:8px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.12); cursor:pointer; }
-    .sf-twopager__page img { width:100%; height:auto; display:block; aspect-ratio:1/1.414; object-fit:cover; }
-    @media (max-width:600px) { .sf-studies { grid-template-columns:1fr 1fr; } .sf-twopager { grid-template-columns:1fr; } }
+    @media (max-width:600px) { .sf-studies { grid-template-columns:1fr 1fr; } }
 
     /* ---- Quick Check ---- */
     .sf-check__card { background:#fff; border:1px solid rgba(0,0,0,.08); border-radius:var(--border-radius-lg, 12px); box-shadow:var(--shadow-md, 0 4px 20px rgba(0,0,0,.08)); padding:clamp(1.25rem, 4vw, 2.5rem); }
@@ -218,6 +218,15 @@
     .sf-check__cta-title { font-size:18px; font-weight:800; margin:0 0 .5rem; color:#fff; }
     .sf-check__cta-text { font-size:15px; color:rgba(255,255,255,.88); margin:0 0 1rem; line-height:1.6; }
     .sf-check__cta-box .btn-secondary { background:transparent; color:#fff; border-color:rgba(255,255,255,.7); }
+    .sf-check__lead { font-size:15px; color:#374151; margin:0 0 1rem; }
+    .sf-check__table tr.is-target th, .sf-check__table tr.is-target td { background:#EDF7F6; font-weight:700; }
+    .sf-check__assumptions { margin:1rem 0; border:1px solid rgba(0,0,0,.1); border-radius:8px; padding:.75rem 1rem; background:#fff; }
+    .sf-check__assumptions summary { cursor:pointer; font-weight:700; color:#1E2761; }
+    .sf-check__assumptions[open] summary { margin-bottom:.75rem; }
+    .sf-check__step--result .sf-check__nav { display:flex; gap:1.5rem; flex-wrap:wrap; align-items:center; }
+    .sf-check__step--result .sf-check__nav .sf-check__skip { margin-top:0; }
+    .sf-check__cta-box .sf-check__cta { width:auto; }
+    .sf-maintenance { margin-top:24px; background:#fff; border-radius:8px; padding:22px 24px; border-left:4px solid #69B0AB; max-width:900px; }
     .sf-check__handover { background:#EDF7F6; border:1px solid #69B0AB; border-radius:8px; padding:1rem 1.25rem; margin-bottom:1.25rem; font-size:15px; line-height:1.6; }
     .sf-check__handover-details { margin-top:.5rem; }
     .sf-check__handover-details summary { cursor:pointer; font-weight:600; color:#1E2761; }
@@ -464,7 +473,7 @@
       <li class="process-step">
         <div class="process-number" aria-hidden="true">4</div>
         <div class="process-title">Digitale Überwachung</div>
-        <div class="process-text">Status und Betriebsbereitschaft im Blick – über ELEVATOR HUB® und ELEVATOR LIVE.</div>
+        <div class="process-text">Status und Betriebsbereitschaft bei entsprechender Integration im Blick – über ELEVATOR HUB® und ELEVATOR LIVE.</div>
       </li>
     </ol>
   </div>
@@ -484,7 +493,7 @@
       <li class="sf-benefit"><h3 class="sf-benefit__title">Geringe Beeinträchtigung</h3><p class="sf-benefit__text">Der Gebäudebetrieb läuft weitgehend ungestört weiter.</p></li>
       <li class="sf-benefit"><h3 class="sf-benefit__title">Weniger unnötige Wärmeverluste</h3><p class="sf-benefit__text">Die Schachtöffnung bleibt geschlossen, solange sie nicht gebraucht wird.</p></li>
       <li class="sf-benefit"><h3 class="sf-benefit__title">Digitale Überwachung</h3><p class="sf-benefit__text">Status und Betriebsbereitschaft bei entsprechender Integration jederzeit einsehbar.</p></li>
-      <li class="sf-benefit"><h3 class="sf-benefit__title">Bedarfsorientierte Instandhaltung</h3><p class="sf-benefit__text">Betriebsdaten als Grundlage für Wartung nach tatsächlichem Bedarf.</p></li>
+      <li class="sf-benefit"><h3 class="sf-benefit__title">Grundlage für bedarfsorientierte Instandhaltung</h3><p class="sf-benefit__text">Betriebsdaten helfen, Wartung und Einsätze gezielter zu planen.</p></li>
       <li class="sf-benefit"><h3 class="sf-benefit__title">Heizkosten sparen</h3><p class="sf-benefit__text">Potenzial zur Senkung der Energie- und Betriebskosten.</p></li>
       <li class="sf-benefit"><h3 class="sf-benefit__title">Individuelle wirtschaftliche Bewertung</h3><p class="sf-benefit__text">Wir rechnen für Ihr Gebäude – nicht mit Pauschalversprechen.</p></li>
     </ul>
@@ -509,8 +518,8 @@
         <div class="key-fact-label">Montage bei geeigneten Voraussetzungen möglich</div>
       </div>
       <div class="key-fact">
-        <div class="key-fact-number">ab 399 €</div>
-        <div class="key-fact-label">laufende Betreuung pro Jahr, netto</div>
+        <div class="key-fact-number">0 €</div>
+        <div class="key-fact-label">Quick Check und Erstgespräch – kostenlos und unverbindlich</div>
       </div>
     </div>
   </div>
@@ -577,16 +586,12 @@
           <span class="pricing-row-value">ab 7.900 € zzgl. MwSt.</span>
         </div>
         <div class="pricing-row">
-          <span class="pricing-row-label">Laufende Betreuung</span>
-          <span class="pricing-row-value">ab 399 €/Jahr/Aufzug zzgl. MwSt.</span>
+          <span class="pricing-row-label">Machbarkeitsstudie</span>
+          <span class="pricing-row-value">bei Installationsauftrag anrechenbar</span>
         </div>
-        <div class="pricing-row" data-review="F-13">
-          <span class="pricing-row-label">ELEVATOR LIVE®</span>
-          <span class="pricing-row-value">in der Betreuung enthalten</span>
-        </div>
-        <div class="pricing-row" data-review="F-13">
-          <span class="pricing-row-label">CO₂-Monitoring-Report</span>
-          <span class="pricing-row-value">in der Betreuung enthalten</span>
+        <div class="pricing-row">
+          <span class="pricing-row-label">Laufende Betreuung inkl. digitaler Überwachung</span>
+          <span class="pricing-row-value">nach individuellem Angebot</span>
         </div>
         <div class="pricing-row">
           <span class="pricing-row-label">Mehrere Anlagen</span>
@@ -596,14 +601,9 @@
       </div>
 
     </div>
-    <div class="sf-funding" data-review="F-05">
-      <h3 class="sf-funding__title">Mögliche Förderung und finanzielle Aspekte</h3>
-      <ul class="sf-dotlist sf-dotlist--loose">
-        <li data-review="F-05"><strong>BEG-Zuschuss (BAFA):</strong> Luftdichtheitsverbessernde Maßnahmen können im Rahmen der Bundesförderung für effiziente Gebäude – Einzelmaßnahmen (BEG EM) förderfähig sein. Erfolgt die Installation im Zuge einer anderen förderfähigen Hauptmaßnahme, kommt auch eine Einordnung als Umfeldmaßnahme in Betracht. Der Antrag ist vor Maßnahmenbeginn zu stellen.</li>
-        <li data-review="F-06"><strong>KfW-Kredit:</strong> Im Rahmen einer energetischen Gebäudesanierung kann eine zinsgünstige Finanzierung über die KfW-Programme der Bundesförderung für effiziente Gebäude möglich sein.</li>
-        <li data-review="F-07"><strong>Modernisierungsumlage (§ 559 BGB):</strong> Vermieter können Kosten energetischer Modernisierungsmaßnahmen unter bestimmten Voraussetzungen anteilig auf die Jahresmiete umlegen. Ob SMART FLAP® im Einzelfall als solche Maßnahme gilt, ist gesondert zu prüfen.</li>
-      </ul>
-      <p class="sf-funding__note">Alle genannten Förderungen und Umlagemöglichkeiten sind Möglichkeiten, keine Zusagen. Förderfähigkeit und Umlagefähigkeit hängen vom Einzelfall und den jeweils geltenden Förderrichtlinien ab. Wir empfehlen die Prüfung durch einen Energieberater bzw. eine Rechtsberatung vor der Antragstellung.</p>
+    <div class="sf-funding">
+      <h3 class="sf-funding__title">Förderung</h3>
+      <p class="sf-text" style="margin:0;">Mögliche Fördermöglichkeiten prüfen wir individuell im Rahmen der Projektberatung.</p>
     </div>
     <p class="price-legal-notice" style="margin-top:20px;">Alle Preise in Euro, zzgl. gesetzlicher Umsatzsteuer. Dieses Angebot richtet sich ausschließlich an Unternehmer im Sinne von § 14 BGB. Eine Nutzung durch Verbraucher ist ausgeschlossen.</p>
   </div>
@@ -615,21 +615,26 @@
   <div class="container">
     <span class="section-eyebrow">6 · Wie wird die Funktion langfristig überwacht?</span>
     <h2 id="ueberwachung-heading">Digitale Überwachung mit ELEVATOR HUB® und ELEVATOR LIVE</h2>
-    <p class="sf-text" style="max-width:720px;">Eine Klappe, die im Brandfall öffnen muss, braucht verlässliche Funktion über Jahre. Deshalb verbinden wir SMART FLAP® mit unserer digitalen Plattform.</p>
-    <ul class="sf-monitor" role="list">
+    <p class="sf-text" style="max-width:760px;">Eine Klappe, die im Brandfall öffnen muss, braucht über Jahre eine verlässliche Funktion. Deshalb verbinden wir SMART FLAP® mit unserer digitalen Plattform. Aus dem Zusammenspiel entsteht eine Datengrundlage, mit der sich Wartung und Betrieb gezielter planen lassen.</p>
+    <ol class="sf-monitor" role="list">
       <li class="sf-monitor__item">
-        <h3 class="sf-benefit__title">Status und Betriebsbereitschaft</h3>
-        <p class="sf-benefit__text">Bei entsprechender Integration sehen Sie Klappenstatus und Betriebsbereitschaft digital in <a href="/laufende-betreuung/iot-monitoring/">ELEVATOR LIVE</a>. Auffälligkeiten werden sichtbar, bevor sie zum Problem werden.</p>
+        <h3 class="sf-benefit__title">SMART FLAP® erfasst den Zustand</h3>
+        <p class="sf-benefit__text">Sensorik meldet Klappenstellung und Betriebsbereitschaft – bei entsprechender Integration auch Störungen.</p>
       </li>
       <li class="sf-monitor__item">
-        <h3 class="sf-benefit__title">Alles an einem Ort</h3>
-        <p class="sf-benefit__text">Im <a href="/laufende-betreuung/elevator-hub/">ELEVATOR HUB®</a> laufen Aufzugsdaten, Prüfberichte, Mängel und Wartungsnachweise zusammen – für Eigentümer, Verwaltung und Dienstleister.</p>
+        <h3 class="sf-benefit__title">ELEVATOR LIVE macht ihn sichtbar</h3>
+        <p class="sf-benefit__text">In <a href="/laufende-betreuung/iot-monitoring/">ELEVATOR LIVE</a> sehen Sie Status und Auffälligkeiten digital, statt erst beim nächsten Termin vor Ort davon zu erfahren.</p>
       </li>
       <li class="sf-monitor__item">
-        <h3 class="sf-benefit__title">Bedarfsorientierte Wartung</h3>
-        <p class="sf-benefit__text">Betriebsdaten sind die Grundlage für eine Instandhaltung nach tatsächlichem Bedarf. Mehr zur <a href="/laufende-betreuung/wartung-klappen/">Wartung von energetischen Schachtentrauchungsklappen</a>.</p>
+        <h3 class="sf-benefit__title">ELEVATOR HUB® führt alles zusammen</h3>
+        <p class="sf-benefit__text">Im <a href="/laufende-betreuung/elevator-hub/">ELEVATOR HUB®</a> laufen Betriebsdaten, Prüfberichte, Mängel und Wartungsnachweise von Aufzug und Klappe zusammen.</p>
       </li>
-    </ul>
+    </ol>
+    <div class="sf-maintenance">
+      <h3 class="sf-funding__title">Grundlage für eine bedarfsorientierte Instandhaltung</h3>
+      <p class="sf-text">Wer den tatsächlichen Zustand von Aufzug und Klappe kennt, kann Einsätze besser planen, Störungen früher erkennen und unnötige Anfahrten vermeiden. Darin liegt ein Potenzial zur Optimierung von Wartungs- und Betriebskosten. Wie groß es ist, hängt von Anlage, Vertrag und Betrieb ab – pauschale Einsparungen setzen wir deshalb nicht an, auch nicht im Quick Check.</p>
+      <p class="sf-text" style="margin:0;"><strong>Wichtig:</strong> Gesetzlich vorgeschriebene Prüfungen, etwa durch eine zugelassene Überwachungsstelle, sowie die erforderliche Wartung nach Betriebssicherheitsverordnung und Herstellervorgaben bleiben unverändert bestehen. Digitale Daten ergänzen sie, ersetzen sie aber nicht. Mehr zur <a href="/laufende-betreuung/wartung-klappen/">Wartung von energetischen Schachtentrauchungsklappen</a>.</p>
+    </div>
   </div>
 </section>
 
@@ -648,7 +653,7 @@
       <li><h3 class="sf-topic__title">Energiepreisentwicklung</h3><p class="sf-topic__text">Wie empfindlich reagiert die Amortisation auf steigende oder fallende Energiepreise?</p></li>
       <li><h3 class="sf-topic__title">NOI und TCO</h3><p class="sf-topic__text">Wirkung auf das Net Operating Income und die Gesamtkosten über den Lebenszyklus der Anlage.</p></li>
       <li data-review="F-08"><h3 class="sf-topic__title">ESG und CRREM</h3><p class="sf-topic__text">Geringere Wärmeverluste können zur Energiebilanz des Gebäudes und zu Dekarbonisierungszielen beitragen. Welche Daten für Ihr Reporting nutzbar sind, klären wir gemeinsam.</p></li>
-      <li><h3 class="sf-topic__title">Bedarfsorientierte Aufzugs- und Klappenwartung</h3><p class="sf-topic__text">Wartung nach Zustand und Betriebsdaten statt nach starren Intervallen, wo das zulässig und sinnvoll ist.</p></li>
+      <li><h3 class="sf-topic__title">Bedarfsorientierte Aufzugs- und Klappenwartung</h3><p class="sf-topic__text">Wie Betriebsdaten die Planung von Wartung und Einsätzen unterstützen – vorgeschriebene Prüfungen und Wartungen bleiben bestehen.</p></li>
       <li><h3 class="sf-topic__title">Vergleich mit anderen Maßnahmen</h3><p class="sf-topic__text">Investition und Wirkung im Verhältnis zu anderen energetischen Sanierungsmaßnahmen wie Fenster, Dach oder Heizung.</p></li>
     </ul>
     <p class="sf-text sf-topics__note">Detaillierte Berechnungen erstellen wir im persönlichen Beratungsgespräch bzw. im Rahmen einer Machbarkeitsstudie.</p>
@@ -696,93 +701,8 @@
   </div>
 </section>
 
-<!-- 2-Pager Kacheln -->
-<section class="section">
-  <div class="container">
-    <div class="section-header centered" style="margin-bottom:2rem;">
-      <span class="section-eyebrow">PRODUKTUNTERLAGEN</span>
-      <h2 class="section-title">SMART FLAP® 2-Pager</h2>
-      <p class="section-lead">Die wichtigsten Informationen kompakt für Ihre interne Entscheidung.</p>
-    </div>
-    <div class="sf-twopager" data-review="F-18">
-      <div class="sf-twopager__page" onclick="document.getElementById('smartflap-download-form').scrollIntoView({behavior:'smooth'})">
-        <img src="../../assets/images/smartflap/smartflap-2pager-seite1.png" alt="SMART FLAP 2-Pager Seite 1" loading="lazy">
-      </div>
-      <div class="sf-twopager__page" onclick="document.getElementById('smartflap-download-form').scrollIntoView({behavior:'smooth'})">
-        <img src="../../assets/images/smartflap/smartflap-2pager-seite2.png" alt="SMART FLAP 2-Pager Seite 2" loading="lazy">
-      </div>
-    </div>
-    <p style="text-align:center;margin-top:1.25rem;font-size:14px;color:var(--color-gray);">
-      Klicken Sie auf eine Seite, um den vollständigen 2-Pager als PDF herunterzuladen.
-    </p>
-  </div>
-</section>
 
-<!-- 2-Pager Lead Magnet -->
-<section class="section" style="background:var(--color-navy);">
-  <div class="container" style="max-width:640px;text-align:center;">
-    <span class="section-eyebrow" style="color:var(--color-teal);">KOSTENLOSER DOWNLOAD</span>
-    <h2 class="section-title" style="color:#FFFFFF;margin-bottom:1rem;">
-      SMART FLAP® 2-Pager herunterladen
-    </h2>
-    <p style="color:rgba(255,255,255,0.85);margin-bottom:2rem;font-size:1.05rem;">
-      Funktionsweise, Vorteile und Produktdetails – kompakt für Ihre interne Entscheidung.
-    </p>
-    <form id="smartflap-download-form" style="display:flex;flex-direction:column;gap:12px;max-width:440px;margin:0 auto;"
-      onsubmit="handleSmartFlapDownload(event)">
-      <label class="sf-visually-hidden" for="sf-dl-name">Ihr Name</label>
-      <input type="text" id="sf-dl-name" name="name" placeholder="Ihr Name" required autocomplete="name"
-        style="padding:13px 16px;border-radius:6px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.08);color:#fff;font-size:15px;font-family:inherit;"
-        onfocus="this.style.borderColor='rgba(105,176,171,0.8)'" onblur="this.style.borderColor='rgba(255,255,255,0.3)'">
-      <label class="sf-visually-hidden" for="sf-dl-email">Ihre E-Mail-Adresse</label>
-      <input type="email" id="sf-dl-email" name="email" placeholder="Ihre E-Mail-Adresse *" required autocomplete="email"
-        style="padding:13px 16px;border-radius:6px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.08);color:#fff;font-size:15px;font-family:inherit;"
-        onfocus="this.style.borderColor='rgba(105,176,171,0.8)'" onblur="this.style.borderColor='rgba(255,255,255,0.3)'">
-      <label class="sf-visually-hidden" for="sf-dl-aufzuege">Anzahl Aufzüge im Portfolio (optional)</label>
-      <input type="text" id="sf-dl-aufzuege" name="aufzuege" placeholder="Anzahl Aufzüge im Portfolio (optional)"
-        style="padding:13px 16px;border-radius:6px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.08);color:#fff;font-size:15px;font-family:inherit;"
-        onfocus="this.style.borderColor='rgba(105,176,171,0.8)'" onblur="this.style.borderColor='rgba(255,255,255,0.3)'">
-      <button type="submit" class="btn-primary" style="width:100%;font-size:16px;padding:15px;">
-        2-Pager jetzt herunterladen →
-      </button>
-      <p style="font-size:12px;color:rgba(255,255,255,0.5);margin:0;">
-        Alle Preise zzgl. gesetzlicher MwSt. Nur für Unternehmer (§ 14 BGB). Kein Angebot an Verbraucher.
-      </p>
-    </form>
-  </div>
-</section>
 
-<script>
-function handleSmartFlapDownload(e) {
-  e.preventDefault();
-  var form = e.target;
-  var btn = form.querySelector('button[type="submit"]');
-  btn.textContent = 'Wird verarbeitet...';
-  btn.disabled = true;
-
-  var name = form.querySelector('[name="name"]').value;
-  var email = form.querySelector('[name="email"]').value;
-  var aufzuege = form.querySelector('[name="aufzuege"]').value;
-
-  // Send lead info via email
-  var mailto = 'mailto:anfragen@elevoniq.de'
-    + '?subject=SMART+FLAP+2-Pager+Download+Anfrage'
-    + '&body=Name:+' + encodeURIComponent(name)
-    + '%0AEmail:+' + encodeURIComponent(email)
-    + '%0AAnzahl+Aufzüge:+' + encodeURIComponent(aufzuege || 'nicht angegeben');
-
-  // Start download
-  var a = document.createElement('a');
-  a.href = '/assets/downloads/smartflap-2pager.pdf';
-  a.download = 'ElevonIQ-SMART-FLAP-2Pager.pdf';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-
-  // Show success
-  form.innerHTML = '<p style="color:var(--color-teal);font-size:1.1rem;font-weight:600;">✓ Download startet gleich — vielen Dank!</p><p style="color:rgba(255,255,255,0.7);margin-top:8px;">Gerne ordnen wir das Potenzial Ihrer Immobilie in einem kostenlosen Gespräch ein.</p>';
-}
-</script>
 
 
 <!-- FAQ -->
@@ -792,7 +712,7 @@ function handleSmartFlapDownload(e) {
     <div class="faq-list">
       <details class="faq-item">
         <summary>Was kostet eine Aufzugsschachtentrauchung mit SMART FLAP®?</summary>
-        <div class="faq-answer">Die Installation beginnt bei 7.900 € netto je Anlage. Eine Machbarkeitsstudie kostet 1.499 € netto und kann bei anschließender Beauftragung der Installation angerechnet werden. Die laufende Betreuung beginnt bei 399 € netto pro Jahr. Bei mehreren Anlagen erstellen wir eine individuelle Kalkulation.</div>
+        <div class="faq-answer">Die Installation beginnt bei 7.900 € netto je Anlage. Eine Machbarkeitsstudie kostet 1.499 € netto und kann bei anschließender Beauftragung der Installation angerechnet werden. Preis und Leistungsumfang der laufenden Betreuung legen wir im individuellen Angebot fest. Bei mehreren Anlagen erstellen wir eine individuelle Kalkulation.</div>
       </details>
       <details class="faq-item">
         <summary>Was ist der Unterschied zwischen Aufzugsschachtentlüftung und Schachtentrauchung?</summary>
@@ -800,7 +720,7 @@ function handleSmartFlapDownload(e) {
       </details>
       <details class="faq-item">
         <summary>Wie funktioniert der Quick Check und was passiert mit meinen Angaben?</summary>
-        <div class="faq-answer">Sie beantworten fünf Fragen und erhalten sofort eine erste Einordnung, ohne Registrierung. Die Berechnung erfolgt in Ihrem Browser; es wird nichts gespeichert oder übermittelt. Erst wenn Sie anschließend eine Beratung anfragen und das Formular absenden, werden Ihre Angaben mit der Anfrage an uns übermittelt. Eine Anfrage ist keine Beauftragung.</div>
+        <div class="faq-answer">Sie beantworten fünf Fragen und erhalten sofort eine erste Einordnung, ohne Registrierung. Der Quick Check zeigt, ab welcher jährlichen Ersparnis sich die Investition rechnet, und rechnet transparente Beispiele durch. Er arbeitet mit vorläufigen Rechenannahmen und ersetzt keine Prognose für Ihr Gebäude. Die Berechnung erfolgt in Ihrem Browser; es wird nichts gespeichert oder übermittelt. Erst wenn Sie anschließend eine Beratung anfragen und das Formular absenden, werden Ihre Angaben mit der Anfrage an uns übermittelt. Eine Anfrage ist keine Beauftragung.</div>
       </details>
       <details class="faq-item" data-review="F-15">
         <summary>Ist die Permanentöffnung im Aufzugsschacht wirklich gesetzlich vorgeschrieben?</summary>
@@ -822,9 +742,9 @@ function handleSmartFlapDownload(e) {
         <summary>Ist die Installation aufwendig?</summary>
         <div class="faq-answer">Nein. Die Nachrüstung ist minimalinvasiv und umfasst die Klappe, Sensorik, Anbindung an Funkmodule sowie die notwendige Verkabelung zur Stromversorgung und zum Brandschutzsystem. ElevonIQ koordiniert das Projekt. Bei geeigneten Voraussetzungen ist die Montage innerhalb eines Tages möglich. Ein Eingriff in die Aufzugssteuerung ist nicht erforderlich.</div>
       </details>
-      <details class="faq-item" data-review="F-05">
-        <summary>Wie beantrage ich eine Förderung?</summary>
-        <div class="faq-answer">Maßnahmen zur Verbesserung der Gebäudeenergieeffizienz können im Rahmen der Bundesförderung für effiziente Gebäude (BEG) förderfähig sein. In der Regel ist ein Nachweis durch einen Energieeffizienz-Experten erforderlich, und der Antrag muss vor Maßnahmenbeginn gestellt werden. Sprechen Sie uns deshalb vor Projektbeginn an; wir unterstützen bei der Vorbereitung der Unterlagen. Ob und in welcher Höhe eine Förderung möglich ist, hängt vom Einzelfall ab.</div>
+      <details class="faq-item">
+        <summary>Gibt es eine Förderung?</summary>
+        <div class="faq-answer">Mögliche Fördermöglichkeiten prüfen wir individuell im Rahmen der Projektberatung. Sprechen Sie uns dazu möglichst vor Projektbeginn an.</div>
       </details>
       <details class="faq-item" data-review="F-11">
         <summary>Wie wird die Energieeinsparung gemessen und nachgewiesen?</summary>
@@ -875,7 +795,7 @@ function handleSmartFlapDownload(e) {
     <div class="container container--narrow">
       <p class="section-eyebrow">Kostenlos und unverbindlich</p>
       <h2 id="anfragen-heading-smart-flap">Individuelle Beratung anfragen</h2>
-      <p class="section-lead">Name und E-Mail genügen. Wir melden uns innerhalb von 24 Stunden (werktags). Eine Beratungsanfrage stellt keine Beauftragung dar.</p>
+      <p class="section-lead">Name und E-Mail genügen. Haben Sie den Quick Check genutzt, übernehmen wir Ihre Gebäudedaten und die Rechenannahmen automatisch. Wir melden uns innerhalb von 24 Stunden (werktags). Eine Beratungsanfrage stellt keine Beauftragung dar.</p>
 
       <form class="js-contact-form" novalidate>
         <input type="hidden" name="produkt" value="smart-flap">
@@ -902,14 +822,18 @@ function handleSmartFlapDownload(e) {
             <label class="contact-form__label" for="cf-aufzuege-smart-flap">Anzahl Aufzüge <span class="contact-form__optional">(optional)</span></label>
             <input class="contact-form__input" type="text" id="cf-aufzuege-smart-flap" name="anzahl_aufzuege" inputmode="numeric" placeholder="z. B. 3">
           </div>
-          <div class="contact-form__group contact-form__group--full">
+          <div class="contact-form__group">
+            <label class="contact-form__label" for="cf-unternehmen-smart-flap">Unternehmen <span class="contact-form__optional">(optional)</span></label>
+            <input class="contact-form__input" type="text" id="cf-unternehmen-smart-flap" name="unternehmen" autocomplete="organization" placeholder="Firma, Verwaltung oder WEG">
+          </div>
+          <div class="contact-form__group">
             <label class="contact-form__label" for="cf-standort-smart-flap">Standort der Immobilie <span class="contact-form__optional">(optional)</span></label>
             <input class="contact-form__input" type="text" id="cf-standort-smart-flap" name="standort" placeholder="PLZ Ort oder Adresse">
           </div>
 
           <div class="contact-form__group contact-form__group--full">
-            <label class="contact-form__label" for="cf-nachricht-smart-flap">Nachricht <span class="contact-form__optional">(optional)</span></label>
-            <textarea class="contact-form__textarea" id="cf-nachricht-smart-flap" name="nachricht" rows="4" placeholder="Ihre Fragen oder Wunschtermin für das Gespräch"></textarea>
+            <label class="contact-form__label" for="cf-nachricht-smart-flap">Ergänzende Angaben <span class="contact-form__optional">(optional)</span></label>
+            <textarea class="contact-form__textarea" id="cf-nachricht-smart-flap" name="nachricht" rows="4" placeholder="Ergänzende Angaben, Fragen oder Wunschtermin für das Gespräch"></textarea>
           </div>
 
           <div class="contact-form__turnstile">

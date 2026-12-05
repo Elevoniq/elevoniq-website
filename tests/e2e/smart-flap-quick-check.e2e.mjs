@@ -132,8 +132,12 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     await runCheck(s.page);
     const resultText = await s.page.locator(".sf-check__step--result").innerText();
     assert.match(resultText, /Rechenbeispiel – keine Prognose/);
-    assert.match(resultText, /Ab wann rechnet sich SMART FLAP/);
-    assert.match(resultText, /Anteil an Ihren Energiekosten/);
+    assert.match(resultText, /Ab welcher Ersparnis rechnet sich die Investition/);
+    assert.match(resultText, /3 Jahren · Zielszenario/);
+    assert.match(resultText, /wirtschaftliches Zielszenario, keine Garantie/);
+    assert.match(resultText, /25\.000 kWh/);
+    assert.match(resultText, /Anteil Ihrer Energiekosten/);
+    assert.match(resultText, /vorläufige Rechenannahmen/i);
     assert.match(resultText, /CO₂ pro Jahr/);
     assert.doesNotMatch(resultText, /garantiert|NaN|undefined/);
 
@@ -151,12 +155,15 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
 
     await s.page.fill('.js-contact-form [name="name"]', "Test Person");
     await s.page.fill('.js-contact-form [name="email"]', "test@example.com");
+    await s.page.fill('.js-contact-form [name="unternehmen"]', "Muster GmbH");
     const btn = s.page.locator(".js-contact-submit");
     await btn.click();
     await btn.click({ force: true }).catch(() => {});
     await s.page.waitForURL(/\/danke\/\?produkt=smart-flap$/, { timeout: 5000 });
     assert.equal(s.apiCalls, 1);
     assert.match(s.bodies[0], /name="quick_check"[\s\S]*PLZ: 80331/);
+    assert.match(s.bodies[0], /name="quick_check"[\s\S]*Vorläufige Rechenannahmen/);
+    assert.match(s.bodies[0], /name="unternehmen"\r?\n\r?\nMuster GmbH/);
 
     const ev = await s.events();
     const names = ev.map((e) => e.name);
@@ -165,7 +172,7 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.equal(names.filter((n) => n === "form_submit_kontakt").length, 1);
     assert.equal(ev.find((e) => e.name === "smart_flap_lead_submit").params.quelle, "quick_check");
     assert.deepEqual(ev.find((e) => e.name === "smart_flap_check_complete").params, { gebaeudetyp: "buero", nutzung: "gemischt", aufzuege: "1" });
-    assert.doesNotMatch(JSON.stringify(ev), /80331|Test Person|test@example\.com|60\.000|60000/);
+    assert.doesNotMatch(JSON.stringify(ev), /80331|Test Person|test@example\.com|60\.000|60000|Muster GmbH/);
     assert.deepEqual(s.errors, []);
     await s.close();
   });
@@ -251,12 +258,15 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     const overflow = await s.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, `horizontaler Überlauf ${overflow}px`);
     const before = await s.page.locator(".sf-check__calc").innerText();
+    await s.page.click(".sf-check__assumptions summary");
     await s.page.fill(".sf-check__input--price", "0,30");
     await s.page.locator(".sf-check__input--price").press("Tab");
     await s.page.waitForTimeout(100);
     const after = await s.page.locator(".sf-check__calc").innerText();
     assert.notEqual(before, after);
-    assert.match(after, /0,30 €\/kWh/);
+    assert.match(await s.page.locator(".sf-check__assumptions").innerText(), /0,30 €\/kWh \(Ihre Angabe\)/);
+    // CTA ist ohne Aufklappen sichtbar erreichbar
+    assert.ok(await s.page.locator(".sf-check__cta").isVisible());
     if (SHOTS) await s.page.locator(".sf-check__card").screenshot({ path: path.join(SHOTS, "smart-flap-mobil-ergebnis.png") });
     await s.close();
   });

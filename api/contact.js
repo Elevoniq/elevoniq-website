@@ -63,6 +63,7 @@ function buildMailBody(fields) {
     `Name: ${fields.name}`,
     `E-Mail: ${fields.email}`,
     fields.telefon ? `Telefon: ${fields.telefon}` : null,
+    fields.unternehmen ? `Unternehmen: ${fields.unternehmen}` : null,
     fields.anzahl_aufzuege ? `Anzahl Aufzüge: ${fields.anzahl_aufzuege}` : null,
     fields.standort ? `Standort: ${fields.standort}` : null,
     fields.leistungsempfaenger ? `Leistungsempfänger: ${fields.leistungsempfaenger}` : null,
@@ -167,6 +168,7 @@ export default async function handler(request) {
     name:                (formData.get('name') || '').trim(),
     email:               (formData.get('email') || '').trim(),
     telefon:             (formData.get('telefon') || '').trim(),
+    unternehmen:         (formData.get('unternehmen') || '').trim(),             // nur SMART FLAP
     anzahl_aufzuege:     (formData.get('anzahl_aufzuege') || '').trim(),
     standort:            (formData.get('standort') || '').trim(),
     leistungsempfaenger: (formData.get('leistungsempfaenger') || '').trim(),
@@ -205,7 +207,7 @@ export default async function handler(request) {
 
   // Längen-Limits (kein PII-Logging bei Überschreitung)
   if (raw.name.length > 200 || raw.email.length > 254 || raw.nachricht.length > 5000
-    || raw.telefon.length > 100 || raw.anzahl_aufzuege.length > 100 || raw.standort.length > 500
+    || raw.telefon.length > 100 || raw.unternehmen.length > 300 || raw.anzahl_aufzuege.length > 100 || raw.standort.length > 500
     || raw.leistungsempfaenger.length > 300 || raw.rechnungsempfaenger.length > 300
     || raw.baujahr.length > 100 || raw.vertragsende.length > 100
     || raw.quick_check.length > QUICK_CHECK_MAX) {

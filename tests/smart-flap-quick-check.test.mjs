@@ -215,7 +215,7 @@ test('Übergabetext: alle Angaben und Annahmen, keine Garantie-Formulierungen', 
   const lines = Q.summaryLines(Q.compute({ ...BASE, heatingCostsEur: 40000, carrier: 'erdgas', ventilation: 'offen', shafts: 1, openingAreaM2: 0.1 }));
   const t = lines.join('\n');
   for (const k of ['Gebäudetyp: Wohnen', 'Geschosse: 6', 'Aufzüge: 1', 'PLZ: 10115', 'Nutzung: Eigennutzung', 'Energieträger: Erdgas',
-    'Öffnungsquerschnitt: 0,10 m²', 'Energiepreis: 0,16 €/kWh (Beispielwert)', 'Installation ab 7.900 €', 'Betreuung ab 399 €', 'Konfiguration ' + CFG.version]) {
+    'Öffnungsquerschnitt: 0,10 m²', 'Energiepreis: 0,16 €/kWh (Beispielwert)', 'Installation ab 7.900 €', 'Betreuung 399 €/Jahr (vorläufig', 'Vorläufige Rechenannahmen', 'Schwelle Amortisation 3 Jahre (Zielszenario)', 'Konfiguration ' + CFG.version]) {
     assert.ok(t.includes(k), k);
   }
   assert.ok(t.length < 4000, 'passt in das Serverlimit');
@@ -267,13 +267,25 @@ test('CTAs: primär, nach Ergebnis, sekundär', () => {
   assert.ok(text.includes('Eine Beratungsanfrage stellt keine Beauftragung dar'));
 });
 
-test('bestehende Inhalte erhalten: Videos, Vimeo, Referenzbilder, Studien, 2-Pager, Download, FAQ', () => {
+test('bestehende Inhalte erhalten: Videos, Vimeo, Referenzbilder, Studien, FAQ', () => {
   for (const s of ['smartflap-vorher.mp4', 'smartflap-nachher.mp4', 'data-vimeo="1199554766"', 'karl-theodor-referenz.jpg',
-    'zvei-leitfaden-cover.png', 'dena-2025-cover.png', 'gih-zvei-cover.png', 'smartflap-2pager-seite1.png',
-    'smartflap-download-form', '/assets/downloads/smartflap-2pager.pdf']) {
+    'zvei-leitfaden-cover.png', 'dena-2025-cover.png', 'gih-zvei-cover.png']) {
     assert.ok(html.includes(s), s);
   }
   assert.ok((html.match(/<details class="faq-item/g) || []).length >= 14);
+});
+
+test('F-18: alter 2-Pager und funktionsloses Download-Formular entfernt, alte PDF-Adresse leitet um', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const s of ['smartflap-2pager', 'smartflap-download-form', 'handleSmartFlapDownload']) assert.ok(!html.includes(s), s);
+  for (const f of ['assets/downloads/smartflap-2pager.pdf', 'assets/images/smartflap/smartflap-2pager-seite1.png', 'assets/images/smartflap/smartflap-2pager-seite2.png']) {
+    assert.ok(!existsSync(new URL('../' + f, import.meta.url)), f);
+  }
+  const vercel = JSON.parse(read('vercel.json'));
+  const r = vercel.redirects.find((x) => x.source === '/assets/downloads/smartflap-2pager.pdf');
+  assert.ok(r && r.destination === '/laufende-betreuung/smart-flap/' && r.permanent === false);
+  // es bleibt nur ein Formular auf der Seite: das Anfrageformular
+  assert.equal((html.match(/<form\b/g) || []).length, 1);
 });
 
 test('keine garantierten Amortisationen, Klassensprünge, Wertsteigerungen oder CO₂-Zahlen ohne Faktor', () => {
@@ -284,12 +296,45 @@ test('keine garantierten Amortisationen, Klassensprünge, Wertsteigerungen oder 
   }
 });
 
-test('Preise auf der Seite entsprechen der zentralen Konfiguration', () => {
+test('Preise auf der Seite entsprechen der Konfiguration; Betreuungspreis nicht veröffentlicht (F-13)', () => {
   const c = CFG.commercial;
   const de = (n) => n.toLocaleString('de-DE');
   assert.ok(text.includes(`ab ${de(c.installationNet)} €`));
   assert.ok(text.includes(`${de(c.feasibilityStudyNet)} €`));
-  assert.ok(text.includes(`ab ${de(c.annualServiceNet)} €`));
+  assert.ok(!text.includes(`${de(c.annualServiceNet)} €`), 'kein Betreuungspreis auf der Seite');
+  assert.doesNotMatch(text, /449 €/);
+  assert.doesNotMatch(text, /(ELEVATOR LIVE|CO₂-Monitoring-Report)[^.]{0,40}enthalten/);
+  assert.ok(text.includes('nach individuellem Angebot'));
+});
+
+test('F-05: keine Förderquoten, Förderzusagen oder Programmangaben', () => {
+  assert.ok(text.includes('Mögliche Fördermöglichkeiten prüfen wir individuell im Rahmen der Projektberatung.'));
+  for (const re of [/BEG/, /BAFA/, /KfW/, /§ 559/, /Modernisierungsumlage/, /Umfeldmaßnahme/, /\d+\s?% (BEG|Förder|Zuschuss)/, /iSFP/]) {
+    assert.doesNotMatch(text, re, String(re));
+  }
+});
+
+test('Instandhaltung: keine pauschalen Wartungseinsparungen, Pflichtprüfungen bleiben bestehen', () => {
+  assert.equal(CFG.commercial.annualMaintenanceSavingsNet, 0);
+  assert.match(text, /pauschale Einsparungen setzen wir deshalb nicht an/);
+  assert.match(text, /vorgeschriebene Prüfungen[^.]*bleiben unverändert bestehen/);
+  assert.doesNotMatch(text, /(Prüfung|Wartung)[^.]{0,40}(entfällt|entbehrlich|überflüssig|einsparen Sie)/);
+  for (const id of ['SMART FLAP® erfasst den Zustand', 'ELEVATOR LIVE macht ihn sichtbar', 'ELEVATOR HUB® führt alles zusammen']) assert.ok(text.includes(id), id);
+});
+
+test('Rechner-Konfiguration laut Entscheidung: Beispiele 4/8/12/16/25 MWh, Schwellen 3/4/5/10/15, Zielszenario 3–4', () => {
+  const r = Q.compute(BASE);
+  assert.deepEqual([...r.scenarios.map((s) => s.savedFinalEnergyKWh)], [4000, 8000, 12000, 16000, 25000]);
+  assert.deepEqual([...r.thresholds.map((t) => t.years)], [3, 4, 5, 10, 15]);
+  assert.deepEqual([...r.thresholds.filter((t) => t.isTarget).map((t) => t.years)], [3, 4]);
+  close(r.thresholds[0].requiredGross, 7900 / 3 + 399);
+  close(r.thresholds[1].requiredFinalEnergyKWh, (7900 / 4 + 399) / 0.16);
+  const s25 = r.scenarios.find((s) => s.savedFinalEnergyKWh === 25000);
+  close(s25.payback.years, 7900 / (25000 * 0.16 - 399));
+  assert.equal(CFG.commercial.assumptionsProvisional, true);
+  const qc = read(FILES[3]);
+  assert.match(qc, /vorläufige Rechenannahme/);
+  assert.match(qc, /wirtschaftliches Zielszenario, keine Garantie/);
 });
 
 test('Skripte in der richtigen Reihenfolge, defer, Formular mit Quick-Check-Feld', () => {
@@ -301,6 +346,7 @@ test('Skripte in der richtigen Reihenfolge, defer, Formular mit Quick-Check-Feld
   const form = html.slice(html.indexOf('class="js-contact-form"'), html.indexOf('</form>', html.indexOf('class="js-contact-form"')));
   const req = [...form.matchAll(/<(?:input|textarea|select)[^>]*name="([^"]+)"[^>]*\brequired\b/g)].map((m) => m[1]);
   assert.deepEqual(req.sort(), ['email', 'name']);
+  for (const n of ['telefon', 'unternehmen', 'anzahl_aufzuege', 'standort', 'nachricht']) assert.match(form, new RegExp(`name="${n}"`), n);
 });
 
 test('Tracking: Ereignisse vorhanden, keine PLZ/PII in Parametern, Lead erst nach Server-Erfolg', () => {

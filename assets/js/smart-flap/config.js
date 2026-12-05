@@ -20,17 +20,24 @@
   root.ElevonIQSmartFlapConfig = {
     version: '2026-12-v1',
 
-    // ── Kaufmännische Parameter (vorläufig, netto, je Anlage) ─────────
+    // ── Kaufmännische Parameter (VORLÄUFIGE Rechenannahmen, netto, je Anlage)
+    // Werden im Rechner ausdrücklich als vorläufig gekennzeichnet.
     commercial: {
+      assumptionsProvisional: true,     // Kennzeichnung "vorläufige Rechenannahme" im Rechner
       installationNet: 7900,            // "ab"-Preis Installation je Anlage
       feasibilityStudyNet: 1499,        // Machbarkeitsstudie
       feasibilityCreditedOnInstallation: true, // Anrechnung bei Installationsauftrag
-      annualServiceNet: 399,            // laufende Betreuung, "ab" je Jahr
+      // Laufende Betreuung je Jahr. Kaufmännisch NICHT bestätigt (F-13): Website
+      // bisher 399 €, interne Wartungsvertragsvorlage 08/2026 Beispielkalkulation
+      // 449 €. Leistungsumfang (ELEVATOR LIVE, CO₂-Reporting) offen. Wird auf der
+      // Seite nicht als Preis veröffentlicht, nur im Rechner als vorläufige Annahme.
+      annualServiceNet: 399,
       annualMaintenanceSavingsNet: 0,   // zusätzliche Wartungseinsparungen (Standard 0)
       defaultEnergyPriceEurPerKWh: 0.16,// Beispiel-Energiepreis, vom Nutzer änderbar
       energyPriceMinEurPerKWh: 0.01,    // Plausibilitätsgrenzen für Eingaben
       energyPriceMaxEurPerKWh: 1.5,
-      paybackHorizonsYears: [5, 10, 15],// Horizonte für die Schwellenberechnung
+      paybackHorizonsYears: [3, 4, 5, 10, 15], // Horizonte für die Schwellenberechnung
+      targetPaybackYears: [3, 4],       // wirtschaftliches Zielszenario (keine Garantie)
       paybackDisplayCapYears: 30        // darüber: "mehr als 30 Jahre"
     },
 
@@ -49,7 +56,9 @@
       exampleScenarios: [
         { id: 'S1', label: 'Rechenbeispiel A', savedFinalEnergyKWh: 4000 },
         { id: 'S2', label: 'Rechenbeispiel B', savedFinalEnergyKWh: 8000 },
-        { id: 'S3', label: 'Rechenbeispiel C', savedFinalEnergyKWh: 12000 }
+        { id: 'S3', label: 'Rechenbeispiel C', savedFinalEnergyKWh: 12000 },
+        { id: 'S4', label: 'Rechenbeispiel D', savedFinalEnergyKWh: 16000 },
+        { id: 'S5', label: 'Rechenbeispiel E', savedFinalEnergyKWh: 25000 }
       ],
 
       // Dokumentierte Referenzfälle. Angezeigt werden nur Einträge mit

@@ -13,106 +13,126 @@ Seite: `/laufende-betreuung/smart-flap/` · Stand: Dezember 2026 · Konfiguratio
 - Zahlreiche ungeprüfte Werbeaussagen (Amortisation 3–4 Jahre, 7,5 %, 30–40 t CO₂, 20 % BEG, Effizienzklasse D–F → B–D, Verkehrswertsteigerung bis 200 %), siehe Abschnitt 4.
 - Download-Formular 2-Pager: baut einen `mailto`-Text, der nie versendet wird (bestehender Fehler, unverändert, siehe offene Fragen).
 
-## 2. Änderungen
+## 2. Entscheidungen (05.12.2026, L. von Busse)
+
+| Nr. | Entscheidung | Umsetzung |
+|---|---|---|
+| 1 | `form_submit_kontakt` = übergreifende primäre Lead-Conversion; `smart_flap_lead_submit` = produktspezifisches Analyseereignis; keine Doppelzählung | Code sendet beide je genau einmal nach Server-Erfolg. Konfiguration GA4/Ads siehe Abschnitt 6 |
+| 2 | Rechenbeispiele 4.000/8.000/12.000/16.000/25.000 kWh; Schwellen 3/4/5/10/15 Jahre; 3–4 Jahre = Zielszenario, keine Garantie; einfache Darstellung; Zweck Beratungsgespräch | `config.js`; Zeilen 3 und 4 Jahre als „Zielszenario“ hervorgehoben, Hinweis „keine Garantie“; Ergebnis reduziert auf Schwelle, Beispiele, CTA; Annahmen eingeklappt |
+| 3 | F-05: keine Förderquoten/-zusagen | Förderblock ersetzt durch „Mögliche Fördermöglichkeiten prüfen wir individuell im Rahmen der Projektberatung.“; BEG, KfW, § 559 von der Seite entfernt |
+| 4 | F-13: 399 € und Leistungsumfang nicht bestätigt (interne Vorlage 08/2026: 449 €) | Kein Betreuungspreis und keine „enthalten“-Zusage auf der Seite („nach individuellem Angebot“); im Rechner 399 € als „vorläufige Rechenannahme“ gekennzeichnet, auch im Übergabetext |
+| 5 | F-18: alten 2-Pager entfernen, funktionsloses Download-Formular entfernen | PDF und Vorschaubilder gelöscht, Kacheln + Formular + Skript entfernt; alte PDF-URL leitet temporär (302) auf die Seite um |
+| 6 | Formular: Name + E-Mail Pflicht; Telefon, Unternehmen, ergänzende Angaben optional; Quick-Check-Daten automatisch | Feld `unternehmen` neu (Formular + `api/contact.js` + Mail); „Nachricht“ heißt „Ergänzende Angaben“ |
+| 7 | Bedarfsorientierte Instandhaltung erläutern, keine pauschalen Einsparungen, Pflichtprüfungen nicht entbehrlich | Abschnitt 6 neu: SMART FLAP → ELEVATOR LIVE → ELEVATOR HUB; Hinweis, dass vorgeschriebene Prüfungen und Wartung bestehen bleiben; Wartungseinsparung im Rechner 0 € |
+| 8 | Energiemodell separat durch ElevonIQ; Schnittstelle bleibt | unverändert modular (`config.energy.model`) |
+
+## 3. Änderungen gegenüber dem Bestand
 
 | Bereich | Änderung |
 |---|---|
-| SEO | Titel, Meta-Description, H1 gemäß Vorgabe; OG/Twitter angeglichen; Canonical, URL, Breadcrumb-JSON-LD, Navigation unverändert; keine versteckten Überschriften, keine übersprungenen Ebenen; Suchbegriffe in H2/Text und zwei neuen FAQ |
-| Struktur | Abschnitte entlang der sechs Kundenfragen (`#energieverlust`, `#funktion`, `#vorteile`, `#quick-check`, `#projekt`, `#ueberwachung`) plus Sprungnavigation, Abschnitt „Professionelle Beratung“ (`#beratung`) |
-| Positionierung | Herstellerunabhängig; ElevonIQ ist nicht Hersteller der Klappen/Türsensoren, verbindet Systeme mit ELEVATOR HUB/LIVE |
-| Erhalten | Vorher/Nachher-Fotos und -Videos, Vimeo-Video, Studien-Kacheln, 2-Pager inkl. Download, alle bisherigen FAQ (Antworten teils entschärft) |
-| Entfernt | Navy-Kennzahlen mit 3–4 J./20 %/30–40 t (ersetzt durch Eckdaten aus der Vorgabe), CO₂-Portfoliotabelle, Effizienzklassen-Skala mit D–F → B–D, „Ergebnis in 48 h“-mailto-CTAs |
-| Quick Check | Neu, `assets/js/smart-flap/` (config, energy, commercial, quick-check) |
-| Formular | Nur Name + E-Mail Pflicht; Leistungs-/Rechnungsempfänger entfernt; verstecktes Feld `quick_check`; Hinweis „keine Beauftragung“ |
-| Server | `api/contact.js`: `smart-flap` wie `sonstiges` ohne Anlagen-Pflichtfelder; `quick_check` (max. 4.000 Zeichen, Steuerzeichen bereinigt) als eigener Block in der internen Mail, Betreff „(Quick Check)“ |
-| Tracking | `smart_flap_check_start`, `smart_flap_check_complete`, `smart_flap_result_cta_click`, `smart_flap_lead_submit` |
-| Review-Ansicht | `?freigabe=1` hebt alle zur Freigabe markierten Aussagen (`data-review="F-xx"`) rot gestrichelt hervor |
+| SEO | Titel, Meta-Description, H1 gemäß Vorgabe; OG/Twitter angeglichen; Canonical, URL, Breadcrumb-JSON-LD, Navigation, Sitemap unverändert; keine versteckten Überschriften, keine übersprungenen Ebenen |
+| Struktur | Sechs Abschnitte entlang der Kundenfragen (`#energieverlust`, `#funktion`, `#vorteile`, `#quick-check`, `#projekt`, `#ueberwachung`) + Sprungnavigation + „Professionelle Beratung“ (`#beratung`) |
+| Erhalten | Vorher/Nachher-Fotos und -Videos, Vimeo-Video, Studien-Kacheln, alle bisherigen FAQ (Antworten teils entschärft) |
+| Entfernt | Kennzahlen 3–4 J./20 %/30–40 t, CO₂-Portfoliotabelle, Effizienzklassen-Skala, mailto-CTAs, Förderdetails, Betreuungspreis, 2-Pager + Download-Formular |
+| Quick Check | `assets/js/smart-flap/` (config, energy, commercial, quick-check) |
+| Server | `api/contact.js`: `smart-flap` ohne Anlagen-Pflichtfelder; Felder `quick_check` (max. 4.000 Zeichen) und `unternehmen` (max. 300) in der Mail; Betreff „(Quick Check)“ |
+| Tracking | `smart_flap_check_start`, `smart_flap_check_complete`, `smart_flap_result_cta_click`, `smart_flap_lead_submit` (nur mit Consent, ohne PII/PLZ) |
+| Review | `?freigabe=1` hebt verbleibende Freigabepunkte (`data-review`) hervor |
 
-## 3. Quick Check – Berechnungslogik
+## 4. Quick Check – Berechnungslogik
 
-**Dateien:** `config.js` (alle Zahlen) · `energy.js` (energetisch) · `commercial.js` (kaufmännisch) · `quick-check.js` (Ergebnis + UI). Die Rechenmodule enthalten keine eigenen Zahlen (per Test abgesichert).
+Alle Zahlen in `config.js`; `energy.js` und `commercial.js` ohne eigene Zahlen (per Test abgesichert).
 
-**Ablauf:** 5 Fragen (Gebäudetyp, Geschosse, Aufzüge, PLZ, Nutzung) → optionale Angaben (Energiekosten, Energiepreis, Energieträger, vorhandene Schachtentrauchung, Schächte, Öffnungsquerschnitt) → Ergebnis. Zahlen/PLZ überspringbar; optionale Angaben komplett überspringbar.
+**Formeln (je Anlage, netto):** Gesamtinvestition = 7.900 € (Machbarkeitsstudie 1.499 € anrechenbar, daher nicht zusätzlich) · Zusatzkosten = Betreuung 399 € (vorläufig) − Wartungseinsparung 0 € · Ersparnis = kWh × Preis (Standard 0,16 €/kWh, änderbar) · Amortisation = Investition ÷ (Ersparnis − Zusatzkosten); ≤ 0 → „rechnet sich nicht“, > 30 J. → „mehr als 30 Jahre“ · Schwelle n Jahre: nötige Ersparnis = Investition ÷ n + Zusatzkosten.
 
-**Formeln (je Anlage, netto):**
+**Orientierungswerte bei 0,16 €/kWh:**
 
-- Gesamtinvestition = Installation + Machbarkeitsstudie − Anrechnung = 7.900 € (bei Anrechnung)
-- Zusätzliche jährliche Kosten = Betreuung 399 € − Wartungseinsparung 0 €
-- Bruttoeinsparung = eingesparte Endenergie × Energiepreis
-- Nettoeinsparung = Brutto − zusätzliche Kosten
-- Statische Amortisation = Gesamtinvestition / Netto; bei Netto ≤ 0: „keine Amortisation“; > 30 Jahre: „mehr als 30 Jahre“
-- Schwelle (Horizont n Jahre): nötige Netto = Invest / n; nötige Brutto = Netto + Zusatzkosten; nötige Endenergie = Brutto / Preis
-
-**Ausgabe solange `energy.modelReleased = false`:**
-
-1. Hinweis, dass keine objektbezogene Prognose online ausgegeben wird
-2. Amortisations-Schwelle für 5/10/15 Jahre (bei einer Anlage zusätzlich: Anteil an angegebenen Energiekosten)
-3. Rechenbeispiele 4.000 / 8.000 / 12.000 kWh Endenergie pro Jahr, gekennzeichnet „Rechenbeispiel – keine Prognose“
-4. Referenzfälle nur mit `approved: true` (derzeit keiner)
-5. Wer profitiert (nach Nutzung/Gebäudetyp), Hinweise, weitere Optimierungsmöglichkeiten
-
-**Mehrere Anlagen:** alle Werte je Anlage, ausdrücklicher Hinweis, kein Anteil an Gesamt-Energiekosten, keine Prognose auch bei freigegebenem Modell.
-
-**CO₂:** nur bei gewähltem Energieträger mit Faktor (Erdgas 240, Heizöl 310, Flüssiggas 270, Strom 560 g/kWh Endenergie, GEG Anlage 9); Fernwärme/sonstige/unbekannt → keine CO₂-Angabe.
-
-**Energiemodell freigeben:** in `config.js` `energy.model = { id, version, approvedBy, approvedAt, estimate(input) → { savedFinalEnergyKWh: { low, high } } }` und `modelReleased: true`. Ungültige Ausgaben (negativ, low > high, NaN) werden verworfen. Ergebnis erscheint dann als „Individuelle Abschätzung“ mit Spanne.
-
-## 4. Zur Freigabe markierte Aussagen
-
-Im Preview mit `?freigabe=1` sichtbar. „Entfernt“ = wegen ausdrücklicher Vorgabe nicht mehr auf der Seite.
-
-| ID | Aussage | Status |
+| Rechnet sich in | nötige Ersparnis/Jahr | entspricht ca. |
 |---|---|---|
-| F-01 | 7,5 % Energieeinsparung (Feldstudie GWH/Simplifa/EBZ 2023); Bezugsgröße unklar („Gesamtenergiebedarf“ vs. „Energieverbrauch“), Quelle uneinheitlich benannt, Studie nicht verlinkt | markiert, entschärft („im untersuchten Objekt“), in Config als Referenzfall R1 nicht freigegeben |
-| F-02 | 30–40 t CO₂ pro Schacht, Portfoliotabelle mit Transatlantikflügen | entfernt (kein Energieträger/Emissionsfaktor dokumentiert) |
-| F-04 | Amortisation 3–4 Jahre | entfernt (Vorgabe) |
-| F-05 | BEG-Förderung (15/20 %, Umfeldmaßnahme, „seit Oktober 2021“, „effektiv ab ca. 6.300 €“, „sofort beantragbar“) | markiert, ohne Prozentsätze/Beträge formuliert; aktuelle BEG-Richtlinie prüfen |
-| F-06 | KfW-Kredit (vormals „KfW 261“) | markiert, Programmnummer entfernt |
-| F-07 | Modernisierungsumlage 8 % (§ 559 BGB) | markiert, ohne Prozentsatz, „gesondert zu prüfen“ |
-| F-08 | Energieeffizienzklasse „kann positiv beeinflussen“, ESG/EU-Taxonomie/CSRD/CRREM-Nutzen; Skala D–F → B–D | Skala entfernt (Vorgabe); ESG-Aussagen markiert und vorsichtig formuliert |
-| F-09 | Verkehrswertsteigerung bis 200 %, 2.500 €/Jahr Ersparnis, < 10.000 € je Schacht | entfernt, FAQ-Antwort neu |
-| F-10 | Blower-Door/GEG: „faktisch nicht zu bestehen“, n50-Verbesserung | „faktisch nicht“ entfernt; FAQ markiert und mit „kann“ formuliert |
-| F-11 | 16.000 kWh / 4.000 kg CO₂ pro Schacht und Jahr; Dashboard berechnet Einsparung | Zahlen entfernt, FAQ neu |
-| F-12 | Montage „1–2 Tage, kein Aufzugsstillstand“; „Plug-and-Play“; kein Eingriff in Aufzugssteuerung | auf Vorgabe umgestellt („bei geeigneten Voraussetzungen innerhalb eines Tages“); Rest markiert |
-| F-13 | ELEVATOR LIVE und CO₂-Monitoring-Report „im Wartungspaket enthalten“ | markiert – stimmt das Leistungsversprechen ab 399 €/Jahr? |
-| F-14 | Emissionsfaktoren GEG Anlage 9 in `config.js` | fachlich bestätigen |
-| F-15 | Rechtliche/normative Aussagen: Permanentöffnung (BayBO Art. 37, MBO § 39), Dunkelklappen nicht normkonform (DIN EN 81-20, DIN VDE 0100-737), Haftung, Anbindung Brandmeldeanlage | markiert; Haftungs-FAQ entschärft (keine absolute Haftungsaussage) |
-| F-17 | „Betroffen ist der überwiegende Teil des deutschen Wohnungsbestands“ | entfernt, Faktbox markiert |
-| F-18 | 2-Pager-PDF enthält 30–40 t CO₂, 7,5 %, „günstigere Finanzierungskonditionen“ und Platzhalter „(LINK zur Studie)“ | PDF unverändert, markiert – Überarbeitung nötig |
+| 3 Jahren (Zielszenario) | 3.032 € | 18.950 kWh |
+| 4 Jahren (Zielszenario) | 2.374 € | 14.840 kWh |
+| 5 Jahren | 1.979 € | 12.370 kWh |
+| 10 Jahren | 1.189 € | 7.430 kWh |
+| 15 Jahren | 926 € | 5.790 kWh |
 
-## 5. Annahmen
+| Rechenbeispiel | Ersparnis/Jahr | Amortisation |
+|---|---|---|
+| 4.000 kWh | 640 € | mehr als 30 Jahre |
+| 8.000 kWh | 1.280 € | ca. 9,0 Jahre |
+| 12.000 kWh | 1.920 € | ca. 5,2 Jahre |
+| 16.000 kWh | 2.560 € | ca. 3,7 Jahre |
+| 25.000 kWh | 4.000 € | ca. 2,2 Jahre |
 
-- Preise gelten je Anlage, netto; „ab“-Preise sind Einstiegspreise.
-- Gesamtinvestition rechnet die Machbarkeitsstudie wegen Anrechnung nicht zusätzlich.
-- Laufende Betreuung (399 €/Jahr) ist die einzige zusätzliche jährliche Kostenposition.
-- Rechenbeispiele (4/8/12 MWh) sind bewusst runde, frei gewählte Werte, keine Erfahrungswerte.
-- Schwellenhorizonte 5/10/15 Jahre; Anzeigegrenze 30 Jahre.
-- PLZ dient nur der Vorbereitung des Gesprächs; keine regionale Rechnung.
-- Ein bisheriger Wortlaut auf der Seite war „Jahreswartung“; neu „Laufende Betreuung“ (Vorgabe).
+**Ergebnisdarstellung:** Titel → (Hinweise) → Schwellen-Tabelle mit Zielszenario → Rechenbeispiele („Rechenbeispiel – keine Prognose“) → CTA „Jetzt kostenlos Potenzial besprechen“ → eingeklappt „So rechnen wir – vorläufige Rechenannahmen“ (Energiepreis änderbar) → Wer profitiert → weitere Möglichkeiten.
 
-## 6. Offene Fragen
+**Mehrere Anlagen:** Werte je Anlage, Hinweis, keine Hochrechnung, kein Anteil an Gesamt-Energiekosten.
+**CO₂:** nur mit Energieträger mit GEG-Faktor (Erdgas 240, Heizöl 310, Flüssiggas 270, Strom 560 g/kWh Endenergie).
+**Energiemodell anbinden:** `energy.model = { id, version, approvedBy, approvedAt, estimate(input) → { savedFinalEnergyKWh: { low, high } } }`, `modelReleased: true`. Ungültige Ausgaben werden verworfen.
 
-1. **Conversion-Zählung:** Pro SMART-FLAP-Lead feuern jetzt `smart_flap_lead_submit` und weiterhin `form_submit_kontakt` (je genau einmal). In GA4/Google Ads sollte nur **eines** davon als Schlüsselereignis/Conversion markiert sein. Welches?
-2. GA4: Sollen die neuen Ereignisparameter (`gebaeudetyp`, `nutzung`, `aufzuege`, `quelle`) als benutzerdefinierte Dimensionen angelegt werden?
-3. Freigabe der Aussagen F-01 bis F-18, insbesondere Förderung (F-05) nach aktueller BEG-Richtlinie.
-4. Physikalisches Energiemodell: Wer liefert und gibt es frei (Methodik, Validierung an Referenzobjekten)?
-5. Referenzfall Karl-Theodor-Str. 55 (Fotos/Videos): Gibt es Messdaten, die als freigegebener Referenzfall dienen können?
-6. Datenschutzerklärung: Quick Check verarbeitet bis zur Absendung nur im Browser; sollte die Übernahme ins Formular dort erwähnt werden?
-7. 2-Pager-Download: Lead-Daten werden derzeit nicht übermittelt (toter `mailto`-Code). Auf `/api/contact` umstellen?
-8. Sollen Leistungs-/Rechnungsempfänger für die Beauftragung der Machbarkeitsstudie später separat abgefragt werden?
+## 5. Verbleibende Freigabepunkte
 
-## 7. Testfälle
+Im Preview mit `?freigabe=1` sichtbar (rot gestrichelt).
 
-`npm test` (`tests/smart-flap-quick-check.test.mjs`, `tests/contact-api.test.mjs`):
-Formeln, Netto ≤ 0, Obergrenze, ungültige Eingaben, Anrechnung der Studie, Schwellen exakt, Energiepreis-Grenzen, Modell nicht freigegeben/freigegeben/ungültig, mehrere Anlagen ohne lineare Hochrechnung, CO₂ nur mit Faktor, nur Endenergie, Referenzfälle nur mit Freigabe, keine Zahlen in Rechenmodulen, PLZ-/Zahlenprüfung, leere Eingaben, Übergabetext, SEO (Titel, Meta, eine H1, Canonical, Ebenen, Suchbegriffe, Dichte), Reihenfolge der Kundenfragen, CTAs, erhaltene Inhalte, verbotene Aussagen, Preise = Config, Pflichtfelder, Tracking ohne PII; API: nur Name/E-Mail, Quick-Check-Block, Längenlimit, Steuerzeichen.
+| ID | Aussage | Offen ist |
+|---|---|---|
+| F-01 | Feldstudie GWH/Simplifa/EBZ 2023: 7,5 % „im untersuchten Objekt“ (Seite + Config-Referenzfall R1, nicht freigegeben) | Studie vorliegend? Bezugsgröße (Gesamtenergiebedarf vs. -verbrauch), Link/Quelle |
+| F-08 | ESG/CRREM, Energiebilanz, Reporting-Daten (Beratungsthema, FAQ) | fachliche Bestätigung der Formulierungen |
+| F-10 | Blower-Door/n50 „kann verbessern“, „erhebliche Leckage“ (Faktbox, FAQ) | fachliche Bestätigung |
+| F-11 | Messung der Einsparung (FAQ, ohne Zahlen) | Abhängig vom Energiemodell |
+| F-12 | Montage „bei geeigneten Voraussetzungen an einem Tag“, „kein Eingriff in Aufzugssteuerung“, Umfang der Installation (Prozess, FAQ) | technische Bestätigung |
+| F-13 | Betreuung: Preis (399 € vs. 449 €) und Leistungsumfang inkl. ELEVATOR LIVE und CO₂-Reporting | **kaufmännische Freigabe**; danach `annualServiceNet` in `config.js` und ggf. Preis auf der Seite |
+| F-14 | Emissionsfaktoren GEG Anlage 9 (`config.js`) | fachliche Bestätigung |
+| F-15 | Recht/Normen: BayBO Art. 37, MBO § 39, DIN EN 81-20, DIN VDE 0100-737, Haftung, Brandmeldeanbindung (Abschnitt 1, FAQ) | rechtliche/fachliche Prüfung; BayBO gilt nur in Bayern |
+| F-17 | Faktbox „Betroffen sind Gebäude …“ | fachliche Bestätigung |
+| F-18 | Neuer 2-Pager aus der PowerPoint-Quelle | Wiederaufnahme als freier Download ohne Registrierung (Datei nach `assets/downloads/`, Link auf der Seite, Umleitung in `vercel.json` entfernen) |
 
-`npm run test:e2e` (`tests/e2e/smart-flap-quick-check.e2e.mjs`): kompletter Ablauf mit Consent (Ereignisreihenfolge, keine PLZ/PII, Lead erst nach Server-Erfolg, Doppelklick), ohne Consent (keine Events, keine Google-Anfrage), Serverfehler (kein Lead), Direktanfrage (`quelle=formular`), Tastatur/Überspringen/Fehler/Zurück/Neustart, Mobil 360 px ohne Überlauf, Energiepreis änderbar. Bestehende Tests (Consent, Formular-Tracking, Pflichtfelder) laufen weiter; der Pflichtfeld-Test kennt die SMART-FLAP-Ausnahme.
+Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. ersetzt).
 
-## 8. Risiken
+## 6. Conversion-Konfiguration (außerhalb des Codes, manuell)
 
-- **Doppelte Conversion** bei falscher GA4/Ads-Konfiguration (siehe offene Frage 1).
-- **Preview-Formular:** `/api/contact` akzeptiert nur Origin elevoniq.de; im Vercel-Preview schlägt das Absenden mit 403 fehl (bestehendes Verhalten). Lead-Ablauf ist per E2E simuliert.
-- **Ehrliche Rechenbeispiele** zeigen auch unwirtschaftliche Fälle (4.000 kWh → > 30 Jahre). Das ist gewollt, kann aber als „abschreckend“ empfunden werden; Werte sind in `config.js` anpassbar.
-- **Weniger Pflichtfelder** → evtl. weniger qualifizierte Anfragen; Ausgleich durch Quick-Check-Daten.
-- **Inhaltsreduktion** (entfernte Zahlen) kann kurzfristig Rankings für Begriffe wie „CO₂“ beeinflussen.
+- **GA4 → Verwaltung → Ereignisse/Schlüsselereignisse:** nur `form_submit_kontakt` als Schlüsselereignis markieren. `smart_flap_lead_submit`, `smart_flap_check_*` und `smart_flap_result_cta_click` **nicht** als Schlüsselereignis markieren.
+- **Google Ads → Conversions:** nur `form_submit_kontakt` als (primäre) Conversion importieren. `smart_flap_lead_submit` nicht importieren bzw. höchstens als sekundäre Conversion ohne Gebotsrelevanz.
+- Optional: benutzerdefinierte Dimensionen `gebaeudetyp`, `nutzung`, `aufzuege`, `quelle` (Ereignisbereich) anlegen.
+
+## 7. Annahmen
+
+- Preise je Anlage, netto; „ab“-Preise sind Einstiegspreise.
+- Betreuung 399 €/Jahr ist eine vorläufige Rechenannahme und die einzige zusätzliche jährliche Kostenposition.
+- Rechenbeispiele sind frei gewählte Werte, keine Erfahrungswerte.
+- PLZ dient nur der Vorbereitung des Gesprächs; keine regionale Rechnung, nicht an GA4.
+
+## 8. Offene Fragen
+
+1. Wer erteilt die kaufmännische Freigabe zu F-13, und bis wann?
+2. Datenschutzerklärung: Hinweis auf die Übernahme der Quick-Check-Angaben in die Anfrage ergänzen?
+3. Sollen die Daten für die Beauftragung (Leistungs-/Rechnungsempfänger) später in einem eigenen Schritt erhoben werden (z. B. mit der Auftragsbestätigung)?
+4. Timing des neuen 2-Pagers (F-18).
+
+## 9. Testfälle
+
+**Automatisiert, `npm test` (150):** Formeln und Grenzfälle (Netto ≤ 0, Obergrenze, ungültige Werte, Anrechnung Studie), Schwellen 3/4/5/10/15 exakt, Zielszenario 3–4, Beispiele 4–25 MWh, Energiepreis-Grenzen, Modell nicht freigegeben/freigegeben/ungültig, mehrere Anlagen ohne Hochrechnung, CO₂ nur mit Faktor, nur Endenergie, keine Zahlen in Rechenmodulen, Eingabeprüfung, Übergabetext mit „vorläufig“; Seite: SEO, Reihenfolge, CTAs, verbotene Aussagen, keine Förderquoten, kein Betreuungspreis, 2-Pager entfernt + Umleitung, Instandhaltungshinweis, Pflichtfelder, Tracking ohne PII; API: nur Name/E-Mail, Quick-Check-Block, Unternehmen, Längenlimits.
+
+**Automatisiert, `npm run test:e2e` (70) – simulierter Formulartest:** kompletter Ablauf mit Consent (Ereignisreihenfolge, keine PLZ/PII, Lead nur nach Server-Erfolg, Doppelklick → ein Lead, ein `form_submit_kontakt`, Quick-Check-Daten und Unternehmen im Request), ohne Consent (keine Events, keine Google-Anfrage), Serverfehler (kein Lead), Direktanfrage (`quelle=formular`), Tastatur/Überspringen/Fehler/Zurück, Mobil 360 px ohne Überlauf, Energiepreis änderbar.
+
+**Manuell nach Veröffentlichung auf elevoniq.de (Go-Live-Test):**
+
+1. GA4 DebugView öffnen (Chrome-Erweiterung „Google Analytics Debugger“ oder `?debug_mode=true` über Tag Assistant).
+2. elevoniq.de/laufende-betreuung/smart-flap/ öffnen, Cookie-Banner „Alle akzeptieren“.
+3. Quick Check komplett durchlaufen (Testdaten, Gebäudetyp „Sonstige“, PLZ 10115). In DebugView prüfen: `smart_flap_check_start`, `smart_flap_check_complete` (Parameter ohne PLZ).
+4. „Jetzt kostenlos Potenzial besprechen“ → `smart_flap_result_cta_click`; Formular zeigt Übernahmehinweis.
+5. Anfrage mit Name „TEST SMART FLAP – bitte ignorieren“ und interner Adresse absenden.
+6. DebugView: genau ein `smart_flap_lead_submit` (`quelle=quick_check`) und genau ein `form_submit_kontakt` (`produkt=smart-flap`); Weiterleitung auf /danke/.
+7. Postfach anfragen@elevoniq.de: Mail „Neue Anfrage: smart-flap (Quick Check) — ElevonIQ“ mit Block „Angaben aus dem SMART FLAP Quick Check“ und Kennzeichnung „vorläufig“.
+8. Gegenprobe: neue Sitzung mit „Nur notwendige“ → Anfrage funktioniert, keine Events in DebugView.
+9. Alte URL /assets/downloads/smartflap-2pager.pdf → Umleitung auf die Seite.
+10. Am Folgetag in GA4 prüfen, dass nur `form_submit_kontakt` als Schlüsselereignis zählt.
+
+## 10. Risiken
+
+- **Doppelte Conversion**, falls `smart_flap_lead_submit` in GA4/Ads als Schlüsselereignis/Conversion markiert wird (Abschnitt 6).
+- **Preview-Formular:** `/api/contact` akzeptiert nur Origin elevoniq.de, im Preview kommt deshalb 403 (bestehendes Verhalten). Abgedeckt durch den simulierten Test und den Go-Live-Test.
+- **Ehrliche Beispiele** zeigen auch unwirtschaftliche Fälle (4.000 kWh → mehr als 30 Jahre); Werte in `config.js` anpassbar.
+- **Weniger Pflichtfelder** können zu weniger qualifizierten Anfragen führen; das gleichen die übernommenen Quick-Check-Daten aus.
+- **Entfernte Inhalte** (CO₂-Zahlen, Förderdetails, 2-Pager) können Rankings und Lead-Magnet-Wirkung kurzfristig beeinflussen.
+- **Betreuungsannahme 399 €:** Bei einer Freigabe von 449 € steigen alle Schwellen um 50 €/Jahr; danach nur `config.js` ändern.
 - `data-review`-Attribute sind im Quelltext sichtbar (neutrale IDs); nach Freigabe entfernen.

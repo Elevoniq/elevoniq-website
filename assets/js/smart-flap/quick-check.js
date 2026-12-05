@@ -180,6 +180,7 @@
     var thresholds = c.paybackHorizonsYears.map(function (y) {
       var t = Commercial.threshold(inv.total, y, extra, price);
       if (t && input.heatingCostsEur && !multiUnit) t.shareOfHeatingCosts = t.requiredGross / input.heatingCostsEur;
+      if (t) t.isTarget = (c.targetPaybackYears || []).indexOf(y) !== -1;
       return t;
     }).filter(Boolean);
 
@@ -290,15 +291,15 @@
       'Öffnungsquerschnitt: ' + (i.openingAreaM2 !== null ? fmt(i.openingAreaM2, 2) + ' m²' : ka),
       'Energiepreis: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Nutzerangabe)'),
       'Energiemodell: ' + (r.energy.available ? 'freigegeben (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'),
-      'Annahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
+      'Vorläufige Rechenannahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
         + ', Machbarkeitsstudie ' + eur(r.investment.study)
         + (r.investment.studyCredit ? ' (bei Installationsauftrag anrechenbar)' : '')
         + ', Gesamtinvestition ' + eur(r.investment.total)
-        + ', Betreuung ab ' + eur(c.annualServiceNet) + '/Jahr'
+        + ', Betreuung ' + eur(c.annualServiceNet) + '/Jahr (vorläufig, nicht bestätigt)'
         + ', Wartungseinsparung ' + eur(c.annualMaintenanceSavingsNet) + '/Jahr'
     ];
     r.thresholds.forEach(function (t) {
-      lines.push('Schwelle Amortisation ' + t.years + ' Jahre: Bruttoeinsparung ' + eur(t.requiredGross)
+      lines.push('Schwelle Amortisation ' + t.years + ' Jahre' + (t.isTarget ? ' (Zielszenario)' : '') + ': Bruttoeinsparung ' + eur(t.requiredGross)
         + '/Jahr, entspricht ca. ' + kwh(t.requiredFinalEnergyKWh) + ' Endenergie/Jahr');
     });
     if (r.multiUnit) lines.push('Hinweis: mehrere Anlagen, Werte je Anlage, keine Hochrechnung');
@@ -580,7 +581,7 @@
       ]), '.sf-check__question');
     }
 
-    // Ergebnis
+    // Ergebnis (bewusst einfach: Schwelle, Rechenbeispiele, Gesprächsangebot)
     function renderResult() {
       var r = compute(answers);
       lastResult = r;
@@ -589,26 +590,8 @@
         completedTracked = true;
       }
 
-      var priceId = nextId('price');
-      var priceInput = el('input', {
-        className: 'sf-check__input sf-check__input--price', id: priceId, type: 'text', inputmode: 'decimal',
-        value: fmt(r.price, 2)
-      });
       var calc = el('div', { className: 'sf-check__calc', 'aria-live': 'polite' });
-
-      function fillCalc(res) {
-        calc.innerHTML = '';
-        calc.appendChild(calcBlock(res));
-      }
-      function onPrice() {
-        var p = parseDecimal(priceInput.value, CFG.commercial.energyPriceMinEurPerKWh, CFG.commercial.energyPriceMaxEurPerKWh);
-        if (p.error || p.value === null) { priceInput.setAttribute('aria-invalid', 'true'); return; }
-        priceInput.removeAttribute('aria-invalid');
-        answers.energyPrice = p.value;
-        lastResult = compute(answers);
-        fillCalc(lastResult);
-      }
-      priceInput.addEventListener('change', onPrice);
+      function fillCalc(res) { calc.innerHTML = ''; calc.appendChild(calcBlock(res)); }
       fillCalc(r);
 
       var cta = el('button', { type: 'button', className: 'btn-primary sf-check__cta', text: 'Jetzt kostenlos Potenzial besprechen' });
@@ -616,106 +599,113 @@
         track('smart_flap_result_cta_click', trackParams(lastResult.input));
         handOver(lastResult);
       });
-      var restart = el('button', { type: 'button', className: 'btn-secondary sf-check__restart', text: 'Check neu starten' });
-      restart.addEventListener('click', function () { start(true); });
 
-      var lists = el('div', { className: 'sf-check__lists' }, [
-        listBox('Wer von der Maßnahme profitieren kann', r.beneficiaries),
-        optionsBox(r.furtherOptions)
+      // Rechenannahmen inkl. änderbarem Energiepreis (eingeklappt)
+      var priceId = nextId('price');
+      var priceInput = el('input', {
+        className: 'sf-check__input sf-check__input--price', id: priceId, type: 'text', inputmode: 'decimal',
+        value: fmt(r.price, 2)
+      });
+      var priceErr = el('p', { className: 'sf-check__error', hidden: 'hidden', text: 'Bitte einen Wert zwischen '
+        + fmt(CFG.commercial.energyPriceMinEurPerKWh, 2) + ' und ' + fmt(CFG.commercial.energyPriceMaxEurPerKWh, 2) + ' €/kWh eingeben.' });
+      var assumptions = el('div');
+      function fillAssumptions(res) { assumptions.innerHTML = ''; assumptions.appendChild(assumptionList(res)); }
+      fillAssumptions(r);
+      priceInput.addEventListener('change', function () {
+        var p = parseDecimal(priceInput.value, CFG.commercial.energyPriceMinEurPerKWh, CFG.commercial.energyPriceMaxEurPerKWh);
+        if (p.error || p.value === null) { priceInput.setAttribute('aria-invalid', 'true'); priceErr.hidden = false; return; }
+        priceInput.removeAttribute('aria-invalid'); priceErr.hidden = true;
+        answers.energyPrice = p.value;
+        lastResult = compute(answers);
+        fillCalc(lastResult);
+        fillAssumptions(lastResult);
+      });
+      var details = el('details', { className: 'sf-check__assumptions' }, [
+        el('summary', { text: 'So rechnen wir – vorläufige Rechenannahmen' }),
+        el('div', { className: 'sf-check__price-row' }, [
+          el('label', { className: 'sf-check__label', 'for': priceId, text: 'Energiepreis (€/kWh) – änderbar' }),
+          priceInput, priceErr
+        ]),
+        assumptions
       ]);
+
+      var restart = el('button', { type: 'button', className: 'sf-check__skip', text: 'Check neu starten' });
+      restart.addEventListener('click', function () { start(true); });
 
       show(el('div', { className: 'sf-check__step sf-check__step--result' }, [
         progress('Ergebnis', 100),
         el('p', { className: 'sf-check__result-label', text: 'Ihre Orientierung' }),
         el('h3', { className: 'sf-check__question', tabindex: '-1', text: r.multiUnit
-          ? 'Erste Einordnung für Ihre Immobilie (Werte je Anlage)'
-          : 'Erste Einordnung für Ihre Immobilie' }),
+          ? 'So rechnet sich SMART FLAP® – Werte je Anlage'
+          : 'So rechnet sich SMART FLAP®' }),
+        el('p', { className: 'sf-check__lead', text: 'Eine erste Orientierung auf Basis vorläufiger Rechenannahmen – keine Prognose für Ihr Gebäude.' }),
         r.hints.length ? listBox('Hinweise zu Ihren Angaben', r.hints, 'sf-check__box--hint') : null,
-        el('div', { className: 'sf-check__price-row' }, [
-          el('label', { className: 'sf-check__label', 'for': priceId, text: 'Energiepreis für die Berechnung (€/kWh)' }),
-          priceInput,
-          el('p', { className: 'sf-check__opt-hint', text: 'Ändern Sie den Wert, die Berechnung passt sich an.' })
-        ]),
         calc,
-        lists,
         el('div', { className: 'sf-check__cta-box' }, [
-          el('p', { className: 'sf-check__cta-title', text: 'Das konkrete Potenzial ermitteln wir gemeinsam.' }),
-          el('p', { className: 'sf-check__cta-text', text: 'Im kostenlosen Gespräch ordnen wir Ihre Angaben ein und klären, ob eine Machbarkeitsstudie sinnvoll ist. Ihre Angaben aus dem Quick Check übernehmen wir in die Anfrage. Eine Anfrage ist keine Beauftragung.' }),
-          el('div', { className: 'sf-check__actions' }, [cta, restart])
+          el('p', { className: 'sf-check__cta-title', text: 'Was Ihr Gebäude tatsächlich einsparen kann, klären wir persönlich.' }),
+          el('p', { className: 'sf-check__cta-text', text: 'Kostenloses Gespräch, Ihre Angaben aus dem Quick Check übernehmen wir automatisch. Eine Anfrage ist keine Beauftragung.' }),
+          cta
         ]),
-        el('div', { className: 'sf-check__nav' }, [backButton()])
+        details,
+        listBox('Wer von der Maßnahme profitieren kann', r.beneficiaries),
+        optionsBox(r.furtherOptions),
+        el('div', { className: 'sf-check__nav' }, [backButton(), restart])
       ]), '.sf-check__question');
     }
 
     function calcBlock(r) {
       var wrap = el('div');
-      var unitNote = r.multiUnit ? ' je Anlage' : '';
+      var targets = CFG.commercial.targetPaybackYears || [];
 
-      // 1. Energetisches Einsparpotenzial / individuelle Prognose
+      // Individuelle Abschätzung nur mit freigegebenem Modell (eine Anlage)
       if (r.individual) {
         var ind = r.individual;
         var rows = [
           ['Eingesparte Endenergie', kwh(ind.savedFinalEnergyKWh.low) + ' bis ' + kwh(ind.savedFinalEnergyKWh.high) + ' pro Jahr'],
-          ['Mögliche Heizkostenersparnis (brutto)', eur(ind.gross.low) + ' bis ' + eur(ind.gross.high) + ' pro Jahr'],
+          ['Mögliche Heizkostenersparnis', eur(ind.gross.low) + ' bis ' + eur(ind.gross.high) + ' pro Jahr'],
           ['Orientierende Amortisation', years(ind.payback.best) + ' bis ' + years(ind.payback.worst)]
         ];
         if (ind.co2.low.available) rows.push(['CO₂-Einsparpotenzial', fmt(ind.co2.low.kg / 1000, 1) + ' bis ' + fmt(ind.co2.high.kg / 1000, 1) + ' t pro Jahr']);
         wrap.appendChild(el('div', { className: 'sf-check__box' }, [
-          el('p', { className: 'sf-check__box-title', text: 'Individuelle Abschätzung (Modell ' + r.energy.modelId + ')' }),
+          el('p', { className: 'sf-check__box-title', text: 'Abschätzung für Ihr Gebäude' }),
           table(['Kennzahl', 'Wert'], rows),
-          el('p', { className: 'sf-check__note', text: 'Abschätzung auf Basis Ihrer Angaben. Keine Zusage; das belastbare Ergebnis liefert die Machbarkeitsstudie.' })
-        ]));
-      } else {
-        wrap.appendChild(el('div', { className: 'sf-check__box sf-check__box--neutral' }, [
-          el('p', { className: 'sf-check__box-title', text: 'Energetisches Einsparpotenzial' }),
-          el('p', { text: r.multiUnit && r.energy.available
-            ? 'Für mehrere Anlagen geben wir keine pauschale Einsparprognose aus. Das Potenzial ermitteln wir objektbezogen.'
-            : 'Eine objektbezogene Einsparprognose geben wir online bewusst noch nicht aus. Wie viel Energie über Ihren Aufzugsschacht verloren geht, hängt unter anderem von Gebäudehöhe, Dichtheit der Schachttüren, Öffnungsquerschnitt und Heizsystem ab. Das ermitteln wir im Beratungsgespräch bzw. in der Machbarkeitsstudie.' })
+          el('p', { className: 'sf-check__note', text: 'Abschätzung auf Basis Ihrer Angaben, keine Zusage. Das belastbare Ergebnis liefert die Machbarkeitsstudie.' })
         ]));
       }
 
-      // 2. Amortisations-Schwelle
+      // 1. Amortisations-Schwelle
+      var share = r.thresholds.some(function (t) { return t.shareOfHeatingCosts; });
+      var tHead = ['Rechnet sich in', 'nötige Ersparnis pro Jahr', 'entspricht ca.'];
+      if (share) tHead.push('Anteil Ihrer Energiekosten');
       var tRows = r.thresholds.map(function (t) {
-        var row = ['In ' + t.years + ' Jahren', eur(t.requiredGross) + ' pro Jahr', 'ca. ' + kwh(t.requiredFinalEnergyKWh) + ' pro Jahr'];
-        if (r.thresholds.some(function (x) { return x.shareOfHeatingCosts; })) {
-          row.push(t.shareOfHeatingCosts ? 'ca. ' + fmt(t.shareOfHeatingCosts * 100, 1) + ' %' : '–');
-        }
+        var row = [t.years + ' Jahren' + (t.isTarget ? ' · Zielszenario' : ''), eur(t.requiredGross), kwh(t.requiredFinalEnergyKWh)];
+        if (share) row.push(t.shareOfHeatingCosts ? fmt(t.shareOfHeatingCosts * 100, 1) + ' %' : '–');
         return row;
       });
-      var tHead = ['Amortisation', 'nötige Heizkostenersparnis', 'entspricht Endenergie'];
-      if (tRows.length && tRows[0].length === 4) tHead.push('Anteil an Ihren Energiekosten');
       wrap.appendChild(el('div', { className: 'sf-check__box' }, [
-        el('p', { className: 'sf-check__box-title', text: 'Ab wann rechnet sich SMART FLAP®?' + unitNote }),
-        el('p', { text: 'So viel müsste eine Anlage jährlich einsparen, damit sich eine Investition von ' + eur(r.investment.total)
-          + ' netto in der jeweiligen Zeit statisch amortisiert. Berücksichtigt sind laufende Betreuungskosten von '
-          + eur(CFG.commercial.annualServiceNet) + ' pro Jahr.' }),
-        table(tHead, tRows),
-        el('p', { className: 'sf-check__note', text: 'Energiepreis ' + fmt(r.price, 2) + ' €/kWh'
-          + (r.priceUsedDefault ? ' (Beispielwert)' : '') + '. Alle Beträge netto. Zusätzliche Wartungseinsparungen sind mit '
-          + eur(CFG.commercial.annualMaintenanceSavingsNet) + ' angesetzt.' })
+        el('p', { className: 'sf-check__box-title', text: 'Ab welcher Ersparnis rechnet sich die Investition?' }),
+        el('p', { text: 'So viel müsste eine Anlage pro Jahr an Heizkosten sparen, damit sich ' + eur(r.investment.total) + ' netto im jeweiligen Zeitraum amortisieren.' }),
+        table(tHead, tRows, function (i) { return r.thresholds[i].isTarget; }),
+        targets.length ? el('p', { className: 'sf-check__note', text: 'Eine Amortisation in ' + targets.join(' bis ') + ' Jahren ist unser wirtschaftliches Zielszenario, keine Garantie.' }) : null
       ]));
 
-      // 3. Rechenbeispiele
+      // 2. Rechenbeispiele
       var anyCo2 = r.scenarios.some(function (s) { return s.co2.available; });
-      var sHead = ['Angenommene Einsparung', 'Heizkostenersparnis', 'nach Betreuungskosten', 'Amortisation'];
+      var sHead = ['Angenommene Einsparung', 'Ersparnis pro Jahr', 'Amortisation'];
       if (anyCo2) sHead.push('CO₂ pro Jahr');
       var sRows = r.scenarios.map(function (s) {
-        var row = [kwh(s.savedFinalEnergyKWh) + ' pro Jahr', eur(s.gross), eur(s.net), years(s.payback)];
+        var row = [kwh(s.savedFinalEnergyKWh), eur(s.gross), years(s.payback)];
         if (anyCo2) row.push(s.co2.available ? 'ca. ' + fmt(s.co2.kg / 1000, 1) + ' t' : '–');
         return row;
       });
-      var co2Note = anyCo2
-        ? ' CO₂ mit dem Emissionsfaktor für ' + r.scenarios[0].co2.carrierLabel + ' (' + fmt(r.scenarios[0].co2.gPerKWh) + ' g/kWh, ' + CFG.co2.source + ').'
-        : (r.input.carrier ? ' Für den gewählten Energieträger liegt kein allgemeiner Emissionsfaktor vor, daher ohne CO₂-Angabe.' : ' CO₂-Angaben erscheinen, wenn Sie in den optionalen Angaben einen Energieträger wählen.');
       wrap.appendChild(el('div', { className: 'sf-check__box sf-check__box--example' }, [
         el('p', { className: 'sf-check__badge', text: 'Rechenbeispiel – keine Prognose' }),
-        el('p', { className: 'sf-check__box-title', text: 'Was wäre, wenn …?' + unitNote }),
-        el('p', { text: 'Die Einsparmengen sind frei gewählte Beispielwerte, keine Mess- oder Prognosewerte für Ihr Gebäude. Sie zeigen, wie sich unterschiedliche Einsparungen auf Heizkosten und Amortisation auswirken würden.' }),
-        table(sHead, sRows),
-        el('p', { className: 'sf-check__note', text: 'Statische Amortisation = Gesamtinvestition ÷ jährliche Nettoeinsparung. Ist die Nettoeinsparung nicht positiv, gibt es keine Amortisation.' + co2Note })
+        el('p', { className: 'sf-check__box-title', text: 'Was wäre, wenn …?' }),
+        el('p', { text: 'Frei gewählte Einsparmengen pro Jahr, keine Mess- oder Prognosewerte für Ihr Gebäude.' }),
+        table(sHead, sRows)
       ]));
 
-      // 4. Referenzfälle (nur freigegebene)
+      // 3. Referenzfälle (nur freigegebene)
       if (r.references.length) {
         var ul = el('ul', { className: 'sf-check__list' });
         r.references.forEach(function (ref) {
@@ -729,10 +719,31 @@
       return wrap;
     }
 
-    function table(head, rows) {
+    function assumptionList(r) {
+      var c = CFG.commercial;
+      var items = [
+        'Investition: Installation ab ' + eur(r.investment.installation) + ' netto je Anlage. Die Machbarkeitsstudie (' + eur(r.investment.study)
+          + ' netto) ist bei anschließender Installationsbeauftragung anrechenbar und daher nicht zusätzlich angesetzt.',
+        'Laufende Betreuung: ' + eur(c.annualServiceNet) + ' netto pro Jahr als vorläufige Rechenannahme. Preis und Leistungsumfang legen wir im individuellen Angebot fest.',
+        'Wartungseinsparungen: nicht angesetzt (' + eur(c.annualMaintenanceSavingsNet) + ').',
+        'Energiepreis: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Ihre Angabe)') + '.',
+        'Ersparnis pro Jahr = eingesparte Endenergie × Energiepreis. Amortisation = Investition ÷ (Ersparnis − Betreuungskosten). Ist die Differenz nicht positiv, rechnet sich die Investition nicht.',
+        'Eine objektbezogene Einsparprognose geben wir online noch nicht aus. Sie hängt unter anderem von Gebäudehöhe, Dichtheit der Schachttüren, Öffnungsquerschnitt und Heizsystem ab und wird im Beratungsgespräch bzw. in der Machbarkeitsstudie ermittelt.'
+      ];
+      if (r.scenarios.some(function (s) { return s.co2.available; })) {
+        var s0 = r.scenarios[0].co2;
+        items.push('CO₂: Emissionsfaktor ' + s0.carrierLabel + ' ' + fmt(s0.gPerKWh) + ' g/kWh Endenergie (' + CFG.co2.source + ').');
+      }
+      if (r.multiUnit) items.push('Alle Werte gelten je Anlage. Für mehrere Anlagen erstellen wir eine individuelle Kalkulation.');
+      var ul = el('ul', { className: 'sf-check__list' });
+      items.forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+      return ul;
+    }
+
+    function table(head, rows, highlight) {
       var thead = el('thead', null, [el('tr', null, head.map(function (h) { return el('th', { scope: 'col', text: h }); }))]);
-      var tbody = el('tbody', null, rows.map(function (r) {
-        return el('tr', null, r.map(function (c, i) {
+      var tbody = el('tbody', null, rows.map(function (r, ri) {
+        return el('tr', { className: highlight && highlight(ri) ? 'is-target' : null }, r.map(function (c, i) {
           return i === 0 ? el('th', { scope: 'row', text: c }) : el('td', { 'data-label': head[i], text: c });
         }));
       }));

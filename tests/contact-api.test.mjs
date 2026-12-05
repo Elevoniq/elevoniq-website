@@ -176,3 +176,11 @@ test("ohne Quick Check keine Quick-Check-Zeilen in der Mail", async () => {
   assert.doesNotMatch(r.mails[0].body.text, /Quick Check/);
   assert.doesNotMatch(r.mails[0].subject, /Quick Check/);
 });
+
+test("SMART FLAP: optionales Feld Unternehmen steht in der Mail, mit Längenlimit", async () => {
+  let r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", unternehmen: "Muster Verwaltung GmbH", "cf-turnstile-response": "token" });
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /^Unternehmen: Muster Verwaltung GmbH$/m);
+  r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", unternehmen: "x".repeat(301), "cf-turnstile-response": "token" });
+  assert.equal(r.status, 400);
+});
