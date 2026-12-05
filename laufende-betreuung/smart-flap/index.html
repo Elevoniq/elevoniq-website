@@ -95,6 +95,25 @@
     .sf-keyfacts-title { color:#fff; text-align:center; margin-bottom:48px; font-size:clamp(20px,3vw,28px); font-weight:400; }
     .sf-process { list-style:none; padding:0; margin:0; }
 
+    /* Quick-Check-Schnellstart unter dem Hero */
+    .sf-entry { background:#fff; padding:28px 0; }
+    .sf-entry__inner { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.7fr); gap:1.25rem 2rem; align-items:center; background:#F4F7F6; border-radius:12px; padding:1.5rem 1.75rem; }
+    .sf-entry__title { font-size:clamp(1.15rem,2.2vw,1.45rem); line-height:1.25; margin:0 0 .3rem; }
+    .sf-entry__sub { font-size:15px; color:#374151; margin:0; }
+    .sf-entry__options { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.6rem; }
+    .sf-entry__option { font:inherit; font-size:15px; font-weight:600; color:#1E2761; background:#fff; border:1.5px solid rgba(0,0,0,.14); border-radius:8px; min-height:48px; padding:.5rem .4rem; cursor:pointer; transition:border-color .2s, background .2s; }
+    .sf-entry__option:hover { border-color:#3D7E79; background:#EDF7F6; }
+    .sf-entry__option:focus-visible { outline:2px solid #3D7E79; outline-offset:2px; }
+    @media (max-width:1000px) { .sf-entry__inner { grid-template-columns:1fr; } }
+    @media (max-width:640px) {
+      .sf-entry { padding:12px 0; }
+      .sf-entry__inner { padding:.9rem; gap:.7rem; }
+      .sf-entry__title { font-size:1.05rem; margin-bottom:.15rem; }
+      .sf-entry__sub { font-size:14px; }
+      .sf-entry__options { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; }
+      .sf-entry__option { min-height:44px; font-size:14px; padding:.4rem .3rem; }
+    }
+
     /* Inhaltsnavigation */
     .sf-journey { background:#fff; border-top:1px solid rgba(0,0,0,.06); border-bottom:1px solid rgba(0,0,0,.06); }
     .sf-journey__list { list-style:none; margin:0; padding:12px 0; display:flex; gap:8px; overflow-x:auto; scrollbar-width:thin; }
@@ -387,6 +406,26 @@
           </div>
           <p class="hero-photo-pair-label" style="color:#3D7E79;">Nachher</p>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Quick-Check-Schnellstart (steuert den Rechner in #quick-check, keine eigene Instanz) -->
+<section class="sf-entry" aria-labelledby="sf-entry-heading">
+  <div class="container">
+    <div class="sf-entry__inner">
+      <div class="sf-entry__text">
+        <h2 id="sf-entry-heading" class="sf-entry__title">Wie viel Energie verliert Ihre Immobilie?</h2>
+        <p class="sf-entry__sub">Starten Sie Ihren kostenlosen Quick Check.</p>
+      </div>
+      <div class="sf-entry__options" role="group" aria-labelledby="sf-entry-heading">
+        <button type="button" class="sf-entry__option js-sf-entry" data-value="wohnen">Wohnen</button>
+        <button type="button" class="sf-entry__option js-sf-entry" data-value="buero">Büro</button>
+        <button type="button" class="sf-entry__option js-sf-entry" data-value="hotel">Hotel</button>
+        <button type="button" class="sf-entry__option js-sf-entry" data-value="klinik">Klinik</button>
+        <button type="button" class="sf-entry__option js-sf-entry" data-value="handel">Handel</button>
+        <button type="button" class="sf-entry__option js-sf-entry" data-value="sonstige">Sonstige</button>
       </div>
     </div>
   </div>

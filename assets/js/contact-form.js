@@ -65,7 +65,12 @@
             // genau einmal (sent-Sperre oben). Keine personenbezogenen Daten.
             if (produkt === 'smart-flap') {
               var qc = form.querySelector('[name="quick_check"]');
-              pushEvent('smart_flap_lead_submit', { quelle: qc && qc.value ? 'quick_check' : 'formular' });
+              var viaCheck = !!(qc && qc.value);
+              var leadParams = { quelle: viaCheck ? 'quick_check' : 'formular' };
+              // Herkunft des Quick Checks (hero | calculator) nur, wenn Angaben übernommen wurden
+              var entry = form.getAttribute('data-sf-entry-point');
+              if (viaCheck && (entry === 'hero' || entry === 'calculator')) leadParams.entry_point = entry;
+              pushEvent('smart_flap_lead_submit', leadParams);
             }
             // GA4-Event — nur nach Analytics-Consent, nur Produkt-Kennung (keine personenbezogenen Daten).
             // Weiterleitung erst, wenn das Event übergeben ist (max. 2 s), sonst geht es beim Seitenwechsel verloren.

@@ -103,6 +103,22 @@ Alle Werte in `config.js` → `building` und `energy.modelParameters`. Ableitung
 
 Inline-SVG (2 Grafiken, je ca. 6 KB, keine Zusatzanfrage) im Abschnitt `#quick-check` oberhalb des Rechners; Desktop nebeneinander, unter 640 px untereinander. Farben/Schrift aus dem ElevonIQ-Design (Navy #1E2761, Teal #69B0AB/#3D7E79, Coral #E8474A, Work Sans). Text in den Grafiken: nur „Wärmeverlust“, „Klappe geschlossen“, „LIVE · HUB“. Barrierefreiheit: `role="img"` mit `<title>`/`<desc>` je Grafik, Bildunterschrift mit MBO-Hinweis. Keine Einsparwerte. Die gestalterische Vorlage des Kunden ist nicht angekommen; Umsetzung nach Beschreibung, Abgleich mit der Vorlage offen.
 
+## 4c. Quick-Check-Schnellstart unter dem Hero
+
+Kompakter Block direkt unter dem Hero: „Wie viel Energie verliert Ihre Immobilie?“ / „Starten Sie Ihren kostenlosen Quick Check.“ mit sechs Gebäudetypen (Desktop eine Zeile, mobil 3 × 2). Er steuert den **bestehenden** Rechner in `#quick-check`; es gibt keine zweite Rechnerinstanz und keine doppelte Eingabe. Ein Klick übernimmt den Gebäudetyp als Antwort auf Frage 1, springt **einmal** zum Rechner (bei „Bewegung reduzieren“ ohne Animation) und macht mit Frage 2 weiter. Danach gilt wie bisher: kein Springen zwischen den Fragen. „Zurück“ führt zu Frage 1 mit der übernommenen Auswahl.
+
+**Tracking-Herkunft `entry_point`:**
+
+| Ereignis | Parameter |
+|---|---|
+| `smart_flap_check_start` | `entry_point` = `hero` oder `calculator`; höchstens einmal je Seitenaufruf (Neustart und erneute Klicks lösen keinen weiteren Start aus) |
+| `smart_flap_check_complete` | wie bisher + `entry_point` |
+| `smart_flap_result_cta_click` | wie bisher + `entry_point` |
+| `smart_flap_lead_submit` | `quelle` + `entry_point` (nur, wenn Quick-Check-Angaben übernommen wurden; bei Direktanfrage nur `quelle=formular`) |
+| `form_submit_kontakt` | unverändert (primäre Conversion) |
+
+Die Herkunft steht zusätzlich als Zeile „Einstieg: …“ im Übergabetext der internen Anfrage-Mail. In GA4 `entry_point` als benutzerdefinierte Dimension (Ereignisbereich) anlegen, damit die Auswertung Hero vs. Rechner möglich ist.
+
 ## 5. Verbleibende Freigabepunkte
 
 Im Preview mit `?freigabe=1` sichtbar (rot gestrichelt).
@@ -128,7 +144,7 @@ Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. e
 
 - **GA4 → Verwaltung → Ereignisse/Schlüsselereignisse:** nur `form_submit_kontakt` als Schlüsselereignis markieren. `smart_flap_lead_submit`, `smart_flap_check_*` und `smart_flap_result_cta_click` **nicht** als Schlüsselereignis markieren.
 - **Google Ads → Conversions:** nur `form_submit_kontakt` als (primäre) Conversion importieren. `smart_flap_lead_submit` nicht importieren bzw. höchstens als sekundäre Conversion ohne Gebotsrelevanz.
-- Optional: benutzerdefinierte Dimensionen `gebaeudetyp`, `nutzung`, `aufzuege`, `quelle` (Ereignisbereich) anlegen.
+- Benutzerdefinierte Dimensionen `entry_point` (für die Auswertung Hero vs. Rechner) sowie optional `gebaeudetyp`, `nutzung`, `aufzuege`, `quelle` (Ereignisbereich) anlegen.
 
 ## 7. Annahmen
 
@@ -148,15 +164,15 @@ Erledigt durch Entscheidung: F-02, F-04, F-05, F-06, F-07, F-09 (entfernt bzw. e
 
 ## 9. Testfälle
 
-**Automatisiert, `npm test` (160):** Modellparameter (11 Schachtgrößen inkl. Fläche/Mindestöffnung, MBO-Regel, 630-kg-Standard, Schächte = Aufzüge, Geschosshöhen/Temperaturen, Haltestellen-Annahme, Türspalt ≤ 1.000 kg, Energiemodell-Parameter, Prognose deaktiviert), Trennung [A]/[B], keine technischen Pflichtfelder, Illustration (Position, Barrierefreiheit, Texte, keine Einsparwerte), Bilder/Videos erhalten; Formeln und Grenzfälle (Netto ≤ 0, Obergrenze, ungültige Werte, Anrechnung Studie), Schwellen 3/4/5/10/15 exakt, Zielszenario 3–4, Beispiele 4–25 MWh, Energiepreis-Grenzen, Modell nicht freigegeben/freigegeben/ungültig, mehrere Anlagen ohne Hochrechnung, CO₂ nur mit Faktor, nur Endenergie, keine Zahlen in Rechenmodulen, Eingabeprüfung, Übergabetext mit „vorläufig“; Seite: SEO, Reihenfolge, CTAs, verbotene Aussagen, keine Förderquoten, kein Betreuungspreis, 2-Pager entfernt + Umleitung, Instandhaltungshinweis, Pflichtfelder, Tracking ohne PII; API: nur Name/E-Mail, Quick-Check-Block, Unternehmen, Längenlimits.
+**Automatisiert, `npm test` (164):** Schnellstart (Position, Texte, Optionen = Frage 1, eine Rechnerinstanz, mobil 3 Spalten), entry_point bei Start/Abschluss/CTA/Lead, Start höchstens einmal; Modellparameter (11 Schachtgrößen inkl. Fläche/Mindestöffnung, MBO-Regel, 630-kg-Standard, Schächte = Aufzüge, Geschosshöhen/Temperaturen, Haltestellen-Annahme, Türspalt ≤ 1.000 kg, Energiemodell-Parameter, Prognose deaktiviert), Trennung [A]/[B], keine technischen Pflichtfelder, Illustration (Position, Barrierefreiheit, Texte, keine Einsparwerte), Bilder/Videos erhalten; Formeln und Grenzfälle (Netto ≤ 0, Obergrenze, ungültige Werte, Anrechnung Studie), Schwellen 3/4/5/10/15 exakt, Zielszenario 3–4, Beispiele 4–25 MWh, Energiepreis-Grenzen, Modell nicht freigegeben/freigegeben/ungültig, mehrere Anlagen ohne Hochrechnung, CO₂ nur mit Faktor, nur Endenergie, keine Zahlen in Rechenmodulen, Eingabeprüfung, Übergabetext mit „vorläufig“; Seite: SEO, Reihenfolge, CTAs, verbotene Aussagen, keine Förderquoten, kein Betreuungspreis, 2-Pager entfernt + Umleitung, Instandhaltungshinweis, Pflichtfelder, Tracking ohne PII; API: nur Name/E-Mail, Quick-Check-Block, Unternehmen, Längenlimits.
 
-**Automatisiert, `npm run test:e2e` (71) – simulierter Formulartest:** Illustration nebeneinander (Desktop) bzw. untereinander (360 px); kompletter Ablauf mit Consent (Ereignisreihenfolge, keine PLZ/PII, Lead nur nach Server-Erfolg, Doppelklick → ein Lead, ein `form_submit_kontakt`, Quick-Check-Daten und Unternehmen im Request), ohne Consent (keine Events, keine Google-Anfrage), Serverfehler (kein Lead), Direktanfrage (`quelle=formular`), Tastatur/Überspringen/Fehler/Zurück, Mobil 360 px ohne Überlauf, Energiepreis änderbar.
+**Automatisiert, `npm run test:e2e` (74) – simulierter Formulartest:** Schnellstart → Frage 2, einmal scrollen, danach stabile Position, Herkunft `hero` bis zum Lead, je Ereignis genau eins, Mehrfachklick ohne zweiten Start, mobil 3 × 2; Illustration nebeneinander (Desktop) bzw. untereinander (360 px); kompletter Ablauf mit Consent (Ereignisreihenfolge, keine PLZ/PII, Lead nur nach Server-Erfolg, Doppelklick → ein Lead, ein `form_submit_kontakt`, Quick-Check-Daten und Unternehmen im Request), ohne Consent (keine Events, keine Google-Anfrage), Serverfehler (kein Lead), Direktanfrage (`quelle=formular`), Tastatur/Überspringen/Fehler/Zurück, Mobil 360 px ohne Überlauf, Energiepreis änderbar.
 
 **Manuell nach Veröffentlichung auf elevoniq.de (Go-Live-Test):**
 
 1. GA4 DebugView öffnen (Chrome-Erweiterung „Google Analytics Debugger“ oder `?debug_mode=true` über Tag Assistant).
 2. elevoniq.de/laufende-betreuung/smart-flap/ öffnen, Cookie-Banner „Alle akzeptieren“.
-3. Quick Check komplett durchlaufen (Testdaten, Gebäudetyp „Sonstige“, PLZ 10115). In DebugView prüfen: `smart_flap_check_start`, `smart_flap_check_complete` (Parameter ohne PLZ).
+3. Quick Check über den Schnellstart unter dem Hero beginnen (Gebäudetyp „Sonstige“, PLZ 10115). In DebugView prüfen: `smart_flap_check_start` mit `entry_point=hero` (genau einmal), `smart_flap_check_complete` mit `entry_point=hero` (ohne PLZ).
 4. „Jetzt kostenlos Potenzial besprechen“ → `smart_flap_result_cta_click`; Formular zeigt Übernahmehinweis.
 5. Anfrage mit Name „TEST SMART FLAP – bitte ignorieren“ und interner Adresse absenden.
 6. DebugView: genau ein `smart_flap_lead_submit` (`quelle=quick_check`) und genau ein `form_submit_kontakt` (`produkt=smart-flap`); Weiterleitung auf /danke/.

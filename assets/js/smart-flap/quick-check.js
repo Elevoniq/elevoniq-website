@@ -274,12 +274,15 @@
   function m2(n) { return isNum(n) ? fmt(n, 3) + ' m²' : 'nicht ableitbar'; }
   function srcLabel(src) { return src === 'customer' ? 'Kundenangabe' : src === 'derived' ? 'abgeleitet' : 'Modellannahme'; }
 
-  function summaryLines(r) {
+  var ENTRY_LABELS = { hero: 'Schnellstart unter dem Hero', calculator: 'Rechner im Abschnitt Quick Check' };
+
+  function summaryLines(r, entryPoint) {
     var i = r.input, c = CFG.commercial, bd = r.building;
     var ka = 'keine Angabe';
     var carrier = i.carrier ? CFG.co2.carriers[i.carrier].label : ka;
     var lines = [
       'Quelle: SMART FLAP Quick Check (Konfiguration ' + r.configVersion + ')',
+      'Einstieg: ' + (ENTRY_LABELS[entryPoint] || 'nicht erfasst'),
       '',
       '[A] KUNDENANGABEN',
       'Gebäudetyp: ' + (labelOf(BUILDING_TYPES, i.buildingType) || ka),
@@ -351,8 +354,8 @@
     } catch (e) { /* ignorieren */ }
   }
   function elevatorClass(n) { return n === null ? 'k_a' : n === 1 ? '1' : n <= 5 ? '2_5' : '6_plus'; }
-  function trackParams(i) {
-    return { gebaeudetyp: i.buildingType || 'k_a', nutzung: i.usage || 'k_a', aufzuege: elevatorClass(i.elevators) };
+  function trackParams(i, entryPoint) {
+    return { gebaeudetyp: i.buildingType || 'k_a', nutzung: i.usage || 'k_a', aufzuege: elevatorClass(i.elevators), entry_point: entryPoint || 'calculator' };
   }
 
   // ──────────────────────────────────────────────────────────────
@@ -392,6 +395,8 @@
     var history = [];
     var lastResult = null;
     var completedTracked = false;
+    var startTracked = false;     // smart_flap_check_start höchstens einmal je Seitenaufruf
+    var entryPoint = null;        // 'hero' | 'calculator' (Einstieg, der den Check gestartet hat)
 
     function show(node, focusSel) {
       panel.innerHTML = '';
@@ -614,7 +619,7 @@
       var r = compute(answers);
       lastResult = r;
       if (!completedTracked) {
-        track('smart_flap_check_complete', trackParams(r.input));
+        track('smart_flap_check_complete', trackParams(r.input, entryPoint));
         completedTracked = true;
       }
 
@@ -624,7 +629,7 @@
 
       var cta = el('button', { type: 'button', className: 'btn-primary sf-check__cta', text: 'Jetzt kostenlos Potenzial besprechen' });
       cta.addEventListener('click', function () {
-        track('smart_flap_result_cta_click', trackParams(lastResult.input));
+        track('smart_flap_result_cta_click', trackParams(lastResult.input, entryPoint));
         handOver(lastResult);
       });
 
@@ -806,7 +811,8 @@
       var form = formSection && formSection.querySelector('.js-contact-form');
       if (!form) return;
       var hidden = form.querySelector('[name="quick_check"]');
-      if (hidden) hidden.value = summaryLines(r).join('\n');
+      if (hidden) hidden.value = summaryLines(r, entryPoint).join('\n');
+      form.setAttribute('data-sf-entry-point', entryPoint || 'calculator');
 
       var elev = form.querySelector('[name="anzahl_aufzuege"]');
       if (elev && !elev.value && r.input.elevators !== null) elev.value = String(r.input.elevators);
@@ -821,11 +827,12 @@
       note.innerHTML = '';
       var details = el('details', { className: 'sf-check__handover-details' }, [
         el('summary', { text: 'Übernommene Angaben anzeigen' }),
-        el('pre', { className: 'sf-check__handover-pre', text: summaryLines(r).join('\n') })
+        el('pre', { className: 'sf-check__handover-pre', text: summaryLines(r, entryPoint).join('\n') })
       ]);
       var discard = el('button', { type: 'button', className: 'sf-check__skip', text: 'Angaben aus dem Quick Check nicht übermitteln' });
       discard.addEventListener('click', function () {
         if (hidden) hidden.value = '';
+        form.removeAttribute('data-sf-entry-point');
         note.innerHTML = '';
         note.appendChild(el('span', { text: 'Die Angaben aus dem Quick Check werden nicht übermittelt.' }));
       });
@@ -846,18 +853,43 @@
       else renderQuestion(prev);
     }
 
-    function start(isRestart) {
+    function begin(point) {
       answers = {};
       history = [];
       completedTracked = false;
       startBtn.hidden = true;
       if (intro) intro.hidden = true;
       panel.hidden = false;
-      if (!isRestart) track('smart_flap_check_start', {});
+      if (point && !startTracked) {
+        entryPoint = point;
+        startTracked = true;
+        track('smart_flap_check_start', { entry_point: point });
+      }
+    }
+
+    function start(isRestart) {
+      begin(isRestart ? null : 'calculator');
       renderQuestion(0);
     }
 
     startBtn.addEventListener('click', function () { start(false); });
+
+    // Schnellstart unter dem Hero: Gebäudetyp übernehmen, mit Frage 2 im selben
+    // Rechner weitermachen und genau einmal zum Rechner scrollen.
+    document.querySelectorAll('.js-sf-entry').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var value = btn.getAttribute('data-value');
+        if (!labelOf(BUILDING_TYPES, value)) return;
+        begin('hero');
+        answers.buildingType = value;
+        history = [0];
+        renderQuestion(1);
+        var card = section.querySelector('.sf-check__card') || panel;
+        var y = root.pageYOffset + card.getBoundingClientRect().top - navOffset();
+        root.scrollTo({ top: y, behavior: reducedMotion() ? 'instant' : 'smooth' });
+        if (root.history && root.history.replaceState) root.history.replaceState(null, '', '#quick-check');
+      });
+    });
 
     // Links auf #quick-check → Abschnitt + Fokus auf Start
     document.querySelectorAll('a[href="#quick-check"]').forEach(function (link) {

@@ -128,6 +128,84 @@ async function runCheck(page, { optional = true } = {}) {
 }
 
 describe("SMART FLAP Quick Check", { concurrency: true }, () => {
+  test("Schnellstart unter dem Hero: Auswahl übernommen, weiter mit Frage 2, einmal scrollen, Herkunft bis zum Lead", async () => {
+    const s = await session({ consent: "accept" });
+    await s.open();
+    const p = s.page;
+    const y0 = await p.evaluate(() => scrollY);
+    await p.click('.js-sf-entry[data-value="hotel"]');
+    // warten, bis die (ggf. weiche) Scrollbewegung zum Rechner abgeschlossen ist
+    let y1 = -1;
+    for (let i = 0; i < 40; i++) {
+      await p.waitForTimeout(100);
+      const y = await p.evaluate(() => scrollY);
+      if (y === y1) break;
+      y1 = y;
+    }
+    assert.ok(y1 > y0 + 500, "einmal zum Rechner gescrollt");
+    assert.match(await p.locator(".sf-check__progress-text").innerText(), /Frage 2 von 5/);
+    assert.ok(await p.locator(".sf-check__card").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }), "Rechner sichtbar");
+    // danach kein Springen zwischen den Fragen
+    for (const v of ["6", "1", "10115"]) {
+      await p.fill(".sf-check__input", v);
+      await p.keyboard.press("Enter");
+      await p.waitForTimeout(250);
+      assert.equal(await p.evaluate(() => scrollY), y1, "Scrollposition bleibt");
+    }
+    await p.locator('.sf-check__option[data-value="vermietung"]').evaluate((b) => b.click());
+    await p.waitForTimeout(250);
+    assert.equal(await p.evaluate(() => scrollY), y1);
+    // Zurück bis Frage 2 möglich, Gebäudetyp bleibt (keine doppelte Eingabe)
+    await p.evaluate(() => document.querySelector(".sf-check__skip").click()); // ohne weitere Angaben
+    await p.waitForSelector(".sf-check__step--result");
+    await p.click(".sf-check__cta");
+    await p.waitForTimeout(500);
+    assert.match(await p.inputValue('[name="quick_check"]'), /Gebäudetyp: Hotel[\s\S]*/);
+    assert.match(await p.inputValue('[name="quick_check"]'), /Einstieg: Schnellstart unter dem Hero/);
+    // erneuter Klick im Hero-Einstieg erzeugt keinen zweiten Start
+    await p.fill('.js-contact-form [name="name"]', "Test Person");
+    await p.fill('.js-contact-form [name="email"]', "test@example.com");
+    await p.click(".js-contact-submit");
+    await p.waitForURL(/\/danke\//, { timeout: 5000 });
+    const ev = await s.events();
+    const by = (n) => ev.filter((e) => e.name === n);
+    assert.equal(by("smart_flap_check_start").length, 1);
+    assert.deepEqual(by("smart_flap_check_start")[0].params, { entry_point: "hero" });
+    assert.equal(by("smart_flap_check_complete").length, 1);
+    assert.equal(by("smart_flap_check_complete")[0].params.entry_point, "hero");
+    assert.equal(by("smart_flap_check_complete")[0].params.gebaeudetyp, "hotel");
+    assert.equal(by("smart_flap_result_cta_click").length, 1);
+    assert.equal(by("smart_flap_lead_submit").length, 1);
+    assert.deepEqual(by("smart_flap_lead_submit")[0].params, { quelle: "quick_check", entry_point: "hero" });
+    assert.equal(by("form_submit_kontakt").length, 1);
+    await s.close();
+  });
+
+  test("Schnellstart mehrfach geklickt: ein Start-Ereignis, Rechner bleibt eine Instanz", async () => {
+    const s = await session({ consent: "accept" });
+    await s.open();
+    await s.page.click('.js-sf-entry[data-value="wohnen"]');
+    await s.page.waitForTimeout(300);
+    await s.page.evaluate(() => document.querySelector('.js-sf-entry[data-value="buero"]').click());
+    await s.page.click(".sf-check__back");
+    assert.equal(await s.page.locator('.sf-check__option.is-selected').getAttribute("data-value"), "buero");
+    assert.equal(await s.page.locator(".js-sf-check-panel").count(), 1);
+    assert.equal((await s.events()).filter((e) => e.name === "smart_flap_check_start").length, 1);
+    await s.close();
+  });
+
+  test("Mobil: Schnellstart mit drei Optionen je Zeile", async () => {
+    const s = await session({ consent: "decline", viewport: { width: 390, height: 780 } });
+    await s.open();
+    const tops = await s.page.locator(".js-sf-entry").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    assert.equal(new Set(tops).size, 2, "zwei Zeilen");
+    assert.equal(tops.filter((t) => t === tops[0]).length, 3);
+    const h = await s.page.locator(".sf-entry").evaluate((e) => e.getBoundingClientRect().height);
+    assert.ok(h < 250, `Höhe ${h}px`);
+    if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, "smart-flap-mobil-schnellstart.png") });
+    await s.close();
+  });
+
   test("Desktop: Illustration nebeneinander, oberhalb des Rechners", async () => {
     const s = await session({ consent: "decline" });
     await s.open();
@@ -186,7 +264,9 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
       ["smart_flap_check_start", "smart_flap_check_complete", "smart_flap_result_cta_click", "smart_flap_lead_submit"]);
     assert.equal(names.filter((n) => n === "form_submit_kontakt").length, 1);
     assert.equal(ev.find((e) => e.name === "smart_flap_lead_submit").params.quelle, "quick_check");
-    assert.deepEqual(ev.find((e) => e.name === "smart_flap_check_complete").params, { gebaeudetyp: "buero", nutzung: "gemischt", aufzuege: "1" });
+    assert.deepEqual(ev.find((e) => e.name === "smart_flap_check_complete").params, { gebaeudetyp: "buero", nutzung: "gemischt", aufzuege: "1", entry_point: "calculator" });
+    assert.deepEqual(ev.find((e) => e.name === "smart_flap_check_start").params, { entry_point: "calculator" });
+    assert.equal(ev.find((e) => e.name === "smart_flap_lead_submit").params.entry_point, "calculator");
     assert.doesNotMatch(JSON.stringify(ev), /80331|Test Person|test@example\.com|60\.000|60000|Muster GmbH/);
     assert.deepEqual(s.errors, []);
     await s.close();

@@ -530,3 +530,35 @@ test('kein Springen: Rechner scrollt nur, wenn sein Anfang unsichtbar ist, ohne 
   assert.match(qc, /if \(top < offset\) root\.scrollTo\(0, root\.pageYOffset \+ top - offset\);/);
   assert.doesNotMatch(html, /\.sf-check__step--enter \{[^}]*translate/);
 });
+
+test('Schnellstart direkt unter dem Hero: Texte, sechs Optionen = Frage 1, keine zweite Rechnerinstanz', () => {
+  const heroEnd = html.indexOf('</section>', html.indexOf('<section class="page-hero"'));
+  const entry = html.indexOf('<section class="sf-entry"');
+  const journey = html.indexOf('<nav class="sf-journey"');
+  assert.ok(entry > heroEnd && entry < journey, 'direkt nach dem Hero');
+  const block = html.slice(entry, html.indexOf('</section>', entry));
+  assert.match(block, />Wie viel Energie verliert Ihre Immobilie\?<\/h2>/);
+  assert.match(block, />Starten Sie Ihren kostenlosen Quick Check\.<\/p>/);
+  const opts = [...block.matchAll(/class="sf-entry__option js-sf-entry" data-value="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(opts, [...Q.QUESTIONS[0].options].map((o) => [o.value, o.label]));
+  assert.equal((html.match(/id="quick-check"/g) || []).length, 1);
+  assert.equal((html.match(/js-sf-check-panel/g) || []).length, 1);
+  assert.equal((html.match(/smart-flap\/quick-check\.js/g) || []).length, 1);
+  assert.doesNotMatch(block, /<input|<form/);
+  assert.match(html, /@media \(max-width:640px\) \{\s*\.sf-entry \{[\s\S]*?\.sf-entry__options \{ grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+});
+
+test('Tracking: entry_point bei Start, Abschluss, CTA und Lead; Start höchstens einmal', () => {
+  const qc = read(FILES[3]);
+  assert.match(qc, /track\('smart_flap_check_start', \{ entry_point: point \}\)/);
+  assert.match(qc, /if \(point && !startTracked\)/);
+  assert.match(qc, /begin\('hero'\)/);
+  assert.match(qc, /begin\(isRestart \? null : 'calculator'\)/);
+  assert.match(qc, /trackParams\(r\.input, entryPoint\)/);
+  assert.match(qc, /trackParams\(lastResult\.input, entryPoint\)/);
+  const cf = read('assets/js/contact-form.js');
+  assert.match(cf, /if \(viaCheck && \(entry === 'hero' \|\| entry === 'calculator'\)\) leadParams\.entry_point = entry;/);
+  const t = Q.summaryLines(Q.compute({ buildingType: 'hotel' }), 'hero').join('\n');
+  assert.match(t, /^Einstieg: Schnellstart unter dem Hero$/m);
+  assert.match(Q.summaryLines(Q.compute({}), 'calculator').join('\n'), /^Einstieg: Rechner im Abschnitt Quick Check$/m);
+});
