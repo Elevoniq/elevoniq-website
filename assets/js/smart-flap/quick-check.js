@@ -229,7 +229,7 @@
     };
   }
 
-  /** Wirtschaftlichkeit aus Modell V2: je Anlage (Investition je Anlage), Summen fürs Gebäude. */
+  /** Wirtschaftlichkeit aus Modell V2: Einsparung je Schacht, Amortisation aus Investition und Betreuung aller Anlagen gegen die Gesamteinsparung. */
   function v2Individual(d, input, inv, extra, price, c) {
     var ps = d.savedFinalEnergyKWh; // je Schacht, null wenn Heizsystem nicht bewertbar
     var res = {
@@ -242,11 +242,16 @@
       var g = { low: Commercial.grossSavings(ps.low, price), base: Commercial.grossSavings(ps.base, price), high: Commercial.grossSavings(ps.high, price) };
       var n = { low: Commercial.netSavings(g.low, extra), base: Commercial.netSavings(g.base, extra), high: Commercial.netSavings(g.high, extra) };
       res.gross = { perShaft: g, total: scale(g, d.shafts) };
-      res.net = { perShaft: n };
+      // Mehrere Aufzüge: Investition und Betreuung für alle Anlagen gegen die Gesamteinsparung
+      var units = d.shafts;
+      var nt = { low: Commercial.netSavings(g.low * units, extra * units), base: Commercial.netSavings(g.base * units, extra * units), high: Commercial.netSavings(g.high * units, extra * units) };
+      res.net = { perShaft: n, total: nt };
+      res.investmentTotal = inv.total * units;
+      res.units = units;
       res.payback = {
-        best: Commercial.staticPayback(inv.total, n.high, c.paybackDisplayCapYears),
-        base: Commercial.staticPayback(inv.total, n.base, c.paybackDisplayCapYears),
-        worst: Commercial.staticPayback(inv.total, n.low, c.paybackDisplayCapYears)
+        best: Commercial.staticPayback(res.investmentTotal, nt.high, c.paybackDisplayCapYears),
+        base: Commercial.staticPayback(res.investmentTotal, nt.base, c.paybackDisplayCapYears),
+        worst: Commercial.staticPayback(res.investmentTotal, nt.low, c.paybackDisplayCapYears)
       };
       var t = res.finalEnergy.total;
       var lo = Energy.co2Kg(t.low, input.carrier, CFG.co2), hi = Energy.co2Kg(t.high, input.carrier, CFG.co2);
@@ -385,7 +390,7 @@
       lines.push('Durchflussbeiwert Cd (Varianten): ' + d.params.cdVariants.map(function (v) { return v.label + ' ' + fmt(v.cd, 2); }).join(', '));
       ['low', 'base', 'high'].forEach(function (k) {
         var p = d.range[k];
-        lines.push('Kundenspanne ' + { low: 'unten', base: 'Basis', high: 'oben' }[k] + ' je Schacht: Cd ' + fmt(p.cd, 2) + ', ' + fmt(p.closedShare * 100) + ' % geschlossen, '
+        lines.push('Kundenspanne ' + { low: 'unten', base: 'gebäudetypisch', high: 'oben' }[k] + ' je Schacht: Cd ' + fmt(p.cd, 2) + ', ' + fmt(p.closedShare * 100) + ' % geschlossen, '
           + fmt(p.indoorTempC, 1) + ' °C → Nutzwärme ' + kwh(p.usefulSavedKWh) + (p.finalSavedKWh === null ? '' : ', Endenergie ' + kwh(p.finalSavedKWh)));
       });
       d.matrix.forEach(function (row) {
@@ -394,7 +399,8 @@
       lines.push('Heizsystem: ' + (d.heating ? d.heating.label + (d.finalEnergyAvailable ? ', Nutzungsgrad ' + fmt(d.heating.efficiency * 100) + ' %' : ', kein Nutzungsgrad angesetzt') : 'keine Angabe'));
       if (ind.gross) {
         lines.push('Heizkostenersparnis gesamt: ' + eur(ind.gross.total.low) + ' – ' + eur(ind.gross.total.high) + '/Jahr');
-        lines.push('Amortisation je Anlage: ' + years(ind.payback.best) + ' bis ' + years(ind.payback.worst) + ' (Basis: ' + years(ind.payback.base) + ')');
+        lines.push('Amortisation' + (ind.units > 1 ? ' für alle ' + ind.units + ' Anlagen (Investition ' + eur(ind.investmentTotal) + ')' : ' je Anlage') + ': ' + years(ind.payback.best) + ' bis ' + years(ind.payback.worst) + ' (gebäudetypisch: ' + years(ind.payback.base) + ')');
+        lines.push('Hinweis: Spanne = modellbasierte Orientierung, kein statistisches Konfidenzintervall');
       }
       if (d.shafts > 1) lines.push('Mehrere Anlagen: Projektkosten und gemeinsame Schächte individuell zu klären');
     }
@@ -894,9 +900,11 @@
 
     function range(lo, hi, f) { return f(lo) + ' – ' + f(hi); }
     function payRange(p) {
-      if (p.best.status === 'not_positive' && p.worst.status === 'not_positive') return 'rechnet sich unter diesen Annahmen nicht';
+      var cap = CFG.commercial.paybackDisplayCapYears;
       if (p.best.status === 'ok' && p.worst.status === 'ok') return 'ca. ' + fmt(p.best.years, 1) + ' – ' + fmt(p.worst.years, 1) + ' Jahre';
-      return years(p.best) + ' bis ' + years(p.worst);
+      if (p.best.status === 'ok') return 'ab ca. ' + fmt(p.best.years, 1) + ' Jahren';
+      if (p.best.status === 'over_cap') return 'mehr als ' + cap + ' Jahre';
+      return 'unter diesen Annahmen nicht wirtschaftlich';
     }
 
     function tile(label, value, sub) {
@@ -924,31 +932,43 @@
       facts.forEach(function (f) { dl.appendChild(el('div', null, [el('dt', { text: f[0] }), el('dd', { text: f[1] })])); });
       wrap.appendChild(el('div', { className: 'sf-check__box' }, [el('p', { className: 'sf-check__box-title', text: 'Ihre Immobilie' }), dl]));
 
-      // Kennzahlen (gleich große Kacheln)
-      var c = CFG.commercial;
+      // Kennzahlen (gleich große Kacheln): individuelles Ergebnis im Vordergrund
+      var c = CFG.commercial, wide = d.range.wide, units = d.shafts;
+      function typ(text) { return wide ? el('p', { className: 'sf-check__tile-typical', text: 'Gebäudetypisch: ' + text }) : null; }
+      function tileT(label, value, sub, typical) {
+        var t = tile(label, value, sub);
+        if (typical) t.insertBefore(typical, t.lastChild);
+        return t;
+      }
       var energyTile = ind.finalEnergy
-        ? tile('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (d.shafts > 1 ? ', alle Schächte' : ''))
-        : tile('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr; Umrechnung für ' + d.heating.label + ' im Gespräch');
+        ? tileT('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (units > 1 ? ', alle ' + units + ' Anlagen' : ''), typ('ca. ' + kwh(ind.finalEnergy.total.base)))
+        : tileT('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr; Umrechnung für ' + d.heating.label + ' im Gespräch', typ('ca. ' + kwh(ind.usefulHeat.total.base)));
       var costTile = ind.gross
-        ? tile('Mögliche Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr bei ' + fmt(r.price, 2) + ' €/kWh')
+        ? tileT('Mögliche Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr bei ' + fmt(r.price, 2) + ' €/kWh', typ('ca. ' + eur(ind.gross.total.base)))
         : tile('Mögliche Heizkostenersparnis', 'individuell', 'abhängig von Ihrem Heizsystem');
       var payTile = ind.payback
-        ? tile('Orientierende Amortisation', payRange(ind.payback), 'je Anlage, inkl. ' + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)')
+        ? tileT('Orientierende Amortisation', payRange(ind.payback), (units > 1 ? 'für alle ' + units + ' Anlagen, inkl. ' + units + ' × ' : 'inkl. ') + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)',
+            ind.payback.base.status === 'ok' ? typ('ca. ' + fmt(ind.payback.base.years, 1) + ' Jahre') : typ(years(ind.payback.base)))
         : tile('Orientierende Amortisation', 'individuell', 'nach Bewertung Ihres Heizsystems');
-      var invTile = tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ', bei Beauftragung anrechenbar');
+      var invTile = units > 1
+        ? tile('Investitionsannahme', 'ab ' + eur(r.investment.installation * units), 'netto für ' + units + ' Anlagen (je ab ' + eur(r.investment.installation) + '); Projektpreis individuell')
+        : tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ', bei Beauftragung anrechenbar');
       wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyTile, costTile, payTile, invTile]));
 
-      var lo = d.range.low, hi = d.range.high, t = d.params.indoorTemps;
-      var notes = ['Untere Grenze: Durchflussbeiwert ' + fmt(lo.cd, 2) + ', Klappe zu ' + pct(lo.closedShare) + ' der Zeit geschlossen, '
-        + fmt(lo.indoorTempC, 0) + ' °C an den Schachttüren. Obere Grenze: Durchflussbeiwert ' + fmt(hi.cd, 2) + ', ' + pct(hi.closedShare) + ' geschlossen, '
-        + fmt(hi.indoorTempC, 0) + ' °C.'];
+      var t = d.params.indoorTemps;
+      var notes = ['Die Spanne ist eine modellbasierte Orientierung aus unterschiedlichen Modellannahmen, kein statistisches Konfidenzintervall.'];
+      if (wide) notes.push(t.typicalSource === 'building_type'
+        ? 'Gebäudetypisch: mittlere Modellannahmen für ' + (t.typicalMode === 'profile' ? 'Gebäude dieses Typs mit beheizten Fluren' : 'Gebäude dieses Typs mit unbeheiztem Treppenhaus') + ', kein Mittelwert der Spanne.'
+        : 'Gebäudetypisch: mittlere Modellannahmen für Ihre Angaben, kein Mittelwert der Spanne.');
       if (t.mode === 'range') notes.push(t.answered
-        ? 'Da die Lage der Aufzugszugänge nicht bekannt ist, rechnen wir mit einer Temperaturspanne.'
-        : 'Ohne Angabe zur Lage der Aufzugszugänge rechnen wir mit einer Temperaturspanne. Mit der Angabe wird die Spanne enger.');
-      if (d.shafts > 1) notes.push('Bei mehreren Anlagen ermitteln wir die Projektkosten und gemeinsame Schächte individuell; die Amortisation gilt je Anlage.');
+        ? 'Da die Lage der Aufzugszugänge nicht bekannt ist, ist die Spanne breiter.'
+        : 'Mit einer Angabe zur Lage der Aufzugszugänge wird die Spanne enger.');
+      if (i.ventilation === 'unbekannt' || i.ventilation === null) notes.push('Ist bereits eine verschließbare Klappe vorhanden, fällt die Einsparung deutlich geringer aus.');
+      if (units > 1) notes.push('Bei mehreren Anlagen ermitteln wir die Projektkosten und gemeinsame Schächte individuell.');
       if (d.climate.fallback) notes.push(d.climate.reason === 'regional_missing'
         ? 'Ersatzweise mit der europäischen Referenzheizperiode gerechnet, da die regionalen Klimadaten nicht geladen werden konnten.'
         : 'Ersatzweise mit der europäischen Referenzheizperiode gerechnet; für Ihre Postleitzahl liegt keine regionale Zuordnung vor.');
+      notes.push('Technische Annahmen und Rechenbeispiele finden Sie unter „Berechnungsgrundlagen und Details“.');
       wrap.appendChild(el('p', { className: 'sf-check__note', text: notes.join(' ') }));
       return wrap;
     }
@@ -973,6 +993,10 @@
         'Restleckage der geschlossenen Klappe: ' + pct(p.residualLeakageShare) + ' der Öffnungsfläche (vorläufig, nicht validiert).',
         d.finalEnergyAvailable ? 'Heizungsnutzungsgrad: ' + pct(d.heating.efficiency) + ' (vorläufige Annahme, ' + d.heating.label + '). Endenergie = vermeidbare Nutzwärme ÷ Nutzungsgrad.' : 'Für ' + d.heating.label + ' setzen wir ohne weitere Angaben keinen Nutzungsgrad an.'
       ].forEach(function (x) { ul.appendChild(el('li', { text: x })); });
+      var rl = d.range.low, rb = d.range.base, rh = d.range.high;
+      ul.appendChild(el('li', { text: 'Kundenspanne (modellbasierte Orientierung, kein Konfidenzintervall): untere Grenze Cd ' + fmt(rl.cd, 2) + ', ' + pct(rl.closedShare) + ' geschlossen, ' + fmt(rl.indoorTempC, 0)
+        + ' °C; gebäudetypisch Cd ' + fmt(rb.cd, 2) + ', ' + pct(rb.closedShare) + ', ' + fmt(rb.indoorTempC, 1) + ' °C; obere Grenze Cd ' + fmt(rh.cd, 2) + ', ' + pct(rh.closedShare) + ', ' + fmt(rh.indoorTempC, 0) + ' °C.' }));
+      ul.appendChild(el('li', { text: 'Referenzfälle: EBZ 2025 und GWH/EBZ 2023 (Wohngebäude, Messungen) liegen mit 4.306–8.247 kWh Nutzwärme je Schacht deutlich unter der ifeu-Formel ohne Durchflussbeiwert; Lufthansa Technik Hamburg 2011 (Büro, beheiztes Treppenhaus) stimmt mit der Formel auf rund ±10 % überein. Kurzmessungen, keine allgemeingültige Validierung.' }));
       wrap.appendChild(ul);
       // Allgemeine Szenariotabelle: Cd-Variante × Innentemperatur × Schließanteil
       var closures = d.matrix[0].scenarios;

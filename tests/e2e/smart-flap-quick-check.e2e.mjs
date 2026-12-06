@@ -158,7 +158,8 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.match(t, /Ihre Immobilie[\s\S]*Büro[\s\S]*8 \(Modell: 8 Haltestellen\)[\s\S]*1\.000 kg/);
     assert.match(t, /Klimadaten\s+München-Stadt \(DWD 03379\), Mittel 2015–2025/i);
     assert.match(t, /Zugänge zu den Aufzügen\s+Beheizte Flure und Lobby/i);
-    assert.match(t, /Untere Grenze: Durchflussbeiwert 0,61[\s\S]*Obere Grenze: Durchflussbeiwert 0,80/);
+    assert.match(t, /modellbasierte Orientierung aus unterschiedlichen Modellannahmen, kein statistisches Konfidenzintervall/);
+    assert.doesNotMatch(t.split("Berechnungsgrundlagen und Details")[0], /Durchflussbeiwert/);
     const tiles = await s.page.locator(".sf-check__tile").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: e.innerText }; }));
     assert.equal(tiles.length, 4);
     assert.ok(tiles.every((x) => x.w === tiles[0].w && x.h === tiles[0].h), "Kacheln gleich groß");
@@ -178,6 +179,8 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.match(dt, /Konservativ 0,61, Mittel 0,80, ifeu-Referenz 1,00/);
     assert.match(dt, /ifeu-Referenz \(Cd 1,00, 18 °C\)/);
     assert.match(dt, /Station 3,8 km entfernt/);
+    assert.match(dt, /Kundenspanne \(modellbasierte Orientierung, kein Konfidenzintervall\): untere Grenze Cd 0,61/);
+    assert.match(dt, /Lufthansa Technik Hamburg 2011/);
     assert.match(dt, /Ab welcher Ersparnis rechnet sich die Investition/);
     // Energiepreis ändern aktualisiert die Kacheln
     const before = tiles[1].text;
@@ -204,11 +207,49 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     const t = await s.page.locator(".sf-check__step--result").innerText();
     assert.match(t, /Europäische Referenz \(keine regionalen Daten\)/);
     assert.match(t, /da die regionalen Klimadaten nicht geladen werden konnten/);
-    assert.match(t, /Ohne Angabe zur Lage der Aufzugszugänge rechnen wir mit einer Temperaturspanne/);
+    assert.match(t, /Mit einer Angabe zur Lage der Aufzugszugänge wird die Spanne enger/);
     assert.equal(await s.page.locator(".sf-check__tile").count(), 4);
     assert.deepEqual(s.errors, []);
     await s.close();
   });
+
+  test("Preview: große Bandbreite mit gebäudetypischem Szenario; mehrere Aufzüge mit Gesamtinvestition", async () => {
+    const s = await session({ consent: "decline", preview: true });
+    await s.open();
+    await s.page.click('.cta-row a[href="#quick-check"] >> nth=0');
+    await s.page.click(".js-sf-check-start");
+    await s.page.click('.sf-check__option[data-value="wohnen"]');
+    await s.page.fill(".sf-check__input", "6"); await s.page.click(".sf-check__next");
+    await s.page.fill(".sf-check__input", "3"); await s.page.click(".sf-check__next");
+    await s.page.fill(".sf-check__input", "12685"); await s.page.click(".sf-check__next");
+    await s.page.click('.sf-check__option[data-value="vermietung"]');
+    await s.page.click("text=Ohne weitere Angaben zum Ergebnis");
+    await s.page.waitForSelector(".sf-check__step--result");
+    const tiles = await s.page.locator(".sf-check__tile").allInnerTexts();
+    assert.match(tiles[0], /Gebäudetypisch: ca\. \d[\d.]* kWh/);
+    assert.match(tiles[0], /alle 3 Anlagen/);
+    assert.match(tiles[1], /Gebäudetypisch: ca\. \d[\d.]* €/);
+    assert.match(tiles[2], /für alle 3 Anlagen, inkl\. 3 × 399 €/);
+    assert.match(tiles[3], /ab 19\.470 €[\s\S]*netto für 3 Anlagen \(je ab 6\.490 €\)/);
+    const t = await s.page.locator(".sf-check__step--result").innerText();
+    assert.match(t, /Gebäudetypisch: mittlere Modellannahmen für Gebäude dieses Typs mit unbeheiztem Treppenhaus, kein Mittelwert der Spanne/);
+    assert.match(t, /Ist bereits eine verschließbare Klappe vorhanden, fällt die Einsparung deutlich geringer aus/);
+    const h = await s.page.locator(".sf-check__tile").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    assert.ok(h.every((x) => x === h[0]), "Kacheln gleich hoch");
+    assert.deepEqual(s.errors, []);
+    if (SHOTS) await s.page.locator(".sf-check__step--result").screenshot({ path: path.join(SHOTS, "smart-flap-typisch.png") });
+    await s.close();
+  });
+
+  for (const width of [1000, 1280]) {
+    test(`Hero bei ${width} px: kein horizontaler Überstand`, async () => {
+      const s = await session({ consent: "decline", viewport: { width, height: 900 } });
+      await s.open();
+      const w = await s.page.evaluate(() => document.documentElement.scrollWidth);
+      assert.equal(w, width);
+      await s.close();
+    });
+  }
 
   test("Schnellstart unter dem Hero: Auswahl übernommen, weiter mit Frage 2, einmal scrollen, Herkunft bis zum Lead", async () => {
     const s = await session({ consent: "accept" });

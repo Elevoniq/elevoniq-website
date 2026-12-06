@@ -106,9 +106,12 @@
     var mode = opt ? opt.mode : (a.defaultMode || 'profile');
     var prof = profile.indoorTempC;
     var cold = isNum(a.unheatedTempC) ? a.unheatedTempC : prof;
-    if (mode === 'unheated') return { mode: mode, low: cold, high: cold, answered: !!opt };
-    if (mode === 'range') return { mode: mode, low: Math.min(cold, prof), high: Math.max(cold, prof), answered: !!opt };
-    return { mode: 'profile', low: prof, high: prof, answered: !!opt };
+    // gebäudetypische Temperatur für das mittlere Szenario
+    var typicalMode = profile.typicalAccess === 'profile' ? 'profile' : 'unheated';
+    if (mode === 'unheated') return { mode: mode, low: cold, high: cold, typical: cold, typicalSource: 'answer', answered: !!opt };
+    if (mode === 'range') return { mode: mode, low: Math.min(cold, prof), high: Math.max(cold, prof),
+      typical: typicalMode === 'profile' ? prof : cold, typicalSource: 'building_type', typicalMode: typicalMode, answered: !!opt };
+    return { mode: 'profile', low: prof, high: prof, typical: prof, typicalSource: 'answer', answered: !!opt };
   }
 
   function heatingSystemFor(carrier, m) {
@@ -143,6 +146,7 @@
 
     var temps = indoorTemperatures(input && input.access, bd.profile, config.building);
     var tempList = temps.low === temps.high ? [temps.low] : [temps.low, temps.high];
+    if (tempList.indexOf(temps.typical) < 0) tempList.push(temps.typical);
     var cdDefault = pick((mp.dischargeCoefficients || {}).opening);
     var variants = (m.dischargeVariants && m.dischargeVariants.length) ? m.dischargeVariants
       : [{ key: 'ifeu', label: 'ifeu-Referenz', cd: cdDefault }];
@@ -185,7 +189,7 @@
       return null;
     }
     function point(spec) {
-      var ti = spec && spec.temp === 'high' ? temps.high : temps.low;
+      var ti = spec && spec.temp === 'high' ? temps.high : spec && spec.temp === 'typical' ? temps.typical : temps.low;
       var rw = spec ? row(spec.cd, ti) : null;
       var sc = rw ? rw.scenarios.filter(function (x) { return x.key === spec.closure; })[0] : null;
       if (!sc) return null;
@@ -200,6 +204,8 @@
     };
     var range = { low: point(cr.low), base: point(cr.base), high: point(cr.high) };
     if (!range.low || !range.base || !range.high) return { available: false, reason: 'model_invalid', building: bd };
+    var wf = m.wideRangeFactor;
+    range.wide = isNum(wf) && range.low.usefulSavedKWh > 0 ? range.high.usefulSavedKWh / range.low.usefulSavedKWh >= wf : false;
 
     // ifeu-Referenz (nur Berechnungsdetails) bei der oberen Temperatur
     var ref = row(m.referenceVariant, temps.high) || row(variants[variants.length - 1].key, temps.high);
@@ -376,7 +382,7 @@
       minOpeningSource: mo.source || '',
       profile: prof ? {
         label: prof.label, floorHeightM: prof.floorHeightM, indoorTempC: prof.indoorTempC,
-        tempSource: prof.tempSource, source: profKnown ? 'derived' : 'assumption'
+        tempSource: prof.tempSource, typicalAccess: prof.typicalAccess, source: profKnown ? 'derived' : 'assumption'
       } : null,
       floors: floors,
       // rechnerisch Geschosse × Geschosshöhe; Schachtkopf, Schachtgrube und

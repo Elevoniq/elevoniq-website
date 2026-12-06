@@ -127,11 +127,14 @@
           { key: 'ifeu', label: 'ifeu-Referenz', cd: 1.00, source: 'ifeu 2021, Formel ohne Durchflussbeiwert' }
         ],
         referenceVariant: 'ifeu',             // nur in den Berechnungsdetails ausgewiesen
+        wideRangeFactor: 1.5,                 // ab oben/unten ≥ 1,5 zusätzlich gebäudetypisches Szenario anzeigen
         // Kundenspanne: Kombination aus Cd-Variante, Schließszenario und Innentemperatur.
         // temp 'low'/'high' = untere/obere Temperatur der Spanne aus der Zugangsfrage.
         customerRange: {
           low:  { cd: 'conservative', closure: 'conservative', temp: 'low' },
-          base: { cd: 'medium', closure: 'base', temp: 'low' },
+          // Basis = gebäudetypisches mittleres Szenario (kein Mittelwert der Grenzen):
+          // mittlerer Cd, mittlerer Schließanteil, gebäudetypische bzw. angegebene Zugänge
+          base: { cd: 'medium', closure: 'base', temp: 'typical' },
           high: { cd: 'medium', closure: 'optimistic', temp: 'high' }
         }
       },
@@ -195,13 +198,17 @@
       // relevanten Gebäudebereiche. Temperaturen Wohnen/Büro/Krankenhaus nach
       // ifeu-Studie Aufzugsschachtbelüftung (30.06.2021), übrige ergänzende Annahmen.
       profiles: {
-        wohnen:   { label: 'Wohngebäude', floorHeightM: 2.90, indoorTempC: 15, tempSource: 'ifeu 2021' },
-        buero:    { label: 'Bürogebäude', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'ifeu 2021' },
-        hotel:    { label: 'Hotel', floorHeightM: 3.20, indoorTempC: 20, tempSource: 'Modellannahme' },
-        klinik:   { label: 'Krankenhaus', floorHeightM: 4.00, indoorTempC: 22, tempSource: 'ifeu 2021' },
-        handel:   { label: 'Handel/Einkaufszentrum', floorHeightM: 4.50, indoorTempC: 19, tempSource: 'Modellannahme' },
-        sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme' }
+        wohnen:   { label: 'Wohngebäude', floorHeightM: 2.90, indoorTempC: 15, tempSource: 'ifeu 2021', typicalAccess: 'unheated' },
+        buero:    { label: 'Bürogebäude', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'ifeu 2021', typicalAccess: 'profile' },
+        hotel:    { label: 'Hotel', floorHeightM: 3.20, indoorTempC: 20, tempSource: 'Modellannahme', typicalAccess: 'profile' },
+        klinik:   { label: 'Krankenhaus', floorHeightM: 4.00, indoorTempC: 22, tempSource: 'ifeu 2021', typicalAccess: 'profile' },
+        handel:   { label: 'Handel/Einkaufszentrum', floorHeightM: 4.50, indoorTempC: 19, tempSource: 'Modellannahme', typicalAccess: 'profile' },
+        sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme', typicalAccess: 'unheated' }
       },
+      // typicalAccess: gebäudetypische Lage der Aufzugszugänge für das mittlere Szenario,
+      // wenn die Zugangsfrage nicht oder mit „nicht bekannt“ beantwortet ist.
+      // Wohnen: unbeheiztes Treppenhaus (gestützt durch EBZ 2025 und GWH/EBZ 2023);
+      // Nichtwohngebäude: beheizte Zugänge (Referenz Lufthansa Technik, beheiztes Treppenhaus 22 °C).
       defaultProfileKey: 'sonstige',    // bei unbekanntem Gebäudetyp
       // Optionale Kundenfrage „Wo befinden sich die Zugänge zu Ihren Aufzügen?“
       // mode: 'unheated' → unheatedTempC; 'profile' → Innentemperatur des Gebäudetyps;

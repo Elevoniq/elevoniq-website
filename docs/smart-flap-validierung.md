@@ -20,7 +20,8 @@ Modellgrößen: geometrische Fläche 0,10 m², freier Anteil 1,0 (unbekannt; Sen
 | Wärmeverlust bei offener Öffnung (Nutzwärme) | Nutzwärmepotenzial 5.398–8.247 kWh | Wärmeverlust offen (Q, ifeu-Formel) | ja – gleiche Ebene |
 | vermeidbare Nutzwärme | Potenzial × wirksamer Schließanteil (nicht gemessen) | Schließanteil × (offen − geschlossen) | nur rechnerisch |
 | Endenergie | 6.351–9.703 kWh (= Nutzwärme ÷ 0,85) | vermeidbare Nutzwärme ÷ 0,85 | ja – gleiche Umrechnung |
-| Gesamtenergiebedarf Gebäude | GWH/EBZ 2023: −7,5 % | nicht modelliert | nein – Bezugsgröße fehlt |
+| Wärmeverlust offen / mit Klappe (Nutzwärme, Heizperiode) | GWH/EBZ 2023 Kap. 4.4: BGR 6 8.636 / BGR 4 693 kWh; BGR 26 5.280 / 976 kWh | Wärmeverlust offen bzw. vermeidbare Nutzwärme | ja – Schachtebene, Heizperiode 01.10.–30.04. (nicht Kalenderjahr) |
+| thermische Verlustleistung (kW) | Lufthansa Technik 2011: 3,67 kW bei 9,85 °C außen, 22 °C innen | momentane Leistung der ifeu-Formel | ja – Punktvergleich, keine Jahresenergie |
 
 Prüfung Umrechnung EBZ: 5.398 ÷ 0,85 = 6.351; 8.247 ÷ 0,85 = 9.702 → konsistent mit den angegebenen Endenergiewerten.
 
@@ -95,20 +96,86 @@ Gerechnet mit 6 Halten, 2,90 m, 0,10 m² im eingebauten Browser direkt aus den D
 Gegenprobe in dieser Datei (Tempelhof 2024, 6 Halte, 15 °C): 0,61 → 7.509, 0,80 → 9.482, 1,00 → 11.310 kWh.
 Folgerung: Tempelhof ist der beste klimatologische Ersatz für Marzahn; Buch würde die Verluste um rund 8–9 % höher ansetzen. Die bundesweite Zuordnung (PLZ-Leitregion 12 → Tempelhof, 3,3 km zum Regionsmittelpunkt) ist damit konsistent.
 
-## 7. Weitere Vergleichsgrundlagen (getrennt, nicht vermischt)
+## 7. GWH/EBZ 2023 – Validierung auf Schachtebene (Kap. 4.4–4.6)
+
+Quelle: GWH / EBZ Business School / SIMPLIFA (2023): Signifikante Vermeidung von CO2 und Energieverlusten über den Aufzugschacht – Ergebnisse der empirischen Untersuchung. https://cms.gwh.de/fileadmin/News/2023/Untersuchungsergebnisse_zur_Signifikanten_Vermeidung_von_CO2_und_Energieverlusten_ueber_den_Aufzugschacht.pdf
+
+Gebäude (Kap. 2.3, Abb. 24): baugleiche Mehrfamilienhäuser am Ben-Gurion-Ring, Frankfurt am Main; Aufzug mit 10 Haltestellen und je einem Zugang (Keller, EG, 8 OG); Schacht 1,70 × 2,50 m, Höhe 30 m, 1.000 kg; Entrauchungsöffnung 0,11 m²; Fernwärme; keine Lüftungsanlage. Messung: Luftgeschwindigkeit und Temperatur im Lüftungskanal über zwei Wochen, Hochrechnung auf die Heizperiode 01.10.2022–30.04.2023 mit DWD-Daten und der gemessenen Schachttemperatur. Gegenprobe der Hochrechnung: gemessen 730 kWh, hochgerechnet 731,8 kWh im Versuchszeitraum.
+
+### 7.1 Ergebnisse der Studie (Nutzwärme, Heizperiode)
+
+| Gebäude | Schachttemperatur | Verlust ohne Klappe bzw. offen | Verlust mit Klappe (Normalbetrieb) | vermiedene Nutzwärme | vermiedener Anteil |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BGR 6 (ohne Klappe) / Vergleich BGR 4 (mit Klappe) | 19,3 °C (Kanal 17,8 °C) | 8.636 kWh | 693 kWh | 7.943 kWh | 92 % |
+| BGR 26 (saniert; Klappe für den Versuch geöffnet / Normalbetrieb) | 19,1 °C | 5.280 kWh | 976 kWh | 4.306 kWh (Studie; 5.280 − 976 = 4.304) | 82 % |
+
+Die vermiedenen Anteile von rund 82–92 % stützen die Größenordnung der Schließszenarien 80/90/95 %. Sie belegen aber keine tatsächlichen Schließzeiten: Der Verlust „mit Klappe“ enthält die regelmäßigen Lüftungen im Normalbetrieb und Undichtigkeiten, und bei BGR 6/BGR 4 werden zwei verschiedene Gebäude verglichen.
+
+### 7.2 Modell gegen Messung (gleiche Geometrie, DWD-Stundenwerte der Heizperiode)
+
+Klima: Frankfurt/Main-Westend (DWD 01424, Mittel 7,69 °C) bzw. Frankfurt/Main Flughafen (01420, 7,34 °C), je 5.088 von 5.088 Stunden. Welche Station die Studie verwendet hat, ist nicht angegeben. Modell: A2 = 0,11 m², A1 = 10 × 0,029 m², H = 30 m.
+
+| Innentemperatur im Modell | Konservativ (0,61) | Mittel (0,80) | ifeu-Referenz (1,00) | Verhältnis zu BGR 6 (8.636 kWh) |
+| --- | ---: | ---: | ---: | ---: |
+| 12,0 °C | 6.027 kWh | 7.763 kWh | 9.482 kWh | 0,7 / 0,9 / 1,1 |
+| 15,0 °C | 10.126 kWh | 13.043 kWh | 15.930 kWh | 1,2 / 1,5 / 1,8 |
+| 17,8 °C (Kanaltemperatur) | 15.018 kWh | 19.345 kWh | 23.627 kWh | 1,7 / 2,2 / 2,7 |
+| 19,3 °C (gemessene Schachttemperatur) | 18.012 kWh | 23.201 kWh | 28.338 kWh | 2,1 / 2,7 / 3,3 |
+
+Flughafen-Station (01420) zum Vergleich, 19,3 °C: 18.829 / 24.254 / 29.623 kWh; 12 °C: 6.523 / 8.402 / 10.263 kWh.
+
+**Befund:** Mit der gemessenen Schachttemperatur überschätzt die ifeu-Formel den gemessenen Verlust um den Faktor 2,1 (Cd 0,61) bis 3,3 (Cd 1,00). Die Größenordnung der Messung erreicht das Modell nur mit einer niedrigen wirksamen Temperatur von rund 12 °C. Die „Innentemperatur“ im Modell ist damit eine wirksame Antriebsgröße und nicht mit der gemessenen Schachttemperatur gleichzusetzen. Diese Einordnung deckt sich mit Kap. 4.5.
+
+Mögliche Gründe (nicht nachgewiesen): Wärmeabgabe der Luft im Schacht und im Kanal (19,3 → 17,8 °C), ungleichmäßige Strömung über den Kanalquerschnitt bei punktueller Anemometermessung (Kap. 3.2), weitere Luftwege über Seildurchführungen und Technikraum, tatsächliche Leckageflächen der Schachttüren.
+
+### 7.3 Kap. 4.5: Vergleich mit einem vorhandenen Rechentool (Ingenieurbüro, 2005)
+
+Eingaben laut Abb. 24: Schacht 1,70 × 2,50 × 30 m, 9 Zugangsstellen, Türspaltfläche gesamt 0,648 m², Entrauchungsöffnung 0,11 m², 19 °C innen, 10 °C Jahresmittel, Ergebnis 2,2 kW bzw. 19.662 kWh/a (8.760 h). Abb. 25 zeigt die Rechenwerte bei gleicher Außentemperatur deutlich über den Messpunkten (bei 5 °C etwa 4.400 W gegenüber rund 2.000 W gemessen). Auch dieses Berechnungsmodell liefert also höhere Werte als die Messung – derselbe Befund wie für die ifeu-Formel in 7.2.
+
+## 8. Nichtwohngebäude: Referenzfall Lufthansa Technik Hamburg (GWH/EBZ 2023, Kap. 4.6)
+
+Lufthansa Technik Hamburg, Gebäude 221 (Bürogebäude, beheiztes Treppenhaus). Schacht 1,65 × 2,50 × 17,80 m, 5 Teleskoptüren 900 × 2.100 mm, Rauchabzug 0,125 m², Messung 14.–18.04.2011, mittlere Innentemperatur 22 °C. Ergebnis nach Temperaturkorrektur des Autors: 3,67 kW bei 9,85 °C mittlerer Außentemperatur; Schwankung etwa 1–5 kW.
+
+| Variante | Modell-Verlustleistung | Abweichung zur Messung |
+| --- | ---: | ---: |
+| Konservativ (Cd 0,61) | 2,76 kW | -25 % |
+| Mittel (Cd 0,80) | 3,37 kW | -8 % |
+| ifeu-Referenz (Cd 1,00) | 3,87 kW | +6 % |
+
+**Befund:** Für ein Bürogebäude mit beheiztem Treppenhaus stimmt die ifeu-Formel mit Cd 0,80–1,00 auf rund ±10 % mit der Messung überein (A1 aus 5 Halten × 0,029 m²). Grundlage ist eine einzelne, viertägige Messung im April mit nachträglicher Temperaturkorrektur. Das stützt für Nichtwohngebäude mit beheizten Zugängen die Profiltemperaturen, ist aber keine allgemeine Validierung.
+
+## 9. Gebäudetypisches Szenario (Kundenergebnis bei großer Bandbreite)
+
+Ist die obere Grenze mindestens 1,5-mal so hoch wie die untere, zeigt der Quick Check zusätzlich ein gebäudetypisches Szenario. Es ist **kein Mittelwert der Grenzen**, sondern eine eigene Modellrechnung: Cd 0,80, Klappe 90 % der Zeit geschlossen, Lage der Zugänge laut Angabe oder, ohne Angabe, gebäudetypisch: Wohngebäude unbeheiztes Treppenhaus (12 °C, gestützt durch EBZ 2025 und GWH/EBZ 2023), Nichtwohngebäude beheizte Flure (Profiltemperatur, gestützt durch Lufthansa Technik).
+
+| Vergleich | Kundenspanne (Nutzwärme) | gebäudetypisch | Referenzwert |
+| --- | ---: | ---: | ---: |
+| GWH-ähnlich: Wohnen, 10 Geschosse, 1.000 kg, PLZ 60437 (Mittel 2015–2025) | 4.834 – 12.704 kWh | 7.014 kWh | BGR 6: 7.943 kWh, BGR 26: 4.306 kWh (Heizperiode 2022/23) |
+| EBZ-Objekt: Wohnen, 6 Geschosse, PLZ 12685 | 4.313 – 10.559 kWh | 6.126 kWh | EBZ-Potenzial × 90 %: 4.858–7.422 kWh |
+
+BGR 6 liegt innerhalb der Spanne. BGR 26 (saniert) liegt unter der unteren Grenze; die Spanne wurde trotzdem nicht angepasst. Der gebäudetypische Wert liegt in beiden Fällen zwischen den Referenzwerten. Die Spanne ist eine **modellbasierte Orientierung, kein statistisches Konfidenzintervall**.
+
+## 10. Durchflussbeiwert
+
+Die CIBSE-Quelle (CIBSE Journal 05/2016, S. 40, https://www.cibsejournal.com/archive/PDFs/CIBSE-Journal-2016-05.pdf#page=40) bestätigt 0,61 als üblichen Referenzwert für scharfkantige kreisförmige Öffnungen. Die Modellvarianten 0,61 / 0,80 / 1,00 bleiben unverändert. Für Aufzugsschachtöffnungen (Jalousie- und Rauchabzugsklappen) wird damit **keine allgemeingültige Validierung** behauptet.
+
+## 11. Vergleichsgrundlagen (getrennt, nicht vermischt)
 
 | Grundlage | Art | Energieebene | Verwendung |
 | --- | --- | --- | --- |
 | ifeu 2021 (Aufzugsschachtbelüftung) | theoretisch, Formel + EU-Referenzklima | Nutzwärme | Regressionstests 10.310,70 / 13.938,44 / 21.519,20 / 52.571,68 kWh unverändert; im Quick Check nur als Referenzzeile in den Details |
-| EBZ 2025 (Marzahn) | empirisch, Messung + Hochrechnung | Nutzwärme und Endenergie | Abschnitte 1–6 |
-| GWH/EBZ 2023 | empirisch | Gesamtenergiebedarf des Gebäudes (Endenergie, −7,5 %) | nicht direkt vergleichbar: Gesamtverbrauch des Objekts fehlt; als Referenzfall weiter nicht freigegeben (F-01) |
-| B.A.S.E.-Referenzfälle | empirisch | offen | Daten liegen nicht vor – bitte bereitstellen (Objektdaten, Messzeitraum, Energieebene) |
+| EBZ 2025 (Marzahn) | empirisch, Messung + Hochrechnung auf 2024 | Nutzwärme und Endenergie | Abschnitte 1–6, 9 |
+| GWH/EBZ 2023 (Frankfurt, BGR 4/6/26) | empirisch, Messung + Hochrechnung auf die Heizperiode | Nutzwärme (Schachtebene) | Abschnitte 7, 9 |
+| Rechentool Ingenieurbüro 2005 (GWH Kap. 4.5) | theoretisch | Nutzwärme | Abschnitt 7.3 |
+| Lufthansa Technik Hamburg 2011 (GWH Kap. 4.6) | empirisch, Kurzmessung | thermische Leistung | Abschnitt 8 (Nichtwohngebäude) |
+| B.A.S.E. (Berlin Walter-Schreiber-Platz Einzelaufzug und 2er-Gruppe, Reinbek) | theoretischer Vergleichsrechner (Excel) | wird bei Auswertung festgestellt | Dateien angekündigt, noch nicht ausgewertet; werden separat übergeben |
 
-## 8. Ergebnis
+## 12. Ergebnis
 
-- Die ifeu-Formel ohne Durchflussbeiwert liegt für das EBZ-Objekt bei 15 °C +66 % über der Mitte des EBZ-Potenzials und oberhalb des Bereichs.
-- Innerhalb des EBZ-Bereichs liegen (6 Halte): Cd 0,61 bei 15 °C, Cd 0,80 bei 12 °C und die ifeu-Referenz bei 12 °C. Cd 0,61 bei 12 °C liegt darunter.
-- Durchflussbeiwert und Temperatur an den Schachttüren wirken ähnlich stark und sind für das Objekt beide nicht gemessen. Das EBZ-Ergebnis lässt sich daher keinem einzelnen Cd zuordnen; es bestätigt nur, dass die ifeu-Referenz bei 15 °C für dieses Objekt zu hoch liegt und die Varianten Konservativ/Mittel mit 12–15 °C den gemessenen Bereich abdecken.
-- Kundenspanne (Abschnitt 5) gegenüber dem rechnerischen EBZ-Bereich 4.318–7.835 kWh: untere Grenze 4.313 kWh (0 %), obere Grenze bei beheizten Zugängen 10.559 kWh (+35 %), bei unbeheiztem Treppenhaus 6.467 kWh (-17 %).
-- Dieses Ergebnis ist ein Vergleich an einem Objektpaar, keine Kalibrierung und keine Validierung für andere Gebäudetypen. Für eine fachliche Freigabe fehlen weitere Messobjekte (B.A.S.E.), die Restleckage geschlossener Klappen und die tatsächlichen Temperaturen an den Schachttüren.
+- Die ifeu-Formel ohne Durchflussbeiwert liegt für das EBZ-Objekt bei 15 °C +66 % über der Mitte des EBZ-Potenzials und für GWH BGR 6 mit gemessener Schachttemperatur beim Faktor 3,3. Das 2005er Rechentool liegt ebenfalls deutlich über der GWH-Messung.
+- In beiden Wohngebäude-Messungen erreicht das Modell die gemessene Größenordnung mit einer wirksamen Temperatur von rund 12 °C und Cd 0,80–1,00 (EBZ zusätzlich: Cd 0,61 bei 15 °C). Cd und Temperatur lassen sich aus den Messungen nicht getrennt bestimmen.
+- Für das Bürogebäude mit beheiztem Treppenhaus (Lufthansa) stimmt die Formel mit Cd 0,80–1,00 auf rund ±10 %.
+- Die vermiedenen Anteile 82–92 % (GWH) stützen die Schließszenarien in der Größenordnung, nicht als Schließzeiten.
+- Kundenspanne gegen EBZ (rechnerisch 4.318–7.835 kWh): untere Grenze 4.313 kWh (0 %), obere Grenze bei beheizten Zugängen 10.559 kWh (+35 %), bei unbeheiztem Treppenhaus 6.467 kWh (-17 %).
+- Alles sind Vergleiche an wenigen Objekten, keine Kalibrierung und keine allgemeingültige Validierung. Für eine fachliche Freigabe fehlen: Auswertung der B.A.S.E.-Rechner, Messungen der Temperaturen an den Schachttüren, wirksame Flächen der verbauten Klappen, weitere Nichtwohngebäude.
 

@@ -91,10 +91,10 @@ test('Zugänge beeinflussen Matrix und Spanne; Angabe verengt die Spanne', () =>
 });
 
 // ── Kundenspanne ───────────────────────────────────────────────
-test('Kundenspanne aus Konfiguration: unten Konservativ/80 %/untere Temperatur, oben Mittel/95 %/obere Temperatur; ifeu nur in Details', () => {
+test('Kundenspanne aus Konfiguration: unten Konservativ/80 %/untere Temperatur, gebäudetypisch Mittel/90 %, oben Mittel/95 %/obere Temperatur; ifeu nur in Details', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(M.customerRange)), {
     low: { cd: 'conservative', closure: 'conservative', temp: 'low' },
-    base: { cd: 'medium', closure: 'base', temp: 'low' },
+    base: { cd: 'medium', closure: 'base', temp: 'typical' },
     high: { cd: 'medium', closure: 'optimistic', temp: 'high' },
   });
   const r = E.modelV2(IN, CFG, K);
