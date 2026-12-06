@@ -126,14 +126,15 @@ test('keine unvalidierte Extrapolation: > 1.000 kg, fehlende Geschosse, vorhande
   assert.equal(E.modelV2({ ...IN, ventilation: 'unbekannt' }, CFG, K).available, true);
 });
 
-test('Klimazuordnung: Berlin-PLZ ohne DWD-Datensatz → gekennzeichneter EU-Ersatz; mit Datensatz → regional', () => {
+test('Klimazuordnung: Berlin → DWD Tempelhof Mittel 2015–2025; ohne Regel/Datensatz → gekennzeichneter EU-Ersatz', () => {
   const c = E.resolveClimate('10115', CFG.climate, K);
-  assert.equal(c.dataset.id, 'eu813'); assert.equal(c.fallback, true); assert.equal(c.reason, 'regional_missing');
+  assert.equal(c.dataset.id, 'dwd-00433-2015-2025'); assert.equal(c.fallback, false); assert.equal(c.dataset.regional, true);
+  const noDwd = { datasets: { eu813: K.datasets.eu813 } };
+  const f = E.resolveClimate('10115', CFG.climate, noDwd);
+  assert.equal(f.dataset.id, 'eu813'); assert.equal(f.fallback, true); assert.equal(f.reason, 'regional_missing');
   assert.equal(E.resolveClimate('80331', CFG.climate, K).reason, 'no_rule');
-  const store = { datasets: { ...K.datasets, 'dwd-00433-2024': { id: 'dwd-00433-2024', label: 'Berlin', regional: true, bins: [{ t: 0, h: 1 }] } } };
-  const b = E.resolveClimate('12043', CFG.climate, store);
-  assert.equal(b.dataset.id, 'dwd-00433-2024'); assert.equal(b.fallback, false);
-  assert.equal(E.resolveClimate('14467', CFG.climate, store).dataset.id, 'eu813', 'Potsdam nicht Berlin');
+  assert.equal(E.resolveClimate('12043', CFG.climate, K).dataset.id, 'dwd-00433-2015-2025');
+  assert.equal(E.resolveClimate('14467', CFG.climate, K).dataset.id, 'eu813', 'Potsdam nicht Berlin');
 });
 
 // ── Freigabe: Produktion aus, Preview an ───────────────────────
@@ -174,7 +175,9 @@ test('mehrere Aufzüge: Energie und Kosten summiert, Amortisation je Anlage, Hin
 });
 
 test('Übergabe: Modellergebnis als eigener Block [C], gekennzeichnet als Preview/nicht freigegeben', () => {
-  const t = Q.summaryLines(Q.compute({ ...IN, postcode: '10115' }, { modelActive: true }), 'hero').join('\n');
+  const t = Q.summaryLines(Q.compute({ ...IN, postcode: '80331' }, { modelActive: true }), 'hero').join('\n');
+  const tb = Q.summaryLines(Q.compute({ ...IN, postcode: '10115' }, { modelActive: true }), 'hero').join('\n');
+  assert.match(tb, /Klimadaten: Berlin-Tempelhof \(DWD 00433\), Mittel 2015–2025\n/);
   assert.match(t, /\[C\] MODELLERGEBNIS \(ifeu-Modellansatz 2026-12-v2, Preview, nicht fachlich freigegeben\)/);
   assert.match(t, /Klimadaten: Europäische Referenzheizperiode \(EU 813\/2013\) \(Ersatz, keine regionalen Daten\)/);
   assert.match(t, /Amortisation je Anlage: /);
@@ -196,4 +199,62 @@ test('keine neuen Pflichtfelder; Seite lädt Klimadaten vor dem Modell', () => {
   const pos = FILES.map((f) => html.indexOf(`src="../../${f}" defer`));
   assert.ok(pos.every((p) => p > 0));
   for (let i = 1; i < pos.length; i++) assert.ok(pos[i] > pos[i - 1]);
+});
+
+
+// ── DWD-Datensätze Berlin-Tempelhof ────────────────────────────
+const D24 = K.datasets['dwd-00433-2024'], DM = K.datasets['dwd-00433-2015-2025'];
+const J24 = JSON.parse(read('assets/data/climate/dwd-00433-2024.json'));
+const JM = JSON.parse(read('assets/data/climate/dwd-00433-2015-2025.json'));
+
+test('DWD Berlin-Tempelhof 2024: 8.780 von 8.784 Stunden, 4 fehlende Stunden dokumentiert, Prüfsummen stimmen', () => {
+  assert.equal(J24.expectedHours, 8784); assert.equal(J24.presentHours, 8780); assert.equal(J24.missingHours, 4);
+  assert.deepEqual(J24.missingRanges, ['2024-04-23T07–2024-04-23T10 (4 h)']);
+  assert.equal(J24.bins.reduce((a, b) => a + b.h, 0), 8780);
+  assert.equal(Math.round(J24.bins.reduce((a, b) => a + b.h * b.t, 0) * 10) / 10, J24.checksums.sumT);
+  assert.equal(Math.round(J24.bins.reduce((a, b) => a + b.h * b.t * b.t, 0) * 10) / 10, J24.checksums.sumT2);
+  assert.equal(D24.regional, true);
+  assert.match(J24.sourceUrl, /stundenwerte_TU_00433_19510101_20251231_hist\.zip$/);
+});
+
+test('DWD Mittel 2015–2025: 11 Jahre, 374 fehlende Stunden je Jahr dokumentiert, Summe der Stunden', () => {
+  assert.equal(JM.perYear.length, 11);
+  assert.equal(JM.perYear.reduce((a, p) => a + p.missing, 0), 374);
+  assert.equal(JM.perYear.reduce((a, p) => a + p.present, 0), JM.checksums.hoursTotal);
+  assert.ok(Math.abs(JM.bins.reduce((a, b) => a + b.h, 0) - 96058 / 11) < 0.05);
+  for (const p of JM.perYear) assert.equal(p.present + p.missing, p.expected, String(p.year));
+});
+
+test('Website-Datei ohne Intervalle ≥ 25 °C liefert identische Verluste wie die vollständigen Daten', () => {
+  for (const [js, json] of [[D24, J24], [DM, JM]]) {
+    assert.ok(js.bins.every((b) => b.t < 25));
+    for (const ti of [12, 15, 20, 22]) {
+      const p = { openingAreaM2: 0.1, doorGapAreaM2: 0.174, heightM: 17.4, indoorTempC: ti };
+      assert.equal(E.heatLossKWh(p, js.bins, mp), E.heatLossKWh(p, json.bins, mp));
+    }
+  }
+});
+
+test('EBZ-Vergleich Berlin 2024 (Browser-Rechnung reproduziert): 5 Halte 9.803 kWh, 6 Halte 11.310 kWh bei 15 °C', () => {
+  const L = (st, ti) => Math.round(E.heatLossKWh({ openingAreaM2: 0.1, doorGapAreaM2: st * 0.029, heightM: st * 2.9, indoorTempC: ti }, D24.bins, mp));
+  assert.equal(L(5, 15), 9803); assert.equal(L(6, 15), 11310);
+  assert.equal(L(5, 12), 5805); assert.equal(L(6, 12), 6697);
+  assert.equal(Math.round(E.heatLossKWh({ openingAreaM2: 0.1, doorGapAreaM2: 0.174, heightM: 17.4, indoorTempC: 15 }, DM.bins, mp)), 13264);
+});
+
+// ── Strömungstechnische Korrekturen ────────────────────────────
+test('Durchflussbeiwerte, wirksame Öffnung und Höhenfaktor: Standard 1,0 (ifeu), separat wirksam, nicht kalibriert', () => {
+  assert.deepEqual({ ...mp.dischargeCoefficients }, { opening: 1, doorGap: 1 });
+  assert.equal(mp.effectiveOpeningShare, 1); assert.equal(mp.stackHeightFactor, 1);
+  assert.deepEqual([...mp.dischargeCoefficientReference.map((r) => r.value)], [0.61, 0.65]);
+  const base = { openingAreaM2: 0.1, doorGapAreaM2: 0.116, heightM: 12, indoorTempC: 15 };
+  const v = E.heatLossKWh(base, EU.bins, mp);
+  assert.equal(Math.round(v * 100) / 100, 10310.70, 'Regression bleibt');
+  // A2·Cd entspricht kleinerer wirksamer Öffnung
+  assert.ok(Math.abs(E.heatLossKWh({ ...base, cdOpening: 0.61 }, EU.bins, mp) - E.heatLossKWh({ ...base, openingAreaM2: 0.061 }, EU.bins, mp)) < 1e-9);
+  assert.ok(Math.abs(E.heatLossKWh({ ...base, openingShare: 0.5 }, EU.bins, mp) - E.heatLossKWh({ ...base, openingAreaM2: 0.05 }, EU.bins, mp)) < 1e-9);
+  assert.ok(Math.abs(E.heatLossKWh({ ...base, stackHeightFactor: 0.5 }, EU.bins, mp) - E.heatLossKWh({ ...base, heightM: 6 }, EU.bins, mp)) < 1e-9);
+  assert.ok(E.heatLossKWh({ ...base, cdDoorGap: 0.61 }, EU.bins, mp) < v);
+  // Höhenfaktor 0,5 → Faktor √0,5 auf den Verlust
+  assert.ok(Math.abs(E.heatLossKWh({ ...base, stackHeightFactor: 0.5 }, EU.bins, mp) / v - Math.SQRT1_2) < 1e-12);
 });

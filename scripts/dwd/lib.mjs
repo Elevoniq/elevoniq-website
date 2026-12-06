@@ -96,11 +96,13 @@ export function toBins(values) {
 }
 
 /** Erzeugt den Inhalt von assets/js/smart-flap/climate-dwd.js aus Datensatz-Objekten. */
-export function renderClimateJs(datasets) {
+// Für die Website werden nur Intervalle unterhalb von maxTempC ausgeliefert: bei höheren
+// Außentemperaturen ist ΔT = max(0, Ti − Ta) für alle Modell-Innentemperaturen (≤ 22 °C) null.
+export function renderClimateJs(datasets, maxTempC = 25) {
   const body = datasets.map((d) => `  store.datasets[${JSON.stringify(d.id)}] = ${JSON.stringify({
     id: d.id, label: d.label, source: d.source, sourceUrl: d.sourceUrl, regional: true, kind: d.kind,
-    station: d.station, year: d.year, totalHours: d.presentHours, expectedHours: d.expectedHours,
-    missingHours: d.missingHours, bins: d.bins,
+    station: d.station, year: d.year, years: d.years, totalHours: d.presentHours, expectedHours: d.expectedHours,
+    missingHours: d.missingHours, binsMaxTempC: maxTempC, bins: d.bins.filter((b) => b.t < maxTempC),
   })};`).join("\n");
   return `/**
  * smart-flap/climate-dwd.js — GENERIERT durch scripts/dwd/build-climate.mjs
@@ -114,4 +116,18 @@ export function renderClimateJs(datasets) {
 ${body}
 })(typeof window !== 'undefined' ? window : this);
 `;
+}
+
+/**
+ * Mittleres Jahr aus mehreren Jahren: Stunden je 0,1-K-Intervall / Anzahl Jahre.
+ * Fehlende Stunden der Einzeljahre werden nicht aufgefüllt (dokumentiert).
+ */
+export function meanYearBins(perYearValues) {
+  const m = new Map();
+  for (const values of perYearValues) for (const t of values.values()) {
+    const key = Math.round(t * 10);
+    m.set(key, (m.get(key) || 0) + 1);
+  }
+  const n = perYearValues.length;
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, h]) => ({ t: k / 10, h: Math.round((h / n) * 10000) / 10000 }));
 }

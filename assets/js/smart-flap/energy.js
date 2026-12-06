@@ -25,17 +25,29 @@
    * summiert über alle Temperaturintervalle des Klimadatensatzes.
    * p: { openingAreaM2 (A2), doorGapAreaM2 (A1), heightM (H), indoorTempC }
    */
+  function pick(v, fallback) { return isNum(v) ? v : (isNum(fallback) ? fallback : 1); }
+
+  /**
+   * Wärmeverlust (kWh Nutzwärme) über die Schachtöffnung bei OFFENER Öffnung.
+   * Optionale strömungstechnische Korrekturen (Standard 1,0 = ifeu):
+   *   A2,wirk = A2 · Anteil wirksame Öffnung · Cd,Öffnung;  A1,wirk = A1 · Cd,Türspalt;
+   *   H,wirk = H · Höhenfaktor. Werte aus p (Sensitivität) oder mp (Konfiguration).
+   */
   function heatLossKWh(p, bins, mp) {
     if (!p || !isNum(p.openingAreaM2) || !isNum(p.doorGapAreaM2) || !isNum(p.heightM) || !isNum(p.indoorTempC)) return null;
-    if (p.openingAreaM2 <= 0) return 0;
-    if (p.doorGapAreaM2 <= 0 || p.heightM <= 0) return null;
-    var ratio = p.openingAreaM2 / p.doorGapAreaM2;
+    var cd = mp.dischargeCoefficients || {};
+    var a2 = p.openingAreaM2 * pick(p.openingShare, mp.effectiveOpeningShare) * pick(p.cdOpening, cd.opening);
+    var a1 = p.doorGapAreaM2 * pick(p.cdDoorGap, cd.doorGap);
+    var hEff = p.heightM * pick(p.stackHeightFactor, mp.stackHeightFactor);
+    if (a2 <= 0) return 0;
+    if (a1 <= 0 || hEff <= 0) return null;
+    var ratio = a2 / a1;
     var sum = 0;
     for (var i = 0; i < bins.length; i++) {
       var ta = bins[i].t, h = bins[i].h;
       var dT = Math.max(0, p.indoorTempC - ta);
       if (dT === 0 || !(h > 0)) continue;
-      var flow = p.openingAreaM2 * Math.sqrt(mp.gravityMS2 * p.heightM * dT / (mp.kelvinOffset + ta) / (1 + ratio * ratio));
+      var flow = a2 * Math.sqrt(mp.gravityMS2 * hEff * dT / (mp.kelvinOffset + ta) / (1 + ratio * ratio));
       sum += flow * mp.airVolumetricHeatCapacityKJm3K * dT * h;
     }
     return sum;

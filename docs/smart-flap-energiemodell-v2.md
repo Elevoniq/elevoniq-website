@@ -47,9 +47,9 @@ Q    = Σ P · h                                [kWh Nutzwärme, offene Öffnung
 | Krankenhaus, 4 Halte, 22 °C | 21.519,20 kWh | 21.519,20 kWh |
 | Bürohochhaus, 33 Halte, 17,5 °C | 52.571,68 kWh | 52.571,68 kWh |
 
-Weitere Tests: Formel von Hand nachgerechnet, ΔT ≥ 0, Monotonie, Konstanten nur aus config, Gebäudeeingaben wirken, A1/A2/H aus Spezifikation, Szenarien, Restleckage, Nutzungsgrad, Fernwärme/Wärmepumpe, keine Extrapolation > 1.000 kg, Klimazuordnung inkl. Ersatz, Freigabe nur Preview, Wirtschaftlichkeit, Netto ≤ 0, mehrere Schächte, Übergabe [C], DWD-Parser (Schaltjahr 8.784 h, Fehlwerte, Lücken, verlustfreie Intervalle, ZIP). Gesamt: `npm test` 191/191, `npm run test:e2e` 76/76.
+Weitere Tests: Formel von Hand nachgerechnet, ΔT ≥ 0, Monotonie, Konstanten nur aus config, Gebäudeeingaben wirken, A1/A2/H aus Spezifikation, Szenarien, Restleckage, Nutzungsgrad, Fernwärme/Wärmepumpe, keine Extrapolation > 1.000 kg, Klimazuordnung inkl. Ersatz, Freigabe nur Preview, Wirtschaftlichkeit, Netto ≤ 0, mehrere Schächte, Übergabe [C], DWD-Parser (Schaltjahr 8.784 h, Fehlwerte, Lücken, verlustfreie Intervalle, ZIP). Gesamt: `npm test` 196/196, `npm run test:e2e` 76/76.
 
-**Beispielergebnisse der Preview** (vorläufig, EU-Referenzklima, Schließanteil 80–95 %):
+**Beispielergebnisse der Preview** (vorläufig, EU-Referenzklima, d. h. PLZ außerhalb Berlins; Schließanteil 80–95 %, ifeu-Grundfall ohne Durchflussbeiwerte):
 
 | Beispiel (1 Aufzug, 630 kg, Erdgas, EU-Referenz) | Verlust offen (Nutzwärme) | Endenergieeinsparung | Heizkostenersparnis | Amortisation |
 |---|---:|---:|---:|---|
@@ -63,54 +63,123 @@ Weitere Tests: Formel von Hand nachgerechnet, ΔT ≥ 0, Monotonie, Konstanten n
 
 ## 4. Klimadaten
 
-| Datensatz | Quelle | Status |
+| Datensatz | Quelle | Vollständigkeit | Verwendung |
+|---|---|---|---|
+| `eu813` | Verordnung (EU) Nr. 813/2013, Anhang III, Tabelle 5 („durchschnittlich“), −10 … +15 °C – https://eur-lex.europa.eu/eli/reg/2013/813 | 4.910 h (Heizperiode) | Referenz, Ersatz außerhalb Berlins (gekennzeichnet) |
+| `dwd-00433-2024` | DWD CDC, `stundenwerte_TU_00433_19510101_20251231_hist.zip`, Berlin-Tempelhof, TT_TU, UTC | 8.780 / 8.784 h, 4 h fehlen (23.04.2024 07–10 UTC), alle Werte QN 3 | nur EBZ-Vergleich (Einzeljahr) |
+| `dwd-00433-2015-2025` | dieselbe Datei, Jahre 2015–2025, mittleres Jahr (Stunden je 0,1-K-Intervall ÷ 11) | 96.058 / 96.432 h, 374 h fehlen | Berliner PLZ (10115–14199) in der Preview |
+
+Abruf am 06.12.2026 im Browser direkt von opendata.dwd.de; Prüfsummen (Σh, Σt·h, Σt²·h) gegen die Rohdaten abgeglichen; Rohdaten verlustfrei als 0,1-K-Intervalle in `assets/data/climate/*.json` (inkl. Lückenliste), auf der Website nur Intervalle < 25 °C (16 KB, identische Ergebnisse, per Test geprüft). Fehlende Stunden werden nicht aufgefüllt. Neu erzeugen: `node scripts/dwd/build-climate.mjs --station 00433 --year 2024` bzw. `--from 2015 --to 2025`.
+
+**Vollständigkeit Berlin-Tempelhof 2015–2025:**
+
+| Jahr | vorhanden / Soll | fehlend | Mittel | Heizgradstunden < 15 °C |
+|---|---:|---:|---:|---:|
+| 2015 | 8.692 / 8.760 | 68 | 11,3 °C | 46.889 Kh |
+| 2016 | 8.784 / 8.784 | 0 | 10,8 °C | 52.954 Kh |
+| 2017 | 8.760 / 8.760 | 0 | 10,7 °C | 50.541 Kh |
+| 2018 | 8.626 / 8.760 | 134 | 11,6 °C | 50.173 Kh |
+| 2019 | 8.724 / 8.760 | 36 | 11,8 °C | 45.798 Kh |
+| 2020 | 8.784 / 8.784 | 0 | 11,7 °C | 44.413 Kh |
+| 2021 | 8.760 / 8.760 | 0 | 10,5 °C | 54.248 Kh |
+| 2022 | 8.634 / 8.760 | 126 | 11,5 °C | 47.110 Kh |
+| 2023 | 8.755 / 8.760 | 5 | 11,6 °C | 46.300 Kh |
+| 2024 | 8.780 / 8.784 | 4 | 12,3 °C | 42.315 Kh |
+| 2025 | 8.759 / 8.760 | 1 | 11,1 °C | 48.325 Kh |
+
+Lücken 2018 und 2022 liegen im Sommer (Juni bzw. Aug./Sep.) und sind für den Wärmeverlust kaum relevant.
+
+**Berliner Stationen 2024 (gleiche Gebäudeparameter):** Die Adresse des EBZ-Objekts ist nicht bekannt; eine „nächstgelegene“ Station kann daher nicht bestimmt werden. Verfügbar mit Daten bis 2025: Tempelhof 00433 (zentral, 4 h fehlen), Dahlem 00403 (Südwest, 2 h), Berlin Brandenburg 00427 (Südost, 25 h), Buch 00400 (Nord, 73 h am 05.–08.04.). Marzahn 00420 liefert für 2024 keine Werte; Tegel 00430 und Alexanderplatz 00399 sind eingestellt.
+
+| Station 2024 | 5 Halte, 12 °C | 5 Halte, 15 °C | 6 Halte, 12 °C | 6 Halte, 15 °C | Heizgradstunden < 15 °C |
+|---|---:|---:|---:|---:|---:|
+| Tempelhof 00433 | 5.805 ✓ | 9.803 | 6.697 ✓ | 11.310 | 42.315 |
+| Dahlem 00403 | 6.183 ✓ | 10.380 | 7.133 ✓ | 11.976 | 44.600 |
+| Berlin Brandenburg 00427 | 6.460 ✓ | 10.670 | 7.454 ✓ | 12.311 | 45.122 |
+| Buch 00400 (73 h fehlen) | 6.369 ✓ | 10.641 | 7.348 ✓ | 12.277 | 45.496 |
+
+Die Stationen am Stadtrand liegen 6–9 % über Tempelhof (städtische Wärmeinsel). (Browser-Rechnung direkt auf den DWD-Rohdaten; ✓ = im EBZ-Bereich.)
+
+## 5. Vergleich EBZ-Studie (12.09.2025) unter regionalen Bedingungen
+
+Objekt: Berliner Mehrfamilienhaus, 5 Etagen zzgl. Keller, Schachtöffnung 0,10 m², Wärmeverlustpotenzial 2024 **5.398 – 8.247 kWh**. Verglichen wird der Nutzwärmeverlust bei offener Öffnung. Unbekannt: Halte (5 oder 6), Geschosshöhe, Temperatur im Schachtumfeld, Türspaltflächen, wirksame Öffnungsfläche, Station und Methodik der EBZ-Auswertung.
+
+**Identische Gebäudeparameter (6 Halte, 2,90 m, 0,029 m²/Halt, 0,10 m², ifeu ohne Korrektur):**
+
+| Innentemperatur | EU-Referenz | Berlin 2024 | Berlin Ø 2015–2025 |
+|---|---:|---:|---:|
+| 12 °C | 9.168 | 6.697 ✓ | 8.126 ✓ |
+| 15 °C (Modellwert Wohnen) | 14.212 | 11.310 | 13.264 |
+| 18 °C | 20.287 | 17.473 | 19.968 |
+
+Vollständige Variantentabelle (Halte 5/6, Geschosshöhe 2,75/2,90/3,00 m, 15/18/20 °C): `node scripts/model/ebz-vergleich.mjs`.
+
+**Mehrjähriger Klimavergleich (Tempelhof, Browser-Rechnung je Jahr):**
+
+| Jahr | 5 Halte, 12 °C | 5 Halte, 15 °C | 6 Halte, 12 °C | 6 Halte, 15 °C |
+|---|---:|---:|---:|---:|
+| 2015 | 6.298 | 10.748 | 7.266 | 12.400 |
+| 2016 | 8.200 | 13.031 | 9.461 | 15.034 |
+| 2017 | 7.624 | 12.257 | 8.796 | 14.141 |
+| 2018 | 8.248 | 12.712 | 9.516 | 14.666 |
+| 2019 | 6.252 | 10.586 | 7.213 | 12.214 |
+| 2020 | 5.643 | 9.929 | 6.511 | 11.456 |
+| 2021 | 8.706 | 13.580 | 10.045 | 15.668 |
+| 2022 | 6.895 | 11.251 | 7.955 | 12.980 |
+| 2023 | 6.597 | 10.927 | 7.611 | 12.607 |
+| **2024** | **5.805** | **9.803** | **6.697** | **11.310** |
+| 2025 | 7.203 | 11.643 | 8.311 | 13.433 |
+| Ø 2015–2025 (mittleres Jahr) | | 11.497 | 8.126 | 13.264 |
+
+2024 ist das wärmste Jahr der Reihe (12,3 °C, 42.315 Kh) mit den geringsten Verlusten; das Mittel 2015–2025 liegt rund 17 % darüber, 2021 rund 39 % darüber. Ein Einzeljahr ist für eine Potenzialabschätzung nicht repräsentativ.
+
+**Befund:** Auch mit regionalen Klimadaten liegt das ifeu-Grundmodell mit dem Modellwert 15 °C über dem EBZ-Bereich: Berlin 2024 9.803–11.310 kWh, also 19–37 % über dem oberen Wert. Gegenüber dem EU-Referenzklima (12.319–14.212 kWh) verringert sich die Abweichung deutlich. In den EBZ-Bereich führen jeweils einzeln: 12 °C Innentemperatur, eine wirksame Öffnung ≤ 60 %, ein Durchflussbeiwert 0,61–0,65 an der Öffnung oder eine wirksame Auftriebshöhe von etwa der Hälfte (siehe Sensitivität). Welche Ursache zutrifft, lässt sich ohne die EBZ-Objektdaten nicht entscheiden; das Modell wurde nicht angepasst.
+
+## 6. Sensitivitätsanalyse
+
+Vollständig in `docs/smart-flap-sensitivitaet.md` (erzeugt mit `node scripts/model/sensitivitaet.mjs`). Grundfall wie EBZ-Objekt, Werte je Schacht und Jahr, Nutzwärmeverlust bei offener Öffnung:
+
+| Parameter (übrige Werte Grundfall) | Spanne Berlin Ø 2015–2025 | Wirkung |
 |---|---|---|
-| `eu813` | Verordnung (EU) Nr. 813/2013, Anhang III, Tabelle 5 („durchschnittlich“), −10 … +15 °C, 4.910 h – https://eur-lex.europa.eu/eli/reg/2013/813 | eingebunden; Referenz und gekennzeichneter Ersatz, **nicht regional** |
-| `dwd-00433-2024` | DWD Climate Data Center, stündliche Lufttemperatur (TT_TU), Station Berlin-Tempelhof 00433, 2024 – https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/historical/ | **noch nicht erzeugt** (Download aus der Build-Umgebung nicht möglich, siehe offene Punkte) |
+| Innentemperatur 12 → 20 °C | 8.126 – 25.360 kWh | stärkster Einfluss (Verlust ∝ ΔT^1,5) |
+| Türspalt 0,015 → 0,029 m²/Halt | 10.234 – 13.264 kWh | mittel (Reihenschaltung mit der Öffnung) |
+| wirksame Öffnung 50 → 100 % | 7.352 – 13.264 kWh | stark |
+| Cd Öffnung/Türspalt 0,61/0,61 → 1/1 | 8.091 – 13.264 kWh | stark, physikalisch begründet |
+| wirksame Höhe Faktor 0,5 → 1,0 | 9.379 – 13.264 kWh | mittel (Verlust ∝ √H) |
+| Schließanteil 80 → 98 %, Restleckage 0 → 20 % | vermeidbar 8.180 – 12.999 kWh | mittel |
 
-**Verarbeitung:** `node scripts/dwd/build-climate.mjs --station 00433 --year 2024 [--file <zip>]` lädt bzw. liest das ZIP, filtert das Jahr (UTC), erkennt Fehlwerte (−999) und fehlende Stunden (Soll 8.784 h) ohne Auffüllen, fasst verlustfrei in 0,1-K-Intervalle zusammen, schreibt `assets/data/climate/<id>.json` (inkl. Lückenliste) und erzeugt `assets/js/smart-flap/climate-dwd.js` (wenige KB). Beim Seitenaufruf werden nur diese Intervalle geladen.
+**Unterscheidung der Energiegrößen (Grundfall, Berlin Ø 2015–2025):** Nutzwärmeverlust offen 13.264 kWh → vermeidbare Nutzwärme 10.612 / 11.938 / 12.601 kWh (80 / 90 / 95 %) → Endenergieeinsparung 12.484 / 14.045 / 14.825 kWh (÷ 85 %). Die Endenergie ist größer als die vermeidbare Nutzwärme, weil Erzeugungs- und Verteilverluste mit eingespart werden.
 
-**PLZ-Zuordnung:** `config.climate.postcodeRules` (derzeit Berlin 10115–14199 → `dwd-00433-2024`); ohne Datensatz automatisch EU-Ersatz mit Kennzeichnung. Für den regulären Einsatz: PLZ-Schwerpunkte → nächstgelegene geeignete Station (Höhenlage beachten) und mehrjährige Profile bzw. DWD-Testreferenzjahre statt Einzeljahr.
+## 7. Durchflussbeiwerte (vorbereitet, nicht aktiviert)
 
-## 5. Vergleich EBZ-Studie (12.09.2025)
+Hinweis: In dieser Umgebung ist keine Websuche verfügbar; die folgenden Angaben stammen aus der Fachliteratur, wie ich sie kenne, und müssen vor einer Übernahme anhand der Originalquellen geprüft werden.
 
-Objekt: Berliner Mehrfamilienhaus, 5 Etagen zzgl. Keller, Schachtöffnung 0,10 m², Wärmeverlustpotenzial 2024: **5.398 – 8.247 kWh**. Unbekannt: Halte (5 oder 6), Geschosshöhe, Temperatur im Treppenhaus/Schachtumfeld, tatsächliche Türspaltflächen, Station und Methodik der EBZ-Auswertung. Das Modell wurde **nicht** angepasst; gerechnet werden Varianten (`node scripts/model/ebz-vergleich.mjs`):
+- Die ifeu-Näherung rechnet mit **geometrischen Flächen ohne Durchflussbeiwert** (entspricht Cd = 1). Reale Öffnungen haben wegen Strahleinschnürung und Reibung einen kleineren wirksamen Querschnitt.
+- **Scharfkantige Öffnungen:** Cd ≈ 0,6–0,65. Gebräuchliche Werte: 0,61 (Blende, z. B. CIBSE AM10 „Natural ventilation in non-domestic buildings“), 0,65 (ASHRAE Handbook – Fundamentals, Kapitel Lüftung und Infiltration, für große Öffnungen).
+- **Rauchabzugsöffnungen:** Für geprüfte Klappen/Geräte wird der aerodynamisch wirksame Querschnitt (Cv · A) nach EN 12101-2 produktbezogen angegeben; Gitter, Lamellen und Wetterschutz verringern den wirksamen Querschnitt zusätzlich.
+- **Türspalte:** Leckagen werden oft mit einem Potenzansatz (Exponent n ≈ 0,5–0,7) oder einer effektiven Leckagefläche beschrieben. Entscheidend ist, ob die ifeu-Türspaltfläche von 0,029 m² **geometrisch oder bereits effektiv** gemeint ist. Ist sie effektiv, darf auf A1 kein weiterer Beiwert angewendet werden.
 
-| Klimadaten | Halte | Geschosshöhe | Innentemp. | Wärmeverlust offen | im EBZ-Bereich (5.398–8.247) | Abw. zur Mitte |
-|---|---:|---:|---:|---:|---|---:|
-| dwd-00433-2024 | – | – | – | Datensatz noch nicht erzeugt | – | – |
-| eu813 | 5 | 2,75 m | 15 °C | 11.996 kWh | nein | +76 % |
-| eu813 | 5 | 2,75 m | 18 °C | 17.123 kWh | nein | +151 % |
-| eu813 | 5 | 2,75 m | 20 °C | 20.939 kWh | nein | +207 % |
-| eu813 | 5 | 2,90 m | 15 °C | 12.319 kWh | nein | +81 % |
-| eu813 | 5 | 2,90 m | 18 °C | 17.584 kWh | nein | +158 % |
-| eu813 | 5 | 2,90 m | 20 °C | 21.502 kWh | nein | +215 % |
-| eu813 | 5 | 3,00 m | 15 °C | 12.529 kWh | nein | +84 % |
-| eu813 | 5 | 3,00 m | 18 °C | 17.885 kWh | nein | +162 % |
-| eu813 | 5 | 3,00 m | 20 °C | 21.870 kWh | nein | +221 % |
-| eu813 | 6 | 2,75 m | 15 °C | 13.840 kWh | nein | +103 % |
-| eu813 | 6 | 2,75 m | 18 °C | 19.755 kWh | nein | +190 % |
-| eu813 | 6 | 2,75 m | 20 °C | 24.157 kWh | nein | +254 % |
-| eu813 | 6 | 2,90 m | 15 °C | 14.212 kWh | nein | +108 % |
-| eu813 | 6 | 2,90 m | 18 °C | 20.287 kWh | nein | +197 % |
-| eu813 | 6 | 2,90 m | 20 °C | 24.807 kWh | nein | +264 % |
-| eu813 | 6 | 3,00 m | 15 °C | 14.455 kWh | nein | +112 % |
-| eu813 | 6 | 3,00 m | 18 °C | 20.634 kWh | nein | +202 % |
-| eu813 | 6 | 3,00 m | 20 °C | 25.232 kWh | nein | +270 % |
+**Umsetzung:** `config.energy.modelParameters.dischargeCoefficients = { opening: 1, doorGap: 1 }`, dazu getrennt `effectiveOpeningShare` und `stackHeightFactor`, alle standardmäßig 1,0 (ifeu-Referenz unverändert, per Test abgesichert). Richtwerte 0,61 und 0,65 sind hinterlegt, aber nicht aktiv.
 
-**Befund (vorläufig, mit EU-Referenzklima):** Alle Varianten liegen über dem EBZ-Bereich, die günstigste (5 Halte, 2,75 m, 15 °C) bei 11.996 kWh, rund 76 % über der Bereichsmitte bzw. 45 % über dem oberen Wert. Der endgültige Vergleich erfordert Berlin 2024 (DWD). Mögliche Ursachen, die geprüft werden sollten (ohne Anpassung „auf Ziel“): fehlender Durchflussbeiwert (Cd ≈ 0,6 bei scharfkantigen Öffnungen) in der ifeu-Näherung, wirksame freie Fläche von Gitter/Lamellen < 0,10 m², niedrigere Temperatur im Schachtumfeld, kleinere Türspaltflächen, wirksame Auftriebshöhe (neutrale Ebene) kleiner als Halte × Geschosshöhe, Messmethodik/Bezug der EBZ-Werte.
+**Einordnung:** Mit Cd = 0,61 nur an der Öffnung (Türspalt effektiv) ergibt sich für Berlin 2024 7.509 kWh (im EBZ-Bereich), im Mittel 2015–2025 8.807 kWh (knapp darüber). Das ist ein physikalisch begründeter Wert und keine Anpassung an das Ergebnis. Die Übereinstimmung ist aber noch kein Nachweis, solange die EBZ-Objektdaten fehlen.
 
-**Konsequenz für die Preview:** Die ausgewiesenen Einsparungen und Amortisationszeiten sind bis zur Validierung vermutlich **zu optimistisch**. Deshalb bleibt die Prognose auf der Produktionsseite deaktiviert.
+## 8. Abweichungen erklärt
 
-## 6. Offene Validierungspunkte
+1. **Klima:** Das EU-Referenzklima enthält nur die Heizperiode −10 … +15 °C mit mehr sehr kalten Stunden. Unter 15 °C ist die Wärmemenge fast gleich wie im Berliner Mittel (48.796 bzw. 48.097 Kh), der Verlust wegen der ΔT^1,5-Abhängigkeit aber höher (14.212 bzw. 13.264 kWh). Für höhere Innentemperaturen kehrt sich das um, weil die Stunden zwischen 15 °C und Ti in der EU-Tabelle fehlen.
+2. **Einzeljahr 2024:** wärmstes Jahr der Reihe, 15 % weniger Verlust als das Mittel. Eine EBZ-Auswertung für 2024 liegt deshalb systematisch niedrig.
+3. **Innentemperatur:** größte Unsicherheit. Maßgeblich ist die Lufttemperatur im Schacht bzw. Treppenhaus, nicht die Wohnraumtemperatur; 12–15 °C sind für unbeheizte Treppenhäuser plausibel, aber unbelegt.
+4. **Strömungswiderstände:** Die ifeu-Näherung rechnet ohne Durchflussbeiwert. Sind die Flächen geometrisch gemeint, sinkt der Volumenstrom mit Cd = 0,61–0,65 auf beiden Öffnungen um 35–39 % (Berlin Ø: 13.264 → 8.091–8.622 kWh).
+5. **Wirksame Höhe:** Bei über die Höhe verteilten Türspalten liegt die neutrale Ebene im Schacht, die wirksame Auftriebshöhe ist kleiner als Halte × Geschosshöhe.
+6. **Halte:** „5 Etagen zzgl. Keller“ kann 5 oder 6 Halte bedeuten (−13 % bei 5 Halten).
 
-1. **DWD Berlin 2024 erzeugen:** Aus der Build-Umgebung war opendata.dwd.de nicht erreichbar. Entweder ZIP `stundenwerte_TU_00433_*_hist.zip` bereitstellen (dann `--file`) oder das Skript in einer Umgebung mit Internetzugang ausführen; Ergebnis (inkl. Lückenliste) committen.
-2. **EBZ-Vergleich mit Berlin 2024** wiederholen; Objektparameter der EBZ-Studie (Halte, Geschosshöhe, Temperaturen, Messzeitraum, Station) beschaffen.
-3. **Modellabweichung** (Abschnitt 5) fachlich bewerten: Durchflussbeiwert, wirksame Fläche, Auftriebshöhe, Restleckage.
-4. **Türspaltfläche > 1.000 kg** validieren (derzeit keine Abschätzung).
-5. **Heizungsnutzungsgrad 85 %**, Nutzungsgrad Fernwärme, Arbeitszahl Wärmepumpe festlegen.
-6. **Halte = Geschosse** (Keller, Tiefgarage, Durchlader) und Schachtkopf/-grube berücksichtigen.
-7. **Gemeinsame Schächte** und Projektkosten bei mehreren Anlagen (derzeit Amortisation je Anlage).
-8. **PLZ → Station** bundesweit (Geodaten, Lizenz) und mehrjährige Profile/Testreferenzjahre.
-9. **Betreuung 399 €** kaufmännisch bestätigen (F-13); bei 449 € verlängert sich jede Amortisation.
-10. **Fachliche Freigabe** der objektbezogenen Prognose, danach `modelReleased: true`.
+## 9. Offene Validierungspunkte
+
+1. **EBZ-Objektdaten** beschaffen: Adresse bzw. Station, Halte, Geschosshöhe, gemessene Schacht-/Treppenhaustemperaturen, Art und freier Querschnitt der Öffnung, Methode der Potenzialermittlung.
+2. **Durchflussbeiwert** fachlich festlegen und klären, ob die ifeu-Türspaltfläche geometrisch oder effektiv ist; Originalquellen (ifeu, ASHRAE, CIBSE, EN 12101-2) prüfen.
+3. **Modell-Innentemperaturen** je Gebäudetyp anhand von Messungen bestätigen (Wohnen 15 °C ist der stärkste Hebel).
+4. **Wirksame Auftriebshöhe** (neutrale Ebene, Schachtkopf/-grube) modellieren oder begründet festlegen.
+5. **Klimaprofile:** bundesweite Zuordnung PLZ → Station und DWD-Testreferenzjahre; bis dahin außerhalb Berlins EU-Ersatz (gekennzeichnet).
+6. **Türspaltfläche > 1.000 kg**, Heizungsnutzungsgrad 85 %, Fernwärme/Wärmepumpe, Restleckage, Öffnungszeiten.
+7. **Halte = Geschosse** (Keller, Tiefgarage, Durchlader) und gemeinsame Schächte.
+8. **Betreuung 399 €** kaufmännisch bestätigen (F-13).
+9. **Fachliche Freigabe** der objektbezogenen Prognose, erst dann `modelReleased: true`.

@@ -84,3 +84,15 @@ test('EBZ-Vergleich: Varianten der unbekannten Objektparameter, keine Modellanpa
   // dokumentierter Befund mit EU-Referenzklima: alle Varianten über dem EBZ-Bereich
   assert.ok(eu.every((r) => r.kWh > EBZ.highKWh));
 });
+
+test('Sensitivitätsanalyse: alle geforderten Parameter, identische Gebäudeparameter, Grundfall reproduzierbar', async () => {
+  const { report, lossOpen, avoidable, BASE } = await import('../scripts/model/sensitivitaet.mjs');
+  const r = report();
+  for (const s of ['Innentemperatur', 'Türspaltfläche je Haltestelle', 'Wirksame Schachtöffnung', 'Durchflussbeiwerte', 'Wirksame Höhe', 'Restleckage', 'vermeidbare Nutzwärme', 'Endenergieeinsparung']) assert.ok(r.includes(s), s);
+  for (const t of ['12 °C', '14 °C', '15 °C', '16 °C', '18 °C', '20 °C', '0,015 m²', '0,020 m²', '0,029 m²']) assert.ok(r.includes(t), t);
+  assert.equal(BASE.stops, 6); assert.equal(BASE.openingAreaM2, 0.10);
+  assert.equal(Math.round(lossOpen({}, 'dwd-00433-2024')), 11310);
+  assert.equal(Math.round(lossOpen({}, 'eu813')), 14212);
+  assert.ok(Math.abs(avoidable({}, 'dwd-00433-2024', 0.9, 0) - 0.9 * lossOpen({}, 'dwd-00433-2024')) < 1e-9);
+  assert.ok(avoidable({}, 'dwd-00433-2024', 0.9, 0.2) < avoidable({}, 'dwd-00433-2024', 0.9, 0));
+});

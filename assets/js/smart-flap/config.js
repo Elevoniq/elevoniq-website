@@ -70,7 +70,23 @@
         kelvinOffset: 273.15,
         // Restleckage der geschlossenen Klappe als Anteil der freien Öffnungsfläche.
         // Vorläufig 0 (nicht validiert); separat konfigurierbar.
-        residualLeakageShare: 0
+        residualLeakageShare: 0,
+
+        // ── Strömungstechnische Korrekturen (separat, NICHT kalibriert) ──
+        // Standard 1,0 = ifeu-Ansatz ohne Korrektur (Referenztests unverändert).
+        // Physikalische Richtwerte (fachlich zu bestätigen, siehe docs):
+        //   scharfkantige Öffnung/Blende Cd ≈ 0,60–0,65 (z. B. ASHRAE Fundamentals: 0,65;
+        //   CIBSE AM10: 0,61); Türspalte als Leckage oft mit Cd ≈ 0,6–0,7 bzw. Potenzansatz.
+        dischargeCoefficients: { opening: 1, doorGap: 1 },
+        dischargeCoefficientReference: [
+          { label: 'scharfkantige Öffnung (CIBSE AM10)', value: 0.61 },
+          { label: 'große Öffnung (ASHRAE Fundamentals)', value: 0.65 }
+        ],
+        // Wirksamer Anteil der freien Öffnungsfläche (Gitter, Lamellen, Wetterschutz).
+        effectiveOpeningShare: 1,
+        // Faktor auf die Modellhöhe H (wirksame Höhe für den thermischen Auftrieb,
+        // z. B. Lage der neutralen Ebene bei über die Höhe verteilten Türspalten).
+        stackHeightFactor: 1
       },
 
       // ── Energiemodell V2 (ifeu-Modellansatz, Studie 30.06.2021, S. 9) ──
@@ -178,9 +194,9 @@
     climate: {
       fallbackDataset: 'eu813',
       postcodeRules: [
-        // Berlin: erste empirische Vergleichsrechnung, Station Berlin-Tempelhof (DWD 00433), Jahr 2024.
-        // Ein Einzeljahr ist nicht repräsentativ; regulär mehrjährige Profile bzw. DWD-Testreferenzjahre.
-        { from: 10115, to: 14199, dataset: 'dwd-00433-2024', label: 'Berlin-Tempelhof (DWD 00433), 2024' }
+        // Berlin: mittleres Jahr 2015–2025 der Station Berlin-Tempelhof (DWD 00433).
+        // Das Einzeljahr 2024 (dwd-00433-2024) dient nur der EBZ-Vergleichsrechnung.
+        { from: 10115, to: 14199, dataset: 'dwd-00433-2015-2025', label: 'Berlin-Tempelhof (DWD 00433), Mittel 2015–2025' }
       ]
     },
 
