@@ -24,6 +24,7 @@
   var CFG = root.ElevonIQSmartFlapConfig;
   var Energy = root.ElevonIQSmartFlapEnergy;
   var Commercial = root.ElevonIQSmartFlapCommercial;
+  var Charts = root.ElevonIQSmartFlapCharts;
   if (!CFG || !Energy || !Commercial) return;
 
   // ──────────────────────────────────────────────────────────────
@@ -399,6 +400,8 @@
       lines.push('Heizsystem: ' + (d.heating ? d.heating.label + (d.finalEnergyAvailable ? ', Nutzungsgrad ' + fmt(d.heating.efficiency * 100) + ' %' : ', kein Nutzungsgrad angesetzt') : 'keine Angabe'));
       if (ind.gross) {
         lines.push('Heizkostenersparnis gesamt: ' + eur(ind.gross.total.low) + ' – ' + eur(ind.gross.total.high) + '/Jahr');
+        lines.push('Nettoeinsparung nach Betreuung gesamt: ' + eur(ind.net.total.low) + ' – ' + eur(ind.net.total.high) + '/Jahr (gebäudetypisch ' + eur(ind.net.total.base) + ')');
+        if (ind.co2 && ind.co2.low.available) lines.push('CO₂-Einsparpotenzial: ' + fmt(ind.co2.low.kg / 1000, 1) + ' – ' + fmt(ind.co2.high.kg / 1000, 1) + ' t/Jahr (' + ind.co2.low.carrierLabel + ', ' + fmt(ind.co2.low.gPerKWh) + ' g/kWh, ' + ind.co2.low.source + ')');
         lines.push('Amortisation' + (ind.units > 1 ? ' für alle ' + ind.units + ' Anlagen (Investition ' + eur(ind.investmentTotal) + ')' : ' je Anlage') + ': ' + years(ind.payback.best) + ' bis ' + years(ind.payback.worst) + ' (gebäudetypisch: ' + years(ind.payback.base) + ')');
         lines.push('Hinweis: Spanne = modellbasierte Orientierung, kein statistisches Konfidenzintervall');
       }
@@ -907,22 +910,164 @@
       return 'unter diesen Annahmen nicht wirtschaftlich';
     }
 
-    function tile(label, value, sub) {
-      return el('div', { className: 'sf-check__tile' }, [
-        el('p', { className: 'sf-check__tile-label', text: label }),
-        el('p', { className: 'sf-check__tile-value', text: value }),
-        el('p', { className: 'sf-check__tile-sub', text: sub })
+
+    // ── Ergebnis-Dashboard (nur Darstellung; Werte aus compute()) ──
+    var dash = { scenario: 'base', horizon: 15 };
+    var SCEN = [['low', 'Unten'], ['base', 'Gebäudetypisch', 'Typisch'], ['high', 'Oben']];
+    var HORIZONS = [5, 10, 15, 20];
+
+    function segmented(label, options, current, onPick) {
+      var g = el('div', { className: 'sf-dash__seg', role: 'group', 'aria-label': label });
+      options.forEach(function (o) {
+        var b = el('button', { type: 'button', className: 'sf-dash__seg-btn', 'aria-pressed': String(o[0] === current), 'aria-label': o[2] ? o[1] : null },
+          o[2] ? [el('span', { className: 'sf-dash__seg-long', text: o[1] }), el('span', { className: 'sf-dash__seg-short', 'aria-hidden': 'true', text: o[2] })] : [o[1]]);
+        b.addEventListener('click', function () {
+          Array.prototype.forEach.call(g.children, function (x) { x.setAttribute('aria-pressed', 'false'); });
+          b.setAttribute('aria-pressed', 'true');
+          onPick(o[0]);
+        });
+        g.appendChild(b);
+      });
+      return g;
+    }
+    function card(title, children, extra) {
+      return el('section', { className: 'sf-dash__card' + (extra ? ' ' + extra : '') }, [el('h4', { className: 'sf-dash__card-title', text: title })].concat(children));
+    }
+    function signedEur(v) { return (v < 0 ? '−' : '+') + eur(Math.abs(v)); }
+    function axisEur(v, compact) {
+      var a = Math.abs(v), k = Math.round(a / 100) / 10, d = a % 1000 === 0 ? 0 : 1;
+      var t = compact ? (a === 0 ? '0' : fmt(k, d)) : a >= 1000 ? fmt(k, d) + ' Tsd. €' : fmt(a) + ' €';
+      return (v < 0 ? '−' : '') + t;
+    }
+
+    function rangeChart(lo, base, hi, unit, f) {
+      var sc = Charts.niceScale(0, hi * 1.05, 4);
+      var pos = function (v) { return Math.max(0, Math.min(100, v / sc.max * 100)); };
+      var track = el('div', { className: 'sf-range__track', 'aria-hidden': 'true' }, [
+        el('div', { className: 'sf-range__band', style: 'left:' + pos(lo) + '%;width:' + (pos(hi) - pos(lo)) + '%' }),
+        el('div', { className: 'sf-range__end', style: 'left:' + pos(lo) + '%' }),
+        el('div', { className: 'sf-range__end', style: 'left:' + pos(hi) + '%' }),
+        el('div', { className: 'sf-range__typ', style: 'left:' + pos(base) + '%' })
+      ]);
+      var axis = el('div', { className: 'sf-range__axis', 'aria-hidden': 'true' }, sc.ticks.map(function (t) {
+        return el('span', { style: 'left:' + pos(t) + '%', text: fmt(t) });
+      }));
+      return el('figure', { className: 'sf-range' }, [
+        el('div', { className: 'sf-range__typ-label', style: 'left:' + pos(base) + '%', 'aria-hidden': 'true', text: 'gebäudetypisch ' + f(base) }),
+        track, axis,
+        el('div', { className: 'sf-range__ends' }, [
+          el('span', null, [el('span', { className: 'sf-range__k', text: 'Unteres Szenario' }), el('strong', { text: f(lo) })]),
+          el('span', { className: 'sf-range__ends-r' }, [el('span', { className: 'sf-range__k', text: 'Oberes Szenario' }), el('strong', { text: f(hi) })])
+        ]),
+        el('figcaption', { className: 'sf-dash__caption', text: unit + ' pro Jahr. Unteres und oberes Szenario aus unterschiedlichen Modellannahmen; der Punkt markiert das gebäudetypische Szenario. Keine statistische Wahrscheinlichkeit.' })
+      ]);
+    }
+
+    function economicsChart(ind, units) {
+      var box = el('div');
+      function draw() {
+        var k = dash.scenario;
+        var gross = ind.gross.total[k], extra = CFG.commercial.annualServiceNet * units, net = ind.net.total[k];
+        var max = Math.max(gross, extra, Math.abs(net)) || 1;
+        function bar(label, value, cls, text) {
+          return el('div', { className: 'sf-econ__row' }, [
+            el('div', { className: 'sf-econ__label' }, [el('span', { text: label }), el('strong', { className: 'sf-econ__val' + (value < 0 ? ' is-neg' : ''), text: text })]),
+            el('div', { className: 'sf-econ__track', 'aria-hidden': 'true' }, [el('div', { className: 'sf-econ__bar ' + cls, style: 'width:' + Math.max(1.5, Math.abs(value) / max * 100) + '%' })])
+          ]);
+        }
+        box.innerHTML = '';
+        box.appendChild(bar('Brutto-Heizkostenersparnis', gross, 'is-gross', '+' + eur(gross)));
+        box.appendChild(bar('Laufende Zusatzkosten (Betreuung' + (units > 1 ? ', ' + units + ' Anlagen' : '') + ')', -extra, 'is-cost', '−' + eur(extra)));
+        box.appendChild(bar(net < 0 ? 'Verbleibender Fehlbetrag' : 'Verbleibende Nettoeinsparung', net, net < 0 ? 'is-deficit' : 'is-net', signedEur(net)));
+      }
+      draw();
+      return el('div', null, [
+        segmented('Szenario für die jährliche Wirtschaftlichkeit', SCEN, dash.scenario, function (v) { dash.scenario = v; draw(); }),
+        el('div', { 'aria-live': 'polite' }, [box]),
+        el('p', { className: 'sf-dash__caption', text: 'Euro pro Jahr bei ' + fmt(lastResult ? lastResult.price : CFG.commercial.defaultEnergyPrice, 2) + ' €/kWh. Betreuung ' + eur(CFG.commercial.annualServiceNet) + ' je Anlage und Jahr (vorläufig).' })
+      ]);
+    }
+
+    function paybackChart(ind, units) {
+      var I = ind.investmentTotal;
+      var series = [
+        { key: 'high', label: 'Oberes Szenario', net: ind.net.total.high, color: Charts.colors.petrol },
+        { key: 'base', label: 'Gebäudetypisch', net: ind.net.total.base, color: Charts.colors.grey, dashed: true },
+        { key: 'low', label: 'Unteres Szenario', net: ind.net.total.low, color: Charts.colors.navy }
+      ];
+      var plot = el('div', { className: 'sf-chart' });
+      var summary = el('p', { className: 'sf-pay__summary', 'aria-live': 'polite' });
+      var legend = el('ul', { className: 'sf-chart__legend' }, series.map(function (sr) {
+        return el('li', null, [el('span', { className: 'sf-chart__swatch' + (sr.dashed ? ' is-dashed' : ''), style: sr.dashed ? null : 'background:' + sr.color, 'aria-hidden': 'true' }), sr.label]);
+      }).concat([el('li', null, [el('span', { className: 'sf-chart__swatch is-dot', 'aria-hidden': 'true' }), 'Amortisationspunkt'])]));
+      var uid2 = nextId('pay');
+      function draw() {
+        var H = dash.horizon;
+        var bal = series.map(function (sr) { return Charts.balanceAt(I, sr.net, H); });
+        var be = series.map(function (sr) { return Charts.breakEven(I, sr.net, H); });
+        function txt(v) { return (v >= 0 ? 'Überschuss ' : 'Fehlbetrag ') + eur(Math.abs(v)); }
+        var desc = 'Anfangsinvestition ' + eur(I) + ' im Jahr 0. Kumulierte Nettoeinsparung nach ' + H + ' Jahren: '
+          + series.map(function (sr, i) { return sr.label + ' ' + signedEur(bal[i]) + (be[i] !== null ? ', Amortisation nach ca. ' + fmt(be[i], 1) + ' Jahren' : ', keine Amortisation im Zeitraum'); }).join('; ') + '.';
+        Charts.renderPayback(plot, { investment: I, series: series, band: ['low', 'high'], horizon: H, formatAxis: axisEur,
+          title: 'Kumulierte Nettoeinsparung über ' + H + ' Jahre', desc: desc, idTitle: uid2 + '-t', idDesc: uid2 + '-d' });
+        var lo = bal[2], hi = bal[0];
+        summary.innerHTML = '';
+        summary.appendChild(el('span', { className: 'sf-pay__k', text: 'Nach ' + H + ' Jahren' }));
+        summary.appendChild(el('strong', { className: hi < 0 ? 'is-neg' : '', text: lo === hi ? txt(lo) : (lo >= 0 && hi >= 0 ? 'Überschuss ' + eur(lo) + ' bis ' + eur(hi) : lo < 0 && hi < 0 ? 'Fehlbetrag ' + eur(Math.abs(hi)) + ' bis ' + eur(Math.abs(lo)) : txt(lo) + ' (unten) bis ' + txt(hi) + ' (oben)') }));
+        summary.appendChild(el('span', { className: 'sf-pay__k', text: 'Gebäudetypisch: ' + txt(bal[1]) + (be[1] !== null ? ', Amortisation nach ca. ' + fmt(be[1], 1) + ' Jahren' : be[1] === null && series[1].net > 0 ? ', Amortisation nach mehr als ' + H + ' Jahren' : ', keine Amortisation') }));
+      }
+      draw();
+      return el('div', null, [
+        segmented('Betrachtungszeitraum', HORIZONS.map(function (y) { return [y, y + ' Jahre', y + ' J.']; }), dash.horizon, function (v) { dash.horizon = v; draw(); }),
+        summary, plot, legend,
+        el('p', { className: 'sf-dash__caption', text: 'Jahr 0: Investition ' + eur(I) + (units > 1 ? ' für ' + units + ' Anlagen' : '') + ' netto. Danach kumulierte Nettoeinsparung (Heizkostenersparnis abzüglich Betreuung) ohne Preissteigerung und Zinsen. Schattiert: Bandbreite zwischen unterem und oberem Szenario.' })
+      ]);
+    }
+
+    function co2Card(ind, i) {
+      if (ind.co2 && ind.co2.low.available) {
+        var base = Energy.co2Kg(ind.finalEnergy.total.base, i.carrier, CFG.co2);
+        var t = function (kg) { return fmt(kg / 1000, 1) + ' t'; };
+        return card('CO₂-Einsparpotenzial', [
+          el('p', { className: 'sf-dash__big', text: t(ind.co2.low.kg) + ' – ' + t(ind.co2.high.kg) }),
+          el('p', { className: 'sf-dash__sub', text: 'CO₂-Äquivalent pro Jahr' + (base.available ? '; gebäudetypisch ca. ' + t(base.kg) : '') }),
+          el('p', { className: 'sf-dash__caption', text: ind.co2.low.carrierLabel + ', Emissionsfaktor ' + fmt(ind.co2.low.gPerKWh) + ' g CO₂/kWh Endenergie (' + ind.co2.low.source + ').' })
+        ]);
+      }
+      var why = !i.carrier ? 'Mit Angabe Ihres Energieträgers weisen wir die CO₂-Einsparung nachvollziehbar aus.'
+        : i.carrier === 'fernwaerme' ? 'Bei Fernwärme hängt der Emissionsfaktor vom Netz ab. Wir weisen CO₂ mit den Daten Ihres Versorgers aus.'
+        : i.carrier === 'strom' ? 'Bei Wärmepumpen hängt die CO₂-Einsparung von der Effizienz der Anlage ab. Wir bewerten sie im Gespräch.'
+        : 'Für diesen Energieträger liegt kein hinterlegter Emissionsfaktor vor. Wir bewerten die CO₂-Wirkung im Gespräch.';
+      return card('CO₂-Einsparpotenzial', [el('p', { className: 'sf-dash__sub', text: why })], 'sf-dash__card--quiet');
+    }
+
+    function benefitsCard() {
+      var icon = function (d) { var x = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); x.setAttribute('viewBox', '0 0 24 24'); x.setAttribute('aria-hidden', 'true'); x.setAttribute('class', 'sf-dash-benefit__icon');
+        var pth = document.createElementNS('http://www.w3.org/2000/svg', 'path'); pth.setAttribute('d', d); pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', 'currentColor'); pth.setAttribute('stroke-width', '1.8'); pth.setAttribute('stroke-linecap', 'round'); pth.setAttribute('stroke-linejoin', 'round'); x.appendChild(pth); return x; };
+      var items = [
+        ['M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z', 'Bedarfsorientierte Instandhaltung', 'Zustandsdaten aus dem Schacht helfen, Wartung nach Bedarf statt nach Kalender zu planen.'],
+        ['M3 12h4l2-5 4 10 2-5h6', 'Digitale Anlagenüberwachung', 'Klappenstatus, Öffnungszeiten und Störungen nachvollziehbar dokumentiert.'],
+        ['M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6', 'Immobilienwirtschaftlicher Nutzen', 'Niedrigere Betriebskosten und dokumentierte Anlagentechnik als Argument bei Vermietung und Bewertung.'],
+        ['M12 21c-4.5-2.5-7-6-7-10a7 7 0 0 1 14 0c0 4-2.5 7.5-7 10zM12 7v8M9 12l3 3 3-3', 'ESG-Potenzial', 'Daten zu Energie und Betrieb als Grundlage für ESG-Berichte und Sanierungsfahrpläne.']
+      ];
+      return card('Zusätzliche Vorteile', [
+        el('ul', { className: 'sf-dash-benefits' }, items.map(function (it) {
+          return el('li', { className: 'sf-dash-benefit' }, [icon(it[0]), el('div', null, [el('strong', { text: it[1] }), el('span', { text: it[2] })])]);
+        })),
+        el('p', { className: 'sf-dash__caption', text: 'Ohne zusätzliche Einspar- oder Wertbeträge; Nutzen und Umfang klären wir im Gespräch.' })
       ]);
     }
 
     function v2Block(r) {
       var ind = r.individual, d = ind.details, bd = d.building, i = r.input;
-      var wrap = el('div');
+      var units = d.shafts, wide = d.range.wide, c = CFG.commercial;
+      var wrap = el('div', { className: 'sf-dash' });
+
       // Zusammenfassung der Immobilie
       var facts = [
         ['Gebäudetyp', (labelOf(BUILDING_TYPES, i.buildingType) || bd.profile.label + ' (angenommen)')],
         ['Geschosse', i.floors + ' (Modell: ' + bd.stopsAssumed + ' Haltestellen)'],
-        ['Aufzüge', d.shafts + (d.shafts === 1 ? ' Schacht' : ' Schächte') + (bd.shaft.countSource === 'assumption' ? ' (angenommen)' : '')],
+        ['Aufzüge', units + (units === 1 ? ' Schacht' : ' Schächte') + (bd.shaft.countSource === 'assumption' ? ' (angenommen)' : '')],
         ['Tragfähigkeit', bd.capacity.label + (bd.capacity.source === 'assumption' ? ' (angenommen)' : '')],
         ['Heizung', d.heating ? d.heating.label + (i.carrier ? '' : ' (angenommen)') : 'keine Angabe'],
         ['Zugänge zu den Aufzügen', labelOf(ACCESS, i.access) || 'keine Angabe'],
@@ -930,31 +1075,48 @@
       ];
       var dl = el('dl', { className: 'sf-check__facts' });
       facts.forEach(function (f) { dl.appendChild(el('div', null, [el('dt', { text: f[0] }), el('dd', { text: f[1] })])); });
-      wrap.appendChild(el('div', { className: 'sf-check__box' }, [el('p', { className: 'sf-check__box-title', text: 'Ihre Immobilie' }), dl]));
+      wrap.appendChild(el('div', { className: 'sf-dash__summary' }, [el('p', { className: 'sf-check__box-title', text: 'Ihre Immobilie' }), dl]));
 
-      // Kennzahlen (gleich große Kacheln): individuelles Ergebnis im Vordergrund
-      var c = CFG.commercial, wide = d.range.wide, units = d.shafts;
+      // Vier Kennzahlen
       function typ(text) { return wide ? el('p', { className: 'sf-check__tile-typical', text: 'Gebäudetypisch: ' + text }) : null; }
-      function tileT(label, value, sub, typical) {
-        var t = tile(label, value, sub);
-        if (typical) t.insertBefore(typical, t.lastChild);
-        return t;
+      function kpi(label, value, sub, typical) {
+        return el('div', { className: 'sf-check__tile' }, [el('p', { className: 'sf-check__tile-label', text: label }), el('p', { className: 'sf-check__tile-value', text: value }), typical, el('p', { className: 'sf-check__tile-sub', text: sub })]);
       }
-      var energyTile = ind.finalEnergy
-        ? tileT('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (units > 1 ? ', alle ' + units + ' Anlagen' : ''), typ('ca. ' + kwh(ind.finalEnergy.total.base)))
-        : tileT('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr; Umrechnung für ' + d.heating.label + ' im Gespräch', typ('ca. ' + kwh(ind.usefulHeat.total.base)));
-      var costTile = ind.gross
-        ? tileT('Mögliche Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr bei ' + fmt(r.price, 2) + ' €/kWh', typ('ca. ' + eur(ind.gross.total.base)))
-        : tile('Mögliche Heizkostenersparnis', 'individuell', 'abhängig von Ihrem Heizsystem');
-      var payTile = ind.payback
-        ? tileT('Orientierende Amortisation', payRange(ind.payback), (units > 1 ? 'für alle ' + units + ' Anlagen, inkl. ' + units + ' × ' : 'inkl. ') + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)',
+      var energyKpi = ind.finalEnergy
+        ? kpi('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (units > 1 ? ', alle ' + units + ' Anlagen' : ''), typ('ca. ' + kwh(ind.finalEnergy.total.base)))
+        : kpi('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr; Umrechnung für ' + d.heating.label + ' im Gespräch', typ('ca. ' + kwh(ind.usefulHeat.total.base)));
+      var costKpi = ind.gross
+        ? kpi('Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr bei ' + fmt(r.price, 2) + ' €/kWh', typ('ca. ' + eur(ind.gross.total.base)))
+        : kpi('Heizkostenersparnis', 'individuell', 'abhängig von Ihrem Heizsystem');
+      var invKpi = units > 1
+        ? kpi('Investitionsannahme', 'ab ' + eur(r.investment.installation * units), 'netto für ' + units + ' Anlagen (je ab ' + eur(r.investment.installation) + '); Projektpreis individuell, Machbarkeitsstudie wird angerechnet')
+        : kpi('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ' wird bei Beauftragung angerechnet');
+      var payKpi = ind.payback
+        ? kpi('Orientierende Amortisation', payRange(ind.payback), (units > 1 ? 'für alle ' + units + ' Anlagen, inkl. ' + units + ' × ' : 'inkl. ') + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)',
             ind.payback.base.status === 'ok' ? typ('ca. ' + fmt(ind.payback.base.years, 1) + ' Jahre') : typ(years(ind.payback.base)))
-        : tile('Orientierende Amortisation', 'individuell', 'nach Bewertung Ihres Heizsystems');
-      var invTile = units > 1
-        ? tile('Investitionsannahme', 'ab ' + eur(r.investment.installation * units), 'netto für ' + units + ' Anlagen (je ab ' + eur(r.investment.installation) + '); Projektpreis individuell, Machbarkeitsstudie wird angerechnet')
-        : tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ' wird bei Beauftragung angerechnet');
-      wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyTile, costTile, payTile, invTile]));
+        : kpi('Orientierende Amortisation', 'individuell', 'nach Bewertung Ihres Heizsystems');
+      wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyKpi, costKpi, invKpi, payKpi]));
 
+      // CTA direkt nach den Kennzahlen
+      var cta1 = el('button', { type: 'button', className: 'btn-primary sf-dash__cta', text: 'Jetzt kostenlos Potenzial besprechen' });
+      cta1.addEventListener('click', function () {
+        track('smart_flap_result_cta_click', trackParams(lastResult.input, entryPoint));
+        handOver(lastResult);
+      });
+      wrap.appendChild(el('div', { className: 'sf-dash__cta-row' }, [cta1, el('p', { className: 'sf-dash__cta-note', text: 'Kostenlos und unverbindlich. Ihre Angaben und Ergebnisse übernehmen wir automatisch.' })]));
+
+      // Diagramme
+      var e = ind.finalEnergy ? ind.finalEnergy.total : ind.usefulHeat.total;
+      wrap.appendChild(card('Energieeinsparpotenzial', [rangeChart(e.low, e.base, e.high, ind.finalEnergy ? 'Endenergie in kWh' : 'Vermeidbare Nutzwärme in kWh', kwh)]));
+      if (ind.gross) {
+        wrap.appendChild(card('Jährliche Wirtschaftlichkeit', [economicsChart(ind, units)]));
+        wrap.appendChild(card('Amortisation', [paybackChart(ind, units)]));
+      } else {
+        wrap.appendChild(card('Wirtschaftlichkeit', [el('p', { className: 'sf-dash__sub', text: 'Für ' + d.heating.label + ' rechnen wir Kosten und Amortisation im Gespräch mit Ihren Daten, statt hier einen pauschalen Nutzungsgrad anzusetzen.' })], 'sf-dash__card--quiet'));
+      }
+      wrap.appendChild(el('div', { className: 'sf-dash__pair' }, [co2Card(ind, i), benefitsCard()]));
+
+      // Hinweise
       var t = d.params.indoorTemps;
       var notes = ['Die Spanne ist eine modellbasierte Orientierung aus unterschiedlichen Modellannahmen, kein statistisches Konfidenzintervall.'];
       if (wide) notes.push(t.typicalSource === 'building_type'

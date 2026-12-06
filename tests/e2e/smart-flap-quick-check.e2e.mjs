@@ -165,8 +165,8 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.ok(tiles.every((x) => x.w === tiles[0].w && x.h === tiles[0].h), "Kacheln gleich groß");
     assert.match(tiles[0].text, /ENERGIEEINSPARPOTENZIAL[\s\S]*\d[\d.]* kWh – \d[\d.]* kWh/i);
     assert.match(tiles[1].text, /\d[\d.]* € – \d[\d.]* €/);
-    assert.match(tiles[2].text, /ca\. \d+,\d – \d+,\d Jahre/);
-    assert.match(tiles[3].text, /ab 6\.490 €/);
+    assert.match(tiles[2].text, /ab 6\.490 €/);
+    assert.match(tiles[3].text, /ca\. \d+,\d – \d+,\d Jahre/);
     assert.ok(await s.page.locator(".sf-check__cta").isVisible());
     // Details eingeklappt, enthalten Modellparameter und die bisherigen Tabellen
     const det = s.page.locator(".sf-check__assumptions");
@@ -229,8 +229,8 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.match(tiles[0], /Gebäudetypisch: ca\. \d[\d.]* kWh/);
     assert.match(tiles[0], /alle 3 Anlagen/);
     assert.match(tiles[1], /Gebäudetypisch: ca\. \d[\d.]* €/);
-    assert.match(tiles[2], /für alle 3 Anlagen, inkl\. 3 × 399 €/);
-    assert.match(tiles[3], /ab 19\.470 €[\s\S]*netto für 3 Anlagen \(je ab 6\.490 €\)/);
+    assert.match(tiles[3], /für alle 3 Anlagen, inkl\. 3 × 399 €/);
+    assert.match(tiles[2], /ab 19\.470 €[\s\S]*netto für 3 Anlagen \(je ab 6\.490 €\)/);
     const t = await s.page.locator(".sf-check__step--result").innerText();
     assert.match(t, /Gebäudetypisch: mittlere Modellannahmen für Gebäude dieses Typs mit unbeheiztem Treppenhaus, kein Mittelwert der Spanne/);
     assert.match(t, /Ist bereits eine verschließbare Klappe vorhanden, fällt die Einsparung deutlich geringer aus/);
@@ -250,6 +250,105 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
       await s.close();
     });
   }
+
+  async function dashCheck(s, { type = "wohnen", floors = "6", el = "1", plz = "12685", carrier, price, ventilation } = {}) {
+    await s.page.click('.cta-row a[href="#quick-check"] >> nth=0');
+    await s.page.click(".js-sf-check-start");
+    await s.page.click(`.sf-check__option[data-value="${type}"]`);
+    await s.page.fill(".sf-check__input", floors); await s.page.click(".sf-check__next");
+    await s.page.fill(".sf-check__input", el); await s.page.click(".sf-check__next");
+    await s.page.fill(".sf-check__input", plz); await s.page.click(".sf-check__next");
+    await s.page.click('.sf-check__option[data-value="vermietung"]');
+    if (carrier || price || ventilation) {
+      if (carrier) await s.page.selectOption('.sf-check__optional select[name="carrier"]', carrier);
+      if (ventilation) await s.page.selectOption('.sf-check__optional select[name="ventilation"]', ventilation);
+      if (price) await s.page.getByLabel("Energiepreis (€/kWh)", { exact: true }).fill(price);
+      await s.page.click('.sf-check__optional button[type="submit"]');
+    } else await s.page.click("text=Ohne weitere Angaben zum Ergebnis");
+    await s.page.waitForSelector(".sf-check__step--result");
+  }
+
+  test("Dashboard: Kennzahlen, CTA nach den Kennzahlen, Diagramme reagieren auf Szenario, Zeitraum und Energiepreis", async () => {
+    const s = await session({ consent: "decline", preview: true });
+    await s.open();
+    await dashCheck(s, { carrier: "erdgas" });
+    const order = await s.page.locator(".sf-check__tile-label").allInnerTexts();
+    assert.deepEqual(order.map((x) => x.toLowerCase()), ["energieeinsparpotenzial", "heizkostenersparnis", "investitionsannahme", "orientierende amortisation"]);
+    assert.equal(await s.page.locator(".sf-dash__cta").innerText(), "Jetzt kostenlos Potenzial besprechen");
+    assert.equal(await s.page.locator(".sf-check__cta").innerText(), "Jetzt kostenlos Potenzial besprechen", "CTA am Ende bleibt");
+    const titles = await s.page.locator(".sf-dash__card-title").allInnerTexts();
+    assert.deepEqual(titles, ["Energieeinsparpotenzial", "Jährliche Wirtschaftlichkeit", "Amortisation", "CO₂-Einsparpotenzial", "Zusätzliche Vorteile"]);
+    // Bandbreite mit gebäudetypischem Punkt, keine statistische Aussage
+    const range = await s.page.locator(".sf-range").innerText();
+    assert.match(range, /gebäudetypisch [\d.]+ kWh[\s\S]*Unteres Szenario[\s\S]*Oberes Szenario[\s\S]*Keine statistische Wahrscheinlichkeit/);
+    // Szenario-Umschaltung
+    const econ = () => s.page.locator(".sf-econ__row").allInnerTexts();
+    const typ = await econ();
+    await s.page.click('.sf-dash__seg-btn:has-text("Oben")');
+    const high = await econ();
+    assert.notDeepEqual(high, typ);
+    assert.match(high[1], /−399 €/); assert.match(high[2], /Nettoeinsparung[\s\S]*\+[\d.]+ €/);
+    // Zeitraum-Umschaltung: SVG mit Titel, Nulllinie, Amortisationspunkten
+    await s.page.click('.sf-dash__seg-btn[aria-label="20 Jahre"]');
+    assert.match(await s.page.locator(".sf-chart__svg title").textContent(), /über 20 Jahre/);
+    assert.match(await s.page.locator(".sf-pay__summary").innerText(), /Nach 20 Jahren/);
+    assert.ok(await s.page.locator(".sf-chart__svg circle[fill='#fff']").count() >= 1, "Amortisationspunkt markiert");
+    assert.match(await s.page.locator(".sf-chart__svg desc").textContent(), /Anfangsinvestition 6\.490 € im Jahr 0/);
+    // CO₂ numerisch nur mit nachvollziehbarem Faktor
+    assert.match(await s.page.locator(".sf-dash__pair").innerText(), /\d+,\d t – \d+,\d t[\s\S]*Erdgas, Emissionsfaktor 240 g CO₂\/kWh Endenergie \(GEG, Anlage 9/);
+    // Vorteile ohne Beträge
+    const ben = await s.page.locator(".sf-dash-benefits").innerText();
+    assert.match(ben, /Bedarfsorientierte Instandhaltung[\s\S]*Digitale Anlagenüberwachung[\s\S]*Immobilienwirtschaftlicher Nutzen[\s\S]*ESG-Potenzial/);
+    assert.doesNotMatch(ben, /€|kWh|%/);
+    // Energiepreis ändern → Diagramme aktualisieren
+    const svgBefore = await s.page.locator(".sf-chart__svg desc").textContent();
+    await s.page.click(".sf-check__assumptions summary");
+    await s.page.fill(".sf-check__input--price", "0,30");
+    await s.page.locator(".sf-check__input--price").press("Tab");
+    await s.page.waitForFunction((b) => document.querySelector(".sf-chart__svg desc").textContent !== b, svgBefore);
+    assert.match(await s.page.locator(".sf-dash__caption >> nth=1").innerText(), /0,30 €\/kWh/);
+    assert.match(await s.page.locator(".sf-pay__summary").innerText(), /Nach 20 Jahren/, "Zeitraum bleibt erhalten");
+    // Tabellen und Parameter nur in den Details
+    assert.equal(await s.page.locator(".sf-dash table").count(), 0);
+    assert.ok(await s.page.locator(".sf-check__assumptions table").count() >= 1);
+    // CTA nach den Kennzahlen übergibt alle Ergebnisse
+    await s.page.click(".sf-dash__cta");
+    const msg = await s.page.inputValue('[name="quick_check"]');
+    assert.match(msg, /\[C\] MODELLERGEBNIS[\s\S]*Nettoeinsparung nach Betreuung gesamt[\s\S]*CO₂-Einsparpotenzial: [\d,]+ – [\d,]+ t\/Jahr \(Erdgas, 240 g\/kWh/);
+    assert.deepEqual(s.errors, []);
+    if (SHOTS) await s.page.locator(".sf-dash").screenshot({ path: path.join(SHOTS, "smart-flap-dashboard.png") });
+    await s.close();
+  });
+
+  test("Dashboard: unwirtschaftlich, Fernwärme ohne Faktor, vorhandene Klappe – korrekt dargestellt", async () => {
+    let s = await session({ consent: "decline", preview: true, viewport: { width: 360, height: 800 } });
+    await s.open();
+    await dashCheck(s, { floors: "2", price: "0,06" });
+    const pay = await s.page.locator(".sf-pay__summary").innerText();
+    assert.match(pay, /Fehlbetrag [\d.]+ € bis [\d.]+ €/);
+    assert.match(pay, /keine Amortisation/);
+    assert.equal(await s.page.locator(".sf-chart__svg circle[fill='#fff']").count(), 0, "kein Amortisationspunkt");
+    assert.match(await s.page.locator(".sf-check__tile >> nth=3").innerText(), /nicht wirtschaftlich|mehr als/);
+    assert.doesNotMatch(await s.page.locator(".sf-check__tile >> nth=3").innerText(), /−\s?\d|-\d/);
+    assert.match((await s.page.locator(".sf-econ__row").allInnerTexts())[2], /Verbleibender Fehlbetrag[\s\S]*−[\d.]+ €/);
+    assert.equal(await s.page.evaluate(() => document.documentElement.scrollWidth), 360);
+    await s.close();
+
+    s = await session({ consent: "decline", preview: true });
+    await s.open();
+    await dashCheck(s, { carrier: "fernwaerme" });
+    assert.equal(await s.page.locator(".sf-chart__svg").count(), 0);
+    const fw = await s.page.locator(".sf-dash").innerText();
+    assert.match(fw, /Bei Fernwärme hängt der Emissionsfaktor vom Netz ab/);
+    assert.doesNotMatch(fw, /\d+,\d t – /);
+    await s.close();
+
+    s = await session({ consent: "decline", preview: true });
+    await s.open();
+    await dashCheck(s, { ventilation: "ja" });
+    assert.equal(await s.page.locator(".sf-dash").count(), 0, "keine erneute vollständige Einsparung bei vorhandener Klappe");
+    await s.close();
+  });
 
   test("Schnellstart unter dem Hero: Auswahl übernommen, weiter mit Frage 2, einmal scrollen, Herkunft bis zum Lead", async () => {
     const s = await session({ consent: "accept" });
