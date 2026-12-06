@@ -1,0 +1,29 @@
+{
+  "id": "dwd-de-2015-2025",
+  "source": "DWD Climate Data Center, observations_germany/climate/hourly/air_temperature/historical (TT_TU, UTC)",
+  "sourceUrl": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/historical/",
+  "license": "Datenbasis: Deutscher Wetterdienst (DWD), Open Data, Nutzung gemäß GeoNutzV",
+  "period": [2015, 2025],
+  "maxTempC": 22,
+  "binning": "1-K-Intervalle [k, k+1) unter 22 °C: stundengewichtete Mitteltemperatur und mittlere Stunden je Jahr (2 Nachkommastellen)",
+  "selection": {
+    "regionKey": "PLZ-Leitregion (erste zwei Ziffern), Mittelpunkt näherungsweise (Koordinaten in der Quelldatei)",
+    "fileToDate": "20251231",
+    "fromDate": "20150101",
+    "maxAltM": 800,
+    "maxMissingShare": 0.02,
+    "maxMissingPerYear": 876,
+    "rule": "je Region nächstgelegene Station mit Daten 2015–2025, Höhe ≤ 800 m, fehlend ≤ 2 % gesamt und ≤ 876 h je Jahr"
+  },
+  "rejected": [
+    { "id": "01526", "name": "Fulda-Horas", "missingTotal": 17751 },
+    { "id": "03147", "name": "Mallersdorf-Pfaffenberg-Oberlindhart", "missingTotal": 16256 }
+  ],
+  "missingValues": "Fehlende Stunden werden nicht aufgefüllt; das mittlere Jahr summiert nur gemessene Stunden (Stunden je Intervall / 11 Jahre).",
+  "extraction": "Am 06.12.2026 mit freigegebenem Abruf über den eingebauten Browser aus den Original-ZIP-Dateien des DWD erzeugt (Sandbox ohne Zugriff auf opendata.dwd.de). Übertragung in vier Teilen, jeweils mit Prüfsumme verifiziert. Reproduzierbar mit scripts/dwd/build-climate-de.mjs --zips.",
+  "checksum": 637401444,
+  "chars": 52628,
+  "regions": 95,
+  "stations": 88,
+  "crossCheck": "Berlin-Tempelhof (00433): Wärmeverlust gegenüber dem unabhängig erzeugten 0,1-K-Datensatz dwd-00433-2015-2025 bei 12/15/17,5/20 °C −0,07/−0,05/−0,04/−0,03 %"
+}

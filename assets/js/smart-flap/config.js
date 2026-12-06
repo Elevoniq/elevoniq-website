@@ -43,8 +43,12 @@
 
     // ── Energetische Modellkomponente ─────────────────────────────────
     energy: {
-      // Solange false: keine objektbezogene Prognose, keine Koeffizienten.
+      // Freigabe der objektbezogenen Prognose auf der PRODUKTIONSSEITE.
+      // false: Prognose nur in Preview-Umgebungen (previewHosts), nicht auf elevoniq.de.
+      // Erst nach fachlicher Freigabe auf true setzen.
       modelReleased: false,
+      previewHostSuffixes: ['.vercel.app'],
+      previewHosts: ['localhost', '127.0.0.1'],
       // Platzhalter für das spätere, freigegebene Modell. Erwartete Form:
       // { id, version, approvedBy, approvedAt, estimate: function (input) {
       //     return { savedFinalEnergyKWh: { low, high } } } }
@@ -62,7 +66,77 @@
         referenceDeltaTK: 10,                   // interne Vergleichsberechnungen
         flapClosedShare: { conservative: 0.80, base: 0.90, optimistic: 0.95 },
         heatingEfficiencyExample: 0.85,         // konventionelle Heizsysteme
-        climateData: { source: 'DWD, regionale stündliche Klimadaten', released: false }
+        climateData: { source: 'DWD, regionale stündliche Klimadaten', released: false },
+        kelvinOffset: 273.15,
+        // Restleckage der geschlossenen Klappe als Anteil der freien Öffnungsfläche.
+        // Vorläufig 0 (nicht validiert); separat konfigurierbar.
+        residualLeakageShare: 0,
+
+        // ── Strömungstechnische Korrekturen (separat, NICHT kalibriert) ──
+        // Standard 1,0 = ifeu-Ansatz ohne Korrektur (Referenztests unverändert).
+        // Physikalische Richtwerte (fachlich zu bestätigen, siehe docs):
+        //   scharfkantige Öffnung/Blende Cd ≈ 0,60–0,65 (z. B. ASHRAE Fundamentals: 0,65;
+        //   CIBSE AM10: 0,61); Türspalte als Leckage oft mit Cd ≈ 0,6–0,7 bzw. Potenzansatz.
+        dischargeCoefficients: { opening: 1, doorGap: 1 },
+        dischargeCoefficientReference: [
+          { label: 'scharfkantige Öffnung (CIBSE AM10)', value: 0.61 },
+          { label: 'große Öffnung (ASHRAE Fundamentals)', value: 0.65 }
+        ],
+        // Wirksamer Anteil der freien Öffnungsfläche (Gitter, Lamellen, Wetterschutz).
+        effectiveOpeningShare: 1,
+        // Faktor auf die Modellhöhe H (wirksame Höhe für den thermischen Auftrieb,
+        // z. B. Lage der neutralen Ebene bei über die Höhe verteilten Türspalten).
+        stackHeightFactor: 1
+      },
+
+      // ── Energiemodell V2 (ifeu-Modellansatz, Studie 30.06.2021, S. 9) ──
+      // Wärmeverlust je Temperaturintervall bei offener Schachtöffnung:
+      //   ΔT = max(0, Ti − Ta); A1 = Halte × Türspalt; A2 = max(0,10; B × T × 0,025)
+      //   H = Halte × Geschosshöhe (vereinfachte Modellhöhe, nicht vermessen)
+      //   V̇ = A2 · √(g · H · ΔT / (273,15 + Ta) / (1 + (A2/A1)²))   [m³/s]
+      //   P = V̇ · 1,23 · ΔT   [kW];  Q = Σ P · h   [kWh Nutzwärme]
+      modelV2: {
+        id: 'ifeu-v2',
+        version: '2026-12-v2.1',
+        source: 'ifeu, Aufzugsschachtbelüftung – Handlungsoptionen, 30.06.2021, S. 9',
+        sourceUrl: 'https://www.grw-partner.de/downloads/210629-Aufzugsschachtbelueftung_Handlungoptionen.pdf',
+        scenarios: [                          // wirksamer Schließanteil (vorläufig)
+          { key: 'conservative', label: 'konservativ', closedShare: 0.80 },
+          { key: 'base', label: 'Basis', closedShare: 0.90 },
+          { key: 'optimistic', label: 'optimistisch', closedShare: 0.95 }
+        ],
+        // Heizsystem nach Energieträger. efficiency = Heizungsnutzungsgrad
+        // (Endenergie = Nutzwärme / efficiency). null = nicht ohne weitere
+        // Angaben bewertbar → nur Nutzwärme, keine Euro-/Amortisationsangabe.
+        heatingSystems: {
+          konventionell: { label: 'konventionelle Heizung', efficiency: 0.85, carriers: ['erdgas', 'heizoel', 'fluessiggas', 'sonstige', 'unbekannt', ''] },
+          fernwaerme:    { label: 'Fernwärme', efficiency: null, carriers: ['fernwaerme'] },
+          waermepumpe:   { label: 'Wärmepumpe / Strom', efficiency: null, carriers: ['strom'] }
+        },
+        defaultHeatingSystem: 'konventionell', // ohne Angabe zum Energieträger
+
+        // ── Modellvarianten Durchflussbeiwert Cd der Schachtöffnung ──
+        // Cd wird NUR auf die freie Öffnungsfläche angewendet (A2,wirk = A2,frei · Cd).
+        // Ist eine aerodynamisch wirksame Fläche bekannt (z. B. Herstellerangabe der
+        // Klappe), wird sie direkt verwendet und Cd NICHT zusätzlich angesetzt.
+        // Türspalte: Cd separat in modelParameters.dischargeCoefficients.doorGap (1,0).
+        // Keine Kalibrierung auf Messwerte oder Amortisationsziele.
+        dischargeVariants: [
+          { key: 'conservative', label: 'Konservativ', cd: 0.61, source: 'scharfkantige Öffnung, CIBSE AM10 (vgl. CIBSE Journal 05/2016, S. 40)' },
+          { key: 'medium', label: 'Mittel', cd: 0.80, source: 'Modellannahme zwischen scharfkantiger Öffnung und ifeu-Ansatz' },
+          { key: 'ifeu', label: 'ifeu-Referenz', cd: 1.00, source: 'ifeu 2021, Formel ohne Durchflussbeiwert' }
+        ],
+        referenceVariant: 'ifeu',             // nur in den Berechnungsdetails ausgewiesen
+        wideRangeFactor: 1.5,                 // ab oben/unten ≥ 1,5 zusätzlich gebäudetypisches Szenario anzeigen
+        // Kundenspanne: Kombination aus Cd-Variante, Schließszenario und Innentemperatur.
+        // temp 'low'/'high' = untere/obere Temperatur der Spanne aus der Zugangsfrage.
+        customerRange: {
+          low:  { cd: 'conservative', closure: 'conservative', temp: 'low' },
+          // Basis = gebäudetypisches mittleres Szenario (kein Mittelwert der Grenzen):
+          // mittlerer Cd, mittlerer Schließanteil, gebäudetypische bzw. angegebene Zugänge
+          base: { cd: 'medium', closure: 'base', temp: 'typical' },
+          high: { cd: 'medium', closure: 'optimistic', temp: 'high' }
+        }
       },
 
       // Rechenbeispiele: frei gewählte, runde Einsparmengen an ENDENERGIE
@@ -124,16 +198,47 @@
       // relevanten Gebäudebereiche. Temperaturen Wohnen/Büro/Krankenhaus nach
       // ifeu-Studie Aufzugsschachtbelüftung (30.06.2021), übrige ergänzende Annahmen.
       profiles: {
-        wohnen:   { label: 'Wohngebäude', floorHeightM: 2.90, indoorTempC: 15, tempSource: 'ifeu 2021' },
-        buero:    { label: 'Bürogebäude', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'ifeu 2021' },
-        hotel:    { label: 'Hotel', floorHeightM: 3.20, indoorTempC: 20, tempSource: 'Modellannahme' },
-        klinik:   { label: 'Krankenhaus', floorHeightM: 4.00, indoorTempC: 22, tempSource: 'ifeu 2021' },
-        handel:   { label: 'Handel/Einkaufszentrum', floorHeightM: 4.50, indoorTempC: 19, tempSource: 'Modellannahme' },
-        sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme' }
+        wohnen:   { label: 'Wohngebäude', floorHeightM: 2.90, indoorTempC: 15, tempSource: 'ifeu 2021', typicalAccess: 'unheated' },
+        buero:    { label: 'Bürogebäude', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'ifeu 2021', typicalAccess: 'profile' },
+        hotel:    { label: 'Hotel', floorHeightM: 3.20, indoorTempC: 20, tempSource: 'Modellannahme', typicalAccess: 'profile' },
+        klinik:   { label: 'Krankenhaus', floorHeightM: 4.00, indoorTempC: 22, tempSource: 'ifeu 2021', typicalAccess: 'profile' },
+        handel:   { label: 'Handel/Einkaufszentrum', floorHeightM: 4.50, indoorTempC: 19, tempSource: 'Modellannahme', typicalAccess: 'profile' },
+        sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme', typicalAccess: 'unheated' }
       },
+      // typicalAccess: gebäudetypische Lage der Aufzugszugänge für das mittlere Szenario,
+      // wenn die Zugangsfrage nicht oder mit „nicht bekannt“ beantwortet ist.
+      // Wohnen: unbeheiztes Treppenhaus (gestützt durch EBZ 2025 und GWH/EBZ 2023);
+      // Nichtwohngebäude: beheizte Zugänge (Referenz Lufthansa Technik, beheiztes Treppenhaus 22 °C).
       defaultProfileKey: 'sonstige',    // bei unbekanntem Gebäudetyp
+      // Optionale Kundenfrage „Wo befinden sich die Zugänge zu Ihren Aufzügen?“
+      // mode: 'unheated' → unheatedTempC; 'profile' → Innentemperatur des Gebäudetyps;
+      // 'range' (auch ohne Angabe) → Spanne von unheatedTempC bis Profilwert.
+      access: {
+        unheatedTempC: 12,
+        unheatedTempSource: 'vorläufige Modellannahme (unbeheiztes Treppenhaus)',
+        defaultMode: 'range',
+        options: [
+          { value: 'treppenhaus', label: 'Überwiegend unbeheiztes Treppenhaus', mode: 'unheated' },
+          { value: 'beheizt', label: 'Beheizte Flure und Lobby', mode: 'profile' },
+          { value: 'unbekannt', label: 'Nicht bekannt / gemischt', mode: 'range' }
+        ]
+      },
       // Haltestellen werden mangels Angabe den Geschossen gleichgesetzt (dokumentierte Annahme).
       stopsEqualFloorsAssumption: true
+    },
+
+    // ── Klimadaten-Zuordnung (PLZ → Datensatz) ─────────────────────
+    // Reihenfolge: 1. explizite PLZ-Bereiche (postcodeRules), 2. PLZ-Leitregion
+    // (erste zwei Ziffern) → DWD-Station aus climate-dwd-de.js (Build-Zeit,
+    // wird nur in der Preview nachgeladen), 3. gekennzeichneter Ersatz durch
+    // die europäische Referenzheizperiode. Berlin-Tempelhof 0,1-K-Datensätze
+    // (climate-dwd.js) dienen nur Vergleichsrechnungen und Tests.
+    climate: {
+      fallbackDataset: 'eu813',
+      postcodeRules: [],
+      regionKeyDigits: 2,
+      regionalScript: '/assets/js/smart-flap/climate-dwd-de.js',
+      regionalLoadTimeoutMs: 4000
     },
 
     // ── CO₂ (nur bei bekanntem Energieträger) ─────────────────────────
@@ -157,6 +262,7 @@
     limits: {
       floorsMin: 1, floorsMax: 80,
       elevatorsMin: 1, elevatorsMax: 200,
+      stopsMin: 2, stopsMax: 80,        // Haltestellen des repräsentativen Aufzugs (optional)
       heatingCostsMaxEur: 50000000
     }
   };

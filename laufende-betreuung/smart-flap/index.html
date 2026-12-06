@@ -34,7 +34,9 @@
     .hero-badge { background:rgba(105,176,171,0.12); color:#3D7E79; border:1px solid rgba(105,176,171,0.35); padding:7px 16px; border-radius:20px; font-size:13px; font-weight:600; white-space:nowrap; }
     .cta-row { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:28px; }
     /* Hero split: text left, photos right */
-    .hero-split { display:grid; grid-template-columns:1fr 560px; gap:3rem; align-items:center; }
+    .hero-split { display:grid; grid-template-columns:minmax(0,1fr) min(560px,50%); gap:3rem; align-items:center; }
+    .hero-split > * { min-width:0; }
+    .hero-split h1 { overflow-wrap:break-word; hyphens:auto; }
     .hero-photo-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
     .hero-photo-pair-item { border-radius:12px; overflow:hidden; box-shadow:0 6px 24px rgba(0,0,0,0.18); }
     .hero-photo-pair-item img { width:100%; height:340px; display:block; object-fit:cover; }
@@ -261,6 +263,111 @@
     .sf-illu__text { font-size:14px; color:#374151; line-height:1.55; margin:.75rem 0 0; }
     .sf-illu__caption { font-size:12px; color:#6B7280; line-height:1.6; margin-top:.9rem; }
     @media (max-width:640px) { .sf-illu__grid { grid-template-columns:1fr; } .sf-illu__svg { max-width:340px; } }
+    /* Ergebnis Energiemodell V2 */
+    .sf-check__facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem 1.25rem; margin:0; }
+    .sf-check__facts div { min-width:0; }
+    .sf-check__facts dt { font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#6B7280; margin:0 0 .15rem; }
+    .sf-check__facts dd { font-size:15px; color:#1A1A1A; margin:0; overflow-wrap:anywhere; }
+    .sf-check__tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:1fr; gap:1rem; margin:0 0 .75rem; }
+    .sf-check__tile { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.07); padding:1.1rem 1.25rem; display:flex; flex-direction:column; min-width:0; }
+    .sf-check__tile-label { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#3D7E79; margin:0 0 .4rem; }
+    .sf-check__tile-value { font-size:clamp(1.25rem,2.6vw,1.6rem); font-weight:800; color:#1E2761; line-height:1.2; margin:0 0 .35rem; }
+    .sf-check__tile-sub { font-size:13px; color:#6B7280; line-height:1.5; margin:auto 0 0; }
+    /* ── Ergebnis-Dashboard (Mobile First) ── */
+    .sf-dash { display:flex; flex-direction:column; gap:1rem; }
+    .sf-dash__summary { background:#F4F6F6; border-radius:12px; padding:1rem 1.1rem; }
+    .sf-dash .sf-check__tiles { margin:0; }
+    .sf-dash .sf-check__tile-value { font-size:clamp(1.35rem,5.2vw,1.75rem); letter-spacing:-.01em; }
+    .sf-dash__cta-row { display:flex; flex-direction:column; align-items:flex-start; gap:.5rem; padding:.25rem 0; }
+    .sf-dash__cta { width:100%; text-align:center; }
+    .sf-dash__cta-note { font-size:13px; color:#6B7280; margin:0; }
+    .sf-dash__card { background:#fff; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.06); padding:1rem .9rem .9rem; min-width:0; }
+    .sf-dash__card--quiet { background:#F4F6F6; box-shadow:none; }
+    .sf-dash__card-title { font-size:17px; font-weight:700; color:#1E2761; margin:0 0 .85rem; }
+    .sf-dash__big { font-size:clamp(1.35rem,5.2vw,1.75rem); font-weight:800; color:#1E2761; margin:0 0 .25rem; }
+    .sf-dash__sub { font-size:14px; color:#374151; line-height:1.55; margin:0 0 .5rem; }
+    .sf-dash__caption { font-size:12.5px; color:#6B7280; line-height:1.5; margin:.75rem 0 0; }
+    .sf-dash__basis { font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#3D7E79; margin:.25rem 0 -.25rem; }
+    .sf-dash__projection { background:#F4F6F6; border-radius:12px; padding:1rem 1.1rem; }
+    .sf-dash__projection-k { font-size:13px; font-weight:700; color:#1E2761; margin:0 0 .6rem; }
+    .sf-dash__projection-grid { display:grid; grid-template-columns:1fr; gap:.6rem 1.5rem; }
+    .sf-dash__projection-grid > div { display:flex; flex-direction:column; }
+    .sf-dash__projection-grid strong { font-size:18px; color:#1E2761; }
+    .sf-dash__multi { font-size:15px; font-weight:600; color:#1E2761; line-height:1.55; margin:0; }
+    @media (min-width:600px) { .sf-dash__projection-grid { grid-template-columns:1fr 1fr; } }
+    .sf-dash__pair { display:grid; grid-template-columns:1fr; gap:1rem; }
+    .sf-dash__seg { display:flex; gap:.2rem; background:#F0F2F3; border-radius:999px; padding:.25rem; margin:0 0 1rem; width:100%; }
+    .sf-dash__seg-btn { flex:1 1 0; min-width:0; font:inherit; font-size:13px; font-weight:600; color:#374151; background:transparent; border:0; border-radius:999px; min-height:40px; padding:.4rem .35rem; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sf-dash__seg-btn[aria-pressed="true"] { background:#1E2761; color:#fff; }
+    .sf-dash__seg-long { display:none; }
+    .sf-dash__seg-btn:focus-visible { outline:2px solid #3D7E79; outline-offset:2px; }
+    /* Bandbreitendiagramm */
+    .sf-range { position:relative; margin:0; padding-top:1.9rem; }
+    .sf-range__track { position:relative; height:14px; background:#EEF1F2; border-radius:999px; }
+    .sf-range__band { position:absolute; top:0; bottom:0; background:linear-gradient(90deg,#69B0AB,#3D7E79); border-radius:999px; }
+    .sf-range__end { position:absolute; top:-3px; width:4px; height:20px; margin-left:-2px; background:#1E2761; border-radius:2px; }
+    .sf-range__typ { position:absolute; top:50%; width:16px; height:16px; margin:-8px 0 0 -8px; background:#fff; border:3px solid #1E2761; border-radius:50%; }
+    .sf-range__typ-label { position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; font-size:13px; font-weight:600; color:#1E2761; max-width:100%; }
+    .sf-range__axis { position:relative; height:1.4rem; margin-top:.35rem; }
+    .sf-range__axis span { position:absolute; transform:translateX(-50%); font-size:11.5px; color:#9CA3AF; }
+    .sf-range__axis span:first-child { transform:none; }
+    .sf-range__axis span:last-child { transform:translateX(-100%); }
+    .sf-range__ends { display:flex; justify-content:space-between; gap:1rem; margin-top:.5rem; }
+    .sf-range__ends > span { display:flex; flex-direction:column; }
+    .sf-range__ends-r { text-align:right; }
+    .sf-range__k { font-size:12px; color:#6B7280; }
+    .sf-range__ends strong { font-size:16px; color:#1E2761; }
+    /* Jährliche Wirtschaftlichkeit */
+    .sf-econ__row { margin:0 0 .85rem; }
+    .sf-econ__label { display:flex; justify-content:space-between; gap:1rem; font-size:14px; color:#374151; margin:0 0 .3rem; }
+    .sf-econ__val { color:#1E2761; white-space:nowrap; }
+    .sf-econ__val.is-neg { color:#6B7280; }
+    .sf-econ__track { height:12px; background:#EEF1F2; border-radius:999px; overflow:hidden; }
+    .sf-econ__bar { height:100%; border-radius:999px; }
+    .sf-econ__bar.is-gross { background:#3D7E79; }
+    .sf-econ__bar.is-cost { background:#9CA3AF; }
+    .sf-econ__bar.is-net { background:#1E2761; }
+    .sf-econ__bar.is-deficit { background:repeating-linear-gradient(45deg,#9CA3AF 0 6px,#C7CCD1 6px 12px); }
+    /* Amortisation */
+    .sf-pay__summary { display:flex; flex-direction:column; gap:.1rem; margin:0 0 .75rem; }
+    .sf-pay__summary strong { font-size:clamp(1.1rem,4.4vw,1.35rem); color:#1E2761; }
+    .sf-pay__summary strong.is-neg { color:#6B7280; }
+    .sf-pay__k { font-size:13px; color:#6B7280; }
+    .sf-chart { width:100%; min-height:230px; }
+    .sf-chart__svg { display:block; max-width:100%; height:auto; font-family:inherit; }
+    .sf-chart__legend { display:flex; flex-wrap:wrap; gap:.4rem 1.1rem; list-style:none; padding:0; margin:.5rem 0 0; font-size:13px; color:#374151; }
+    .sf-chart__legend li { display:flex; align-items:center; gap:.4rem; }
+    .sf-chart__swatch { display:inline-block; width:18px; height:3px; border-radius:2px; }
+    .sf-chart__swatch.is-dashed { height:2px; background:repeating-linear-gradient(90deg,#6B7280 0 5px,transparent 5px 9px); }
+    .sf-chart__swatch.is-dot { width:10px; height:10px; border:2.5px solid #1E2761; border-radius:50%; background:#fff; }
+    /* Zusätzliche Vorteile */
+    .sf-dash-benefits { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:1fr; gap:.85rem; }
+    .sf-dash-benefit { display:flex; gap:.75rem; align-items:flex-start; }
+    .sf-dash-benefit__icon { flex:0 0 36px; width:36px; height:36px; padding:7px; border-radius:10px; background:rgba(105,176,171,.14); color:#3D7E79; }
+    .sf-dash-benefit > div { min-width:0; }
+    .sf-dash-benefit strong { display:block; overflow-wrap:break-word; hyphens:auto; font-size:14.5px; color:#1E2761; }
+    .sf-dash-benefit span { display:block; font-size:13.5px; color:#374151; line-height:1.5; }
+    @media (min-width:600px) {
+      .sf-dash__seg { display:inline-flex; width:auto; }
+      .sf-dash__seg-btn { flex:0 0 auto; font-size:14px; padding:.4rem .9rem; }
+      .sf-dash__seg-long { display:inline; }
+      .sf-dash__seg-short { display:none; }
+      .sf-dash__cta-row { flex-direction:row; align-items:center; gap:1rem; }
+      .sf-dash__cta { width:auto; }
+      .sf-dash__card { padding:1.4rem 1.5rem 1.25rem; }
+      .sf-dash-benefits { grid-template-columns:1fr 1fr; }
+    }
+    @media (min-width:900px) {
+      .sf-dash__pair { grid-template-columns:minmax(0,1fr) minmax(0,2fr); }
+      .sf-dash-benefits { grid-template-columns:1fr 1fr; }
+    }
+    .sf-check__tile-typical { font-size:14px; font-weight:600; color:#1E2761; line-height:1.4; margin:0 0 8px; }
+    .sf-check__model { margin:0 0 1rem; }
+    .sf-check__model .sf-check__list { margin-bottom:.75rem; }
+    @media (max-width:640px) {
+      .sf-check__facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .sf-check__tiles { grid-template-columns:1fr; grid-auto-rows:auto; }
+    }
     .sf-check__handover { background:#EDF7F6; border:1px solid #69B0AB; border-radius:8px; padding:1rem 1.25rem; margin-bottom:1.25rem; font-size:15px; line-height:1.6; }
     .sf-check__handover-details { margin-top:.5rem; }
     .sf-check__handover-details summary { cursor:pointer; font-weight:600; color:#1E2761; }
@@ -517,7 +624,7 @@
       <li class="process-step">
         <div class="process-number" aria-hidden="true">2</div>
         <div class="process-title">Machbarkeitsstudie</div>
-        <div class="process-text">Technische Prüfung vor Ort und individuelle wirtschaftliche Bewertung.</div>
+        <div class="process-text">Technische Prüfung vor Ort und individuelle wirtschaftliche Bewertung. Wird bei Beauftragung der Installation angerechnet.</div>
       </li>
       <li class="process-step" data-review="F-12">
         <div class="process-number" aria-hidden="true">3</div>
@@ -565,7 +672,7 @@
       </div>
       <div class="key-fact">
         <div class="key-fact-number">1.499 €</div>
-        <div class="key-fact-label">Machbarkeitsstudie, netto – bei anschließender Installationsbeauftragung anrechenbar</div>
+        <div class="key-fact-label">Machbarkeitsstudie, netto – wird bei Beauftragung der Installation angerechnet</div>
       </div>
       <div class="key-fact">
         <div class="key-fact-number">1 Tag</div>
@@ -636,12 +743,17 @@
         <p style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#3D7E79;margin:0 0 8px;">Einstieg</p>
         <div style="font-size:28px;font-weight:800;color:#1A1A1A;margin-bottom:6px;">1.499 € <span style="font-size:16px;font-weight:400;color:#6B7280;">zzgl. MwSt.</span></div>
         <h3 style="font-size:15px;font-weight:600;color:#1A1A1A;margin:0 0 12px;">Machbarkeitsstudie mit Einsparberechnung</h3>
-        <p style="font-size:14px;color:#374151;line-height:1.65;margin:0 0 14px;">Wir prüfen Ihre Anlage vor Ort und bewerten Energieeinsparung, CO₂-Wirkung und wirtschaftlichen Nutzen einer SMART FLAP®-Installation – als Grundlage für Ihre Investitionsentscheidung. Bei anschließender Beauftragung der Installation ist eine Anrechnung möglich.</p>
+        <p style="font-size:14px;color:#374151;line-height:1.65;margin:0 0 14px;">Wir prüfen Ihre Anlage vor Ort und bewerten Energieeinsparung, CO₂-Wirkung und wirtschaftlichen Nutzen einer SMART FLAP®-Installation – als Grundlage für Ihre Investitionsentscheidung.</p>
         <ul class="sf-dotlist">
           <li>Technische Machbarkeitsprüfung der Installation</li>
           <li>Einsparberechnung (Energie, CO₂, Euro)</li>
           <li>360°-Visualisierung des Aufzugsschachts</li>
           <li>Technischer Zustandsbericht der Anlage</li>
+        </ul>
+        <p style="font-size:14px;font-weight:600;color:#1A1A1A;margin:0 0 6px;">So oder so gut investiert</p>
+        <ul class="sf-dotlist">
+          <li><strong>Sie beauftragen die Installation:</strong> Die 1.499 € werden angerechnet. Die Studie kostet Sie dann nichts zusätzlich.</li>
+          <li><strong>Sie entscheiden sich dagegen:</strong> Zustandsbericht, 360°-Visualisierung und Einsparberechnung bleiben bei Ihnen – nutzbar für Instandhaltung, Betreiberpflichten und ESG-Berichte.</li>
         </ul>
         <a href="#anfragen" class="btn-primary" style="display:inline-block;">Machbarkeitsstudie anfragen</a>
       </div>
@@ -656,7 +768,7 @@
         </div>
         <div class="pricing-row">
           <span class="pricing-row-label">Machbarkeitsstudie</span>
-          <span class="pricing-row-value">bei Installationsauftrag anrechenbar</span>
+          <span class="pricing-row-value">wird bei Installationsauftrag angerechnet</span>
         </div>
         <div class="pricing-row">
           <span class="pricing-row-label">Laufende Betreuung inkl. digitaler Überwachung</span>
@@ -781,7 +893,7 @@
     <div class="faq-list">
       <details class="faq-item">
         <summary>Was kostet eine Aufzugsschachtentrauchung mit SMART FLAP®?</summary>
-        <div class="faq-answer">Die Installation beginnt bei 6.490 € netto je Anlage. Eine Machbarkeitsstudie kostet 1.499 € netto und kann bei anschließender Beauftragung der Installation angerechnet werden. Preis und Leistungsumfang der laufenden Betreuung legen wir im individuellen Angebot fest. Bei mehreren Anlagen erstellen wir eine individuelle Kalkulation.</div>
+        <div class="faq-answer">Die Installation beginnt bei 6.490 € netto je Anlage. Eine Machbarkeitsstudie kostet 1.499 € netto und wird bei Beauftragung der Installation angerechnet. Entscheiden Sie sich gegen die Installation, behalten Sie Zustandsbericht, 360°-Visualisierung und Einsparberechnung für Ihre Instandhaltungs- und ESG-Planung. Preis und Leistungsumfang der laufenden Betreuung legen wir im individuellen Angebot fest. Bei mehreren Anlagen erstellen wir eine individuelle Kalkulation.</div>
       </details>
       <details class="faq-item">
         <summary>Was ist der Unterschied zwischen Aufzugsschachtentlüftung und Schachtentrauchung?</summary>
@@ -1029,8 +1141,10 @@
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="../../assets/js/contact-form.js" defer></script>
 <script src="../../assets/js/smart-flap/config.js" defer></script>
+<script src="../../assets/js/smart-flap/climate-data.js" defer></script>
 <script src="../../assets/js/smart-flap/energy.js" defer></script>
 <script src="../../assets/js/smart-flap/commercial.js" defer></script>
+<script src="../../assets/js/smart-flap/charts.js" defer></script>
 <script src="../../assets/js/smart-flap/quick-check.js" defer></script>
 </body>
 </html>
