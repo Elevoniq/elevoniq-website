@@ -145,7 +145,8 @@
   // ──────────────────────────────────────────────────────────────
   // Ergebnis berechnen (rein)
   // ──────────────────────────────────────────────────────────────
-  function compute(rawInput) {
+  function compute(rawInput, opts) {
+    var o = opts || {};
     var input = normalizeInput(rawInput);
     var c = CFG.commercial;
     var priceInfo = Commercial.sanitizePrice(input.energyPrice, c);
@@ -157,11 +158,16 @@
     var multiUnit = units > 1;
 
     // Energetische Komponente
-    var energy = Energy.estimate(input, CFG.energy);
+    var energy = Energy.estimate(input, CFG.energy, {
+      active: o.modelActive === true, config: CFG, climate: root.ElevonIQSmartFlapClimate
+    });
 
-    // Individuelle Prognose nur mit freigegebenem Modell und nur für eine Anlage
+    // Individuelle Prognose: Modell V2 (auch mehrere Schächte, Wirtschaftlichkeit je Anlage)
+    // oder ein extern gesetztes Modell (nur eine Anlage)
     var individual = null;
-    if (energy.available && !multiUnit) {
+    if (energy.available && energy.details && energy.details.available) {
+      individual = v2Individual(energy.details, input, inv, extra, price, c);
+    } else if (energy.available && !multiUnit) {
       var lo = energy.savedFinalEnergyKWh.low, hi = energy.savedFinalEnergyKWh.high;
       var gLo = Commercial.grossSavings(lo, price), gHi = Commercial.grossSavings(hi, price);
       individual = {
@@ -175,6 +181,7 @@
         co2: { low: Energy.co2Kg(lo, input.carrier, CFG.co2), high: Energy.co2Kg(hi, input.carrier, CFG.co2) }
       };
     }
+    var modelHint = o.modelActive && !individual ? modelReasonHint(energy.reason) : null;
 
     // Amortisations-Schwelle (immer, je Anlage)
     var thresholds = c.paybackHorizonsYears.map(function (y) {
@@ -213,9 +220,47 @@
       multiUnit: multiUnit,
       units: units,
       beneficiaries: beneficiaries(input),
-      hints: hints(input, multiUnit, priceInfo),
+      modelActive: o.modelActive === true,
+      // Mehranlagen-Hinweis entfällt bei Modell V2 (Schächte einzeln modelliert, Erläuterung im Ergebnis)
+      hints: hints(input, multiUnit && !(individual && individual.kind === 'v2'), priceInfo).concat(modelHint ? [modelHint] : []),
       furtherOptions: furtherOptions(input)
     };
+  }
+
+  /** Wirtschaftlichkeit aus Modell V2: je Anlage (Investition je Anlage), Summen fürs Gebäude. */
+  function v2Individual(d, input, inv, extra, price, c) {
+    var ps = d.savedFinalEnergyKWh; // je Schacht, null wenn Heizsystem nicht bewertbar
+    var res = {
+      kind: 'v2', details: d,
+      usefulHeat: { perShaft: d.savedUsefulHeatKWh, total: scale(d.savedUsefulHeatKWh, d.shafts) },
+      finalEnergy: null, gross: null, net: null, payback: null, co2: null
+    };
+    if (ps) {
+      res.finalEnergy = { perShaft: ps, total: scale(ps, d.shafts) };
+      var g = { low: Commercial.grossSavings(ps.low, price), base: Commercial.grossSavings(ps.base, price), high: Commercial.grossSavings(ps.high, price) };
+      var n = { low: Commercial.netSavings(g.low, extra), base: Commercial.netSavings(g.base, extra), high: Commercial.netSavings(g.high, extra) };
+      res.gross = { perShaft: g, total: scale(g, d.shafts) };
+      res.net = { perShaft: n };
+      res.payback = {
+        best: Commercial.staticPayback(inv.total, n.high, c.paybackDisplayCapYears),
+        base: Commercial.staticPayback(inv.total, n.base, c.paybackDisplayCapYears),
+        worst: Commercial.staticPayback(inv.total, n.low, c.paybackDisplayCapYears)
+      };
+      var t = res.finalEnergy.total;
+      var lo = Energy.co2Kg(t.low, input.carrier, CFG.co2), hi = Energy.co2Kg(t.high, input.carrier, CFG.co2);
+      res.co2 = lo.available ? { low: lo, high: hi } : null;
+    }
+    return res;
+  }
+  function scale(o, k) { return { low: o.low * k, base: o.base * k, high: o.high * k }; }
+
+  function modelReasonHint(reason) {
+    switch (reason) {
+      case 'floors_unknown': return 'Für eine gebäudebezogene Abschätzung benötigen wir die Anzahl der Geschosse. Ohne diese Angabe zeigen wir die allgemeine Wirtschaftlichkeitsbetrachtung.';
+      case 'door_gap_not_validated': return 'Für Aufzüge mit mehr als 1.000 kg Tragfähigkeit ist der Modellansatz noch nicht validiert. Das Potenzial ermitteln wir in diesem Fall individuell.';
+      case 'existing_closable': return 'Da bereits eine verschließbare Schachtentrauchung vorhanden ist, setzen wir keine erneute vollständige Einsparung an. Sinnvoll ist zunächst eine Prüfung von Funktion und Steuerung.';
+      default: return null;
+    }
   }
 
   function beneficiaries(input) {
@@ -324,7 +369,24 @@
       lines.push('Schwelle Amortisation ' + t.years + ' Jahre' + (t.isTarget ? ' (Zielszenario)' : '') + ': Bruttoeinsparung ' + eur(t.requiredGross)
         + '/Jahr, entspricht ca. ' + kwh(t.requiredFinalEnergyKWh) + ' Endenergie/Jahr');
     });
-    if (r.multiUnit) lines.push('Hinweis: mehrere Anlagen, Werte je Anlage, keine Hochrechnung');
+    if (r.multiUnit && !(r.individual && r.individual.kind === 'v2')) lines.push('Hinweis: mehrere Anlagen, Werte je Anlage, keine Hochrechnung');
+    if (r.individual && r.individual.kind === 'v2') {
+      var ind = r.individual, d = ind.details;
+      lines.push('', '[C] MODELLERGEBNIS (ifeu-Modellansatz ' + d.modelVersion + ', Preview, nicht fachlich freigegeben)');
+      lines.push('Klimadaten: ' + d.climate.label + (d.climate.fallback ? ' (Ersatz, keine regionalen Daten)' : ''));
+      lines.push('Parameter je Schacht: A2 ' + m2(d.params.A2) + ', A1 ' + m2(d.params.A1) + ', H ' + fmt(d.params.H, 1) + ' m, Innentemperatur ' + fmt(d.params.indoorTempC, 1) + ' °C, Restleckage ' + fmt(d.params.residualLeakageShare * 100) + ' %');
+      lines.push('Wärmeverlust offen je Schacht: ' + kwh(d.perShaft.lossOpenKWh) + ' Nutzwärme/Jahr');
+      d.total.scenarios.forEach(function (sc) {
+        lines.push('Szenario ' + sc.label + ' (' + fmt(sc.closedShare * 100) + ' % geschlossen), gesamt: Nutzwärme ' + kwh(sc.usefulSavedKWh)
+          + (sc.finalSavedKWh === null ? '' : ', Endenergie ' + kwh(sc.finalSavedKWh)));
+      });
+      lines.push('Heizsystem: ' + (d.heating ? d.heating.label + (d.finalEnergyAvailable ? ', Nutzungsgrad ' + fmt(d.heating.efficiency * 100) + ' %' : ', kein Nutzungsgrad angesetzt') : 'keine Angabe'));
+      if (ind.gross) {
+        lines.push('Heizkostenersparnis gesamt: ' + eur(ind.gross.total.low) + ' – ' + eur(ind.gross.total.high) + '/Jahr');
+        lines.push('Amortisation je Anlage: ' + years(ind.payback.best) + ' bis ' + years(ind.payback.worst) + ' (Basis: ' + years(ind.payback.base) + ')');
+      }
+      if (d.shafts > 1) lines.push('Mehrere Anlagen: Projektkosten und gemeinsame Schächte individuell zu klären');
+    }
     return lines;
   }
 
@@ -386,6 +448,7 @@
   function nextId(p) { uid += 1; return 'sf-' + p + '-' + uid; }
 
   function init(section) {
+    var MODEL_ACTIVE = Energy.modelActiveForHost(root.location && root.location.hostname, CFG.energy);
     var startBtn = section.querySelector('.js-sf-check-start');
     var intro = section.querySelector('.js-sf-check-intro');
     var panel = section.querySelector('.js-sf-check-panel');
@@ -616,8 +679,9 @@
 
     // Ergebnis (bewusst einfach: Schwelle, Rechenbeispiele, Gesprächsangebot)
     function renderResult() {
-      var r = compute(answers);
+      var r = compute(answers, { modelActive: MODEL_ACTIVE });
       lastResult = r;
+      var isV2 = !!(r.individual && r.individual.kind === 'v2');
       if (!completedTracked) {
         track('smart_flap_check_complete', trackParams(r.input, entryPoint));
         completedTracked = true;
@@ -649,16 +713,22 @@
         if (p.error || p.value === null) { priceInput.setAttribute('aria-invalid', 'true'); priceErr.hidden = false; return; }
         priceInput.removeAttribute('aria-invalid'); priceErr.hidden = true;
         answers.energyPrice = p.value;
-        lastResult = compute(answers);
+        lastResult = compute(answers, { modelActive: MODEL_ACTIVE });
         fillCalc(lastResult);
         fillAssumptions(lastResult);
+        if (v2Wrap) { v2Wrap.innerHTML = ''; v2Wrap.appendChild(v2Block(lastResult)); }
+        if (v2Model) { v2Model.innerHTML = ''; v2Model.appendChild(v2ModelDetails(lastResult)); }
       });
+      var v2Wrap = isV2 ? el('div', { className: 'sf-check__v2', 'aria-live': 'polite' }, [v2Block(r)]) : null;
+      var v2Model = isV2 ? el('div', null, [v2ModelDetails(r)]) : null;
       var details = el('details', { className: 'sf-check__assumptions' }, [
-        el('summary', { text: 'So rechnen wir – vorläufige Rechenannahmen' }),
+        el('summary', { text: isV2 ? 'Berechnungsgrundlagen und Details' : 'So rechnen wir – vorläufige Rechenannahmen' }),
         el('div', { className: 'sf-check__price-row' }, [
           el('label', { className: 'sf-check__label', 'for': priceId, text: 'Energiepreis (€/kWh) – änderbar' }),
           priceInput, priceErr
         ]),
+        v2Model,
+        isV2 ? calc : null,
         assumptions
       ]);
 
@@ -668,12 +738,14 @@
       show(el('div', { className: 'sf-check__step sf-check__step--result' }, [
         progress('Ergebnis', 100),
         el('p', { className: 'sf-check__result-label', text: 'Ihre Orientierung' }),
-        el('h3', { className: 'sf-check__question', tabindex: '-1', text: r.multiUnit
-          ? 'So rechnet sich SMART FLAP® – Werte je Anlage'
-          : 'So rechnet sich SMART FLAP®' }),
-        el('p', { className: 'sf-check__lead', text: 'Eine erste Orientierung auf Basis vorläufiger Rechenannahmen – keine Prognose für Ihr Gebäude.' }),
+        el('h3', { className: 'sf-check__question', tabindex: '-1', text: isV2
+          ? 'Das rechnerische Einsparpotenzial Ihrer Immobilie'
+          : (r.multiUnit ? 'So rechnet sich SMART FLAP® – Werte je Anlage' : 'So rechnet sich SMART FLAP®') }),
+        el('p', { className: 'sf-check__lead', text: isV2
+          ? 'Rechnerische Abschätzung nach dem ifeu-Modellansatz mit vorläufigen Annahmen – keine Garantie und keine Zusage.'
+          : 'Eine erste Orientierung auf Basis vorläufiger Rechenannahmen – keine Prognose für Ihr Gebäude.' }),
         r.hints.length ? listBox('Hinweise zu Ihren Angaben', r.hints, 'sf-check__box--hint') : null,
-        calc,
+        isV2 ? v2Wrap : calc,
         el('div', { className: 'sf-check__cta-box' }, [
           el('p', { className: 'sf-check__cta-title', text: 'Was Ihr Gebäude tatsächlich einsparen kann, klären wir persönlich.' }),
           el('p', { className: 'sf-check__cta-text', text: 'Kostenloses Gespräch, Ihre Angaben aus dem Quick Check übernehmen wir automatisch. Eine Anfrage ist keine Beauftragung.' }),
@@ -690,8 +762,8 @@
       var wrap = el('div');
       var targets = CFG.commercial.targetPaybackYears || [];
 
-      // Individuelle Abschätzung nur mit freigegebenem Modell (eine Anlage)
-      if (r.individual) {
+      // Individuelle Abschätzung eines extern gesetzten Modells (eine Anlage); V2 hat eine eigene Ansicht
+      if (r.individual && r.individual.kind !== 'v2') {
         var ind = r.individual;
         var rows = [
           ['Eingesparte Endenergie', kwh(ind.savedFinalEnergyKWh.low) + ' bis ' + kwh(ind.savedFinalEnergyKWh.high) + ' pro Jahr'],
@@ -777,6 +849,83 @@
       var ul = el('ul', { className: 'sf-check__list' });
       items.forEach(function (t) { ul.appendChild(el('li', { text: t })); });
       return ul;
+    }
+
+    function range(lo, hi, f) { return f(lo) + ' – ' + f(hi); }
+    function payRange(p) {
+      if (p.best.status === 'not_positive' && p.worst.status === 'not_positive') return 'rechnet sich unter diesen Annahmen nicht';
+      if (p.best.status === 'ok' && p.worst.status === 'ok') return 'ca. ' + fmt(p.best.years, 1) + ' – ' + fmt(p.worst.years, 1) + ' Jahre';
+      return years(p.best) + ' bis ' + years(p.worst);
+    }
+
+    function tile(label, value, sub) {
+      return el('div', { className: 'sf-check__tile' }, [
+        el('p', { className: 'sf-check__tile-label', text: label }),
+        el('p', { className: 'sf-check__tile-value', text: value }),
+        el('p', { className: 'sf-check__tile-sub', text: sub })
+      ]);
+    }
+
+    function v2Block(r) {
+      var ind = r.individual, d = ind.details, bd = d.building, i = r.input;
+      var wrap = el('div');
+      // Zusammenfassung der Immobilie
+      var facts = [
+        ['Gebäudetyp', (labelOf(BUILDING_TYPES, i.buildingType) || bd.profile.label + ' (angenommen)')],
+        ['Geschosse', i.floors + ' (Modell: ' + bd.stopsAssumed + ' Haltestellen)'],
+        ['Aufzüge', d.shafts + (d.shafts === 1 ? ' Schacht' : ' Schächte') + (bd.shaft.countSource === 'assumption' ? ' (angenommen)' : '')],
+        ['Tragfähigkeit', bd.capacity.label + (bd.capacity.source === 'assumption' ? ' (angenommen)' : '')],
+        ['Heizung', d.heating ? d.heating.label + (i.carrier ? '' : ' (angenommen)') : 'keine Angabe'],
+        ['Klimadaten', d.climate.fallback ? 'Europäische Referenz (keine regionalen Daten)' : d.climate.label]
+      ];
+      var dl = el('dl', { className: 'sf-check__facts' });
+      facts.forEach(function (f) { dl.appendChild(el('div', null, [el('dt', { text: f[0] }), el('dd', { text: f[1] })])); });
+      wrap.appendChild(el('div', { className: 'sf-check__box' }, [el('p', { className: 'sf-check__box-title', text: 'Ihre Immobilie' }), dl]));
+
+      // Kennzahlen (gleich große Kacheln)
+      var c = CFG.commercial;
+      var energyTile = ind.finalEnergy
+        ? tile('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (d.shafts > 1 ? ', alle Schächte' : ''))
+        : tile('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr; Umrechnung für ' + d.heating.label + ' im Gespräch');
+      var costTile = ind.gross
+        ? tile('Mögliche Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr bei ' + fmt(r.price, 2) + ' €/kWh')
+        : tile('Mögliche Heizkostenersparnis', 'individuell', 'abhängig von Ihrem Heizsystem');
+      var payTile = ind.payback
+        ? tile('Orientierende Amortisation', payRange(ind.payback), 'je Anlage, inkl. ' + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)')
+        : tile('Orientierende Amortisation', 'individuell', 'nach Bewertung Ihres Heizsystems');
+      var invTile = tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ', bei Beauftragung anrechenbar');
+      wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyTile, costTile, payTile, invTile]));
+
+      var notes = ['Spanne aus einem wirksamen Schließanteil der Klappe von ' + pct(d.perShaft.scenarios[0].closedShare) + ' bis '
+        + pct(d.perShaft.scenarios[d.perShaft.scenarios.length - 1].closedShare) + '.'];
+      if (d.shafts > 1) notes.push('Bei mehreren Anlagen ermitteln wir die Projektkosten und gemeinsame Schächte individuell; die Amortisation gilt je Anlage.');
+      if (d.climate.fallback) notes.push('Ersatzweise mit der europäischen Referenzheizperiode gerechnet; regionale Klimadaten liegen für Ihre Postleitzahl noch nicht vor.');
+      wrap.appendChild(el('p', { className: 'sf-check__note', text: notes.join(' ') }));
+      return wrap;
+    }
+    function pct(x) { return fmt(x * 100) + ' %'; }
+
+    function v2ModelDetails(r) {
+      var d = r.individual.details, p = d.params, mp = CFG.energy.modelParameters;
+      var wrap = el('div', { className: 'sf-check__model' });
+      wrap.appendChild(el('p', { className: 'sf-check__box-title', text: 'Gebäudebezogene Modellrechnung' }));
+      var ul = el('ul', { className: 'sf-check__list' });
+      [
+        'Modell: ' + d.source + ' (Version ' + d.modelVersion + ').',
+        'Je Schacht: freie Öffnung A2 = ' + fmt(p.A2, 3) + ' m², Türspaltfläche A1 = ' + fmt(p.A1, 3) + ' m² (' + p.stops + ' Halte × '
+          + fmt(mp.doorGapAreaPerStopM2.valueM2, 3) + ' m²), Modellhöhe H = ' + fmt(p.H, 1) + ' m (Haltestellen × Geschosshöhe, nicht vermessen), Innentemperatur '
+          + fmt(p.indoorTempC, 1) + ' °C.',
+        'Klimadaten: ' + d.climate.label + ', ' + fmt(d.climate.totalHours) + ' Stunden' + (d.climate.missingHours ? ', ' + fmt(d.climate.missingHours) + ' fehlende Messstunden' : '') + '.',
+        'Wärmeverlust bei dauerhaft offener Öffnung: ' + kwh(d.perShaft.lossOpenKWh) + ' Nutzwärme pro Jahr und Schacht.',
+        'Restleckage der geschlossenen Klappe: ' + pct(p.residualLeakageShare) + ' der Öffnungsfläche (vorläufig, nicht validiert).',
+        d.finalEnergyAvailable ? 'Heizungsnutzungsgrad: ' + pct(d.heating.efficiency) + ' (vorläufige Annahme, ' + d.heating.label + ').' : 'Für ' + d.heating.label + ' setzen wir ohne weitere Angaben keinen Nutzungsgrad an.'
+      ].forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+      wrap.appendChild(ul);
+      var rows = d.perShaft.scenarios.map(function (sc) {
+        return [sc.label + ' (' + pct(sc.closedShare) + ')', kwh(sc.usefulSavedKWh), sc.finalSavedKWh === null ? '–' : kwh(sc.finalSavedKWh)];
+      });
+      wrap.appendChild(table(['Schließanteil', 'vermeidbare Nutzwärme je Schacht', 'Endenergie je Schacht'], rows));
+      return wrap;
     }
 
     function table(head, rows, highlight) {

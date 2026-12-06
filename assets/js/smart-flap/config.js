@@ -43,8 +43,12 @@
 
     // ── Energetische Modellkomponente ─────────────────────────────────
     energy: {
-      // Solange false: keine objektbezogene Prognose, keine Koeffizienten.
+      // Freigabe der objektbezogenen Prognose auf der PRODUKTIONSSEITE.
+      // false: Prognose nur in Preview-Umgebungen (previewHosts), nicht auf elevoniq.de.
+      // Erst nach fachlicher Freigabe auf true setzen.
       modelReleased: false,
+      previewHostSuffixes: ['.vercel.app'],
+      previewHosts: ['localhost', '127.0.0.1'],
       // Platzhalter für das spätere, freigegebene Modell. Erwartete Form:
       // { id, version, approvedBy, approvedAt, estimate: function (input) {
       //     return { savedFinalEnergyKWh: { low, high } } } }
@@ -62,7 +66,38 @@
         referenceDeltaTK: 10,                   // interne Vergleichsberechnungen
         flapClosedShare: { conservative: 0.80, base: 0.90, optimistic: 0.95 },
         heatingEfficiencyExample: 0.85,         // konventionelle Heizsysteme
-        climateData: { source: 'DWD, regionale stündliche Klimadaten', released: false }
+        climateData: { source: 'DWD, regionale stündliche Klimadaten', released: false },
+        kelvinOffset: 273.15,
+        // Restleckage der geschlossenen Klappe als Anteil der freien Öffnungsfläche.
+        // Vorläufig 0 (nicht validiert); separat konfigurierbar.
+        residualLeakageShare: 0
+      },
+
+      // ── Energiemodell V2 (ifeu-Modellansatz, Studie 30.06.2021, S. 9) ──
+      // Wärmeverlust je Temperaturintervall bei offener Schachtöffnung:
+      //   ΔT = max(0, Ti − Ta); A1 = Halte × Türspalt; A2 = max(0,10; B × T × 0,025)
+      //   H = Halte × Geschosshöhe (vereinfachte Modellhöhe, nicht vermessen)
+      //   V̇ = A2 · √(g · H · ΔT / (273,15 + Ta) / (1 + (A2/A1)²))   [m³/s]
+      //   P = V̇ · 1,23 · ΔT   [kW];  Q = Σ P · h   [kWh Nutzwärme]
+      modelV2: {
+        id: 'ifeu-v2',
+        version: '2026-12-v2',
+        source: 'ifeu, Aufzugsschachtbelüftung – Handlungsoptionen, 30.06.2021, S. 9',
+        sourceUrl: 'https://www.grw-partner.de/downloads/210629-Aufzugsschachtbelueftung_Handlungoptionen.pdf',
+        scenarios: [                          // wirksamer Schließanteil (vorläufig)
+          { key: 'conservative', label: 'konservativ', closedShare: 0.80 },
+          { key: 'base', label: 'Basis', closedShare: 0.90 },
+          { key: 'optimistic', label: 'optimistisch', closedShare: 0.95 }
+        ],
+        // Heizsystem nach Energieträger. efficiency = Heizungsnutzungsgrad
+        // (Endenergie = Nutzwärme / efficiency). null = nicht ohne weitere
+        // Angaben bewertbar → nur Nutzwärme, keine Euro-/Amortisationsangabe.
+        heatingSystems: {
+          konventionell: { label: 'konventionelle Heizung', efficiency: 0.85, carriers: ['erdgas', 'heizoel', 'fluessiggas', 'sonstige', 'unbekannt', ''] },
+          fernwaerme:    { label: 'Fernwärme', efficiency: null, carriers: ['fernwaerme'] },
+          waermepumpe:   { label: 'Wärmepumpe / Strom', efficiency: null, carriers: ['strom'] }
+        },
+        defaultHeatingSystem: 'konventionell'  // ohne Angabe zum Energieträger
       },
 
       // Rechenbeispiele: frei gewählte, runde Einsparmengen an ENDENERGIE
@@ -134,6 +169,19 @@
       defaultProfileKey: 'sonstige',    // bei unbekanntem Gebäudetyp
       // Haltestellen werden mangels Angabe den Geschossen gleichgesetzt (dokumentierte Annahme).
       stopsEqualFloorsAssumption: true
+    },
+
+    // ── Klimadaten-Zuordnung (PLZ → Datensatz) ─────────────────────
+    // Datensätze in climate-data.js (EU-Referenz) und climate-dwd.js (DWD, per Build).
+    // Regel greift nur, wenn der Datensatz vorhanden ist; sonst gekennzeichneter
+    // Ersatz durch die europäische Referenzheizperiode.
+    climate: {
+      fallbackDataset: 'eu813',
+      postcodeRules: [
+        // Berlin: erste empirische Vergleichsrechnung, Station Berlin-Tempelhof (DWD 00433), Jahr 2024.
+        // Ein Einzeljahr ist nicht repräsentativ; regulär mehrjährige Profile bzw. DWD-Testreferenzjahre.
+        { from: 10115, to: 14199, dataset: 'dwd-00433-2024', label: 'Berlin-Tempelhof (DWD 00433), 2024' }
+      ]
     },
 
     // ── CO₂ (nur bei bekanntem Energieträger) ─────────────────────────

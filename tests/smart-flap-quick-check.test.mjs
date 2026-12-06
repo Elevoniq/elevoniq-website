@@ -160,9 +160,12 @@ test('CO₂ nur mit bekanntem Energieträger und Emissionsfaktor', () => {
   assert.ok(CFG.co2.source.length > 10, 'Quelle dokumentiert');
 });
 
-test('keine Vermischung von Nutzwärme/Endenergie/Primärenergie: nur Endenergie-Felder', () => {
+test('keine Vermischung von Nutzwärme/Endenergie/Primärenergie: getrennt benannt, Umrechnung nur über Nutzungsgrad', () => {
   const src = FILES.map(read).join('\n');
-  assert.doesNotMatch(src, /primaryEnergy|usefulHeat|Primärenergie\w*\s*[:=]|Nutzwärme\w*\s*[:=]/i);
+  assert.doesNotMatch(src, /primaryEnergy|Primärenergie\w*\s*[:=]/i);
+  const energy = read(FILES[1]);
+  assert.match(energy, /finalSavedKWh: eff \? usefulSaved \/ eff : null/);
+  assert.doesNotMatch(energy, /finalSavedKWh:\s*usefulSaved\b(?! \/)/);
   for (const s of CFG.energy.exampleScenarios) assert.deepEqual(Object.keys(s).sort(), ['id', 'label', 'savedFinalEnergyKWh']);
 });
 

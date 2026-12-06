@@ -32,12 +32,13 @@ function startServer() {
   return new Promise((r) => server.listen(0, "127.0.0.1", () => r(server)));
 }
 
-let server, baseUrl, browser;
+let server, baseUrl, prodUrl, browser;
 before(async () => {
   server = await startServer();
-  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  baseUrl = `http://127.0.0.1:${server.address().port}`;   // wie Preview: Modell aktiv
+  prodUrl = `http://elevoniq.de:${server.address().port}`;  // Produktions-Hostname, lokal aufgelöst: Modell aus
   const { chromium } = await import("playwright-core");
-  const opts = { headless: true };
+  const opts = { headless: true, args: ['--host-resolver-rules=MAP elevoniq.de 127.0.0.1'] };
   if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH;
   else opts.channel = "chrome";
   browser = await chromium.launch(opts);
@@ -71,9 +72,10 @@ const FAKE_GTAG = `(function(){var dl=window.dataLayer=window.dataLayer||[];
 function h(a){if(a&&a[0]==='event'&&a[2]&&typeof a[2].event_callback==='function'){setTimeout(a[2].event_callback,20);}}
 for(var i=0;i<dl.length;i++)h(dl[i]);var p=dl.push;dl.push=function(){for(var j=0;j<arguments.length;j++)h(arguments[j]);return p.apply(this,arguments);};})();`;
 
-async function session({ consent, apiStatus = 200, viewport = { width: 1280, height: 900 } }) {
+async function session({ consent, apiStatus = 200, viewport = { width: 1280, height: 900 }, preview = false }) {
+  const origin = preview ? baseUrl : prodUrl;
   const context = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce", viewport });
-  const local = new URL(baseUrl).host;
+  const local = new URL(origin).host;
   const s = { apiCalls: 0, bodies: [], google: 0, errors: [] };
   await context.addInitScript(MIRROR);
   await context.route("**/*", async (route) => {
@@ -93,7 +95,7 @@ async function session({ consent, apiStatus = 200, viewport = { width: 1280, hei
   s.page = await context.newPage();
   s.page.on("pageerror", (e) => s.errors.push(e.message));
   s.open = async () => {
-    await s.page.goto(baseUrl + PAGE, { waitUntil: "domcontentloaded" });
+    await s.page.goto(origin + PAGE, { waitUntil: "domcontentloaded" });
     await s.page.waitForTimeout(150);
     if (consent === "accept") await s.page.click("#cookie-accept");
     if (consent === "decline") await s.page.click("#cookie-decline");
@@ -128,6 +130,60 @@ async function runCheck(page, { optional = true } = {}) {
 }
 
 describe("SMART FLAP Quick Check", { concurrency: true }, () => {
+  test("Produktion (elevoniq.de): keine objektbezogene Prognose, bisherige Ansicht", async () => {
+    const s = await session({ consent: "decline" });
+    await s.open();
+    assert.equal(await s.page.evaluate(() => location.hostname), "elevoniq.de");
+    await runCheck(s.page);
+    assert.equal(await s.page.locator(".sf-check__tiles").count(), 0);
+    assert.match(await s.page.locator(".sf-check__step--result").innerText(), /Ab welcher Ersparnis rechnet sich die Investition/);
+    await s.close();
+  });
+
+  test("Preview: Energiemodell V2 mit Immobilie, Spanne, Euro, Amortisation, Investition, CTA; Details eingeklappt", async () => {
+    const s = await session({ consent: "accept", preview: true });
+    await s.open();
+    await runCheck(s.page); // Büro, 8 Geschosse, 1 Aufzug, 80331, gemischt, Erdgas, 1.000 kg, keine Klappe
+    const res = s.page.locator(".sf-check__step--result");
+    const t = await res.innerText();
+    assert.match(t, /Das rechnerische Einsparpotenzial Ihrer Immobilie/);
+    assert.match(t, /Ihre Immobilie[\s\S]*Büro[\s\S]*8 \(Modell: 8 Haltestellen\)[\s\S]*1\.000 kg/);
+    assert.match(t, /Europäische Referenz \(keine regionalen Daten\)/);
+    const tiles = await s.page.locator(".sf-check__tile").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: e.innerText }; }));
+    assert.equal(tiles.length, 4);
+    assert.ok(tiles.every((x) => x.w === tiles[0].w && x.h === tiles[0].h), "Kacheln gleich groß");
+    assert.match(tiles[0].text, /ENERGIEEINSPARPOTENZIAL[\s\S]*\d[\d.]* kWh – \d[\d.]* kWh/i);
+    assert.match(tiles[1].text, /\d[\d.]* € – \d[\d.]* €/);
+    assert.match(tiles[2].text, /ca\. \d+,\d – \d+,\d Jahre/);
+    assert.match(tiles[3].text, /ab 6\.490 €/);
+    assert.ok(await s.page.locator(".sf-check__cta").isVisible());
+    // Details eingeklappt, enthalten Modellparameter und die bisherigen Tabellen
+    const det = s.page.locator(".sf-check__assumptions");
+    assert.equal(await det.getAttribute("open"), null);
+    assert.doesNotMatch(t, /Ab welcher Ersparnis rechnet sich die Investition/);
+    await det.locator("summary").click();
+    const dt = await det.innerText();
+    assert.match(dt, /Gebäudebezogene Modellrechnung/);
+    assert.match(dt, /A2 = 0,106 m²[\s\S]*A1 = 0,232 m²[\s\S]*H = 28,0 m/);
+    assert.match(dt, /Ab welcher Ersparnis rechnet sich die Investition/);
+    // Energiepreis ändern aktualisiert die Kacheln
+    const before = tiles[1].text;
+    await s.page.fill(".sf-check__input--price", "0,30");
+    await s.page.locator(".sf-check__input--price").press("Tab");
+    await s.page.waitForTimeout(150);
+    assert.notEqual(await s.page.locator(".sf-check__tile").nth(1).innerText(), before);
+    // Übergabe mit Modellergebnis
+    await s.page.click(".sf-check__cta");
+    await s.page.waitForTimeout(400);
+    assert.match(await s.page.inputValue('[name="quick_check"]'), /\[C\] MODELLERGEBNIS/);
+    // Tracking unverändert: je ein Ereignis
+    const ev = await s.events();
+    assert.equal(ev.filter((e) => e.name === "smart_flap_check_complete").length, 1);
+    assert.deepEqual(s.errors, []);
+    if (SHOTS) await res.screenshot({ path: path.join(SHOTS, "smart-flap-v2-ergebnis.png") });
+    await s.close();
+  });
+
   test("Schnellstart unter dem Hero: Auswahl übernommen, weiter mit Frage 2, einmal scrollen, Herkunft bis zum Lead", async () => {
     const s = await session({ consent: "accept" });
     await s.open();
