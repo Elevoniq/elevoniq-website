@@ -155,7 +155,7 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     const res = s.page.locator(".sf-check__step--result");
     const t = await res.innerText();
     assert.match(t, /Das rechnerische Einsparpotenzial Ihrer Immobilie/);
-    assert.match(t, /Ihre Immobilie[\s\S]*Büro[\s\S]*8 \(Modell: 8 Haltestellen\)[\s\S]*1\.000 kg/);
+    assert.match(t, /Ihre Immobilie[\s\S]*Büro[\s\S]*Haltestellen\s+8 \(aus Geschossen abgeleitet\)[\s\S]*1\.000 kg/i);
     assert.match(t, /Klimadaten\s+München-Stadt \(DWD 03379\), Mittel 2015–2025/i);
     assert.match(t, /Zugänge zu den Aufzügen\s+Beheizte Flure und Lobby/i);
     assert.match(t, /modellbasierte Orientierung aus unterschiedlichen Modellannahmen, kein statistisches Konfidenzintervall/);
@@ -213,7 +213,8 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     await s.close();
   });
 
-  test("Preview: große Bandbreite mit gebäudetypischem Szenario; mehrere Aufzüge mit Gesamtinvestition", async () => {
+  test("Preview: mehrere Aufzüge – Ergebnis pro repräsentativem Aufzug, Hochrechnung nur bei Baugleichheit, Hinweis und CTA", async () => {
+    // ohne Angabe zur Baugleichheit: nur pro Aufzug
     const s = await session({ consent: "decline", preview: true });
     await s.open();
     await s.page.click('.cta-row a[href="#quick-check"] >> nth=0');
@@ -223,21 +224,54 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     await s.page.fill(".sf-check__input", "3"); await s.page.click(".sf-check__next");
     await s.page.fill(".sf-check__input", "12685"); await s.page.click(".sf-check__next");
     await s.page.click('.sf-check__option[data-value="vermietung"]');
+    assert.equal(await s.page.locator('.sf-check__optional select[name="identical"]').count(), 1, "Baugleichheitsfrage bei mehreren Aufzügen");
     await s.page.click("text=Ohne weitere Angaben zum Ergebnis");
     await s.page.waitForSelector(".sf-check__step--result");
     const tiles = await s.page.locator(".sf-check__tile").allInnerTexts();
-    assert.match(tiles[0], /Gebäudetypisch: ca\. \d[\d.]* kWh/);
-    assert.match(tiles[0], /alle 3 Anlagen/);
-    assert.match(tiles[1], /Gebäudetypisch: ca\. \d[\d.]* €/);
-    assert.match(tiles[3], /für alle 3 Anlagen, inkl\. 3 × 399 €/);
-    assert.match(tiles[2], /ab 19\.470 €[\s\S]*netto für 3 Anlagen \(je ab 6\.490 €\)/);
+    assert.match(await s.page.locator(".sf-dash__basis").innerText(), /pro Aufzug – für einen repräsentativen Ihrer 3 Aufzüge/i);
+    assert.match(tiles[0], /Gebäudetypisch: ca\. \d[\d.]* kWh[\s\S]*Endenergie pro Jahr und Aufzug/);
+    assert.match(tiles[1], /pro Jahr und Aufzug/);
+    assert.match(tiles[2], /ab 6\.490 €[\s\S]*netto pro Aufzug/);
+    assert.doesNotMatch(tiles.join(" "), /19\.470|alle 3 Anlagen/);
+    assert.match(tiles[3], /pro Aufzug, inkl\. 399 € Betreuung/);
+    assert.equal(await s.page.locator(".sf-dash__projection").count(), 0);
+    const titles = await s.page.locator(".sf-dash__card-title").allInnerTexts();
+    assert.deepEqual(titles.slice(0, 3), ["Energieeinsparpotenzial pro Aufzug", "Jährliche Wirtschaftlichkeit pro Aufzug", "Amortisation pro Aufzug"]);
+    assert.equal(await s.page.locator(".sf-dash__multi").innerText(), "Ihre weiteren Aufzüge können zusätzliches Einsparpotenzial bieten. Gemeinsam ermitteln wir die Wirtschaftlichkeit für die gesamte Immobilie.");
+    assert.equal(await s.page.locator(".sf-dash__cta").innerText(), "Jetzt Gesamtpotenzial kostenlos besprechen");
+    assert.equal(await s.page.locator(".sf-check__cta").innerText(), "Jetzt Gesamtpotenzial kostenlos besprechen");
     const t = await s.page.locator(".sf-check__step--result").innerText();
-    assert.match(t, /Gebäudetypisch: mittlere Modellannahmen für Gebäude dieses Typs mit unbeheiztem Treppenhaus, kein Mittelwert der Spanne/);
-    assert.match(t, /Ist bereits eine verschließbare Klappe vorhanden, fällt die Einsparung deutlich geringer aus/);
-    const h = await s.page.locator(".sf-check__tile").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
-    assert.ok(h.every((x) => x === h[0]), "Kacheln gleich hoch");
+    assert.match(t, /Ohne Angabe zur Baugleichheit zeigen wir nur das Ergebnis pro Aufzug/);
     assert.deepEqual(s.errors, []);
-    if (SHOTS) await s.page.locator(".sf-check__step--result").screenshot({ path: path.join(SHOTS, "smart-flap-typisch.png") });
+    await s.close();
+  });
+
+  test("Preview: baugleiche Aufzüge – gekennzeichnete energetische Hochrechnung ohne Gesamtinvestition, Haltestellen korrigierbar", async () => {
+    const s = await session({ consent: "decline", preview: true });
+    await s.open();
+    await s.page.click('.cta-row a[href="#quick-check"] >> nth=0');
+    await s.page.click(".js-sf-check-start");
+    await s.page.click('.sf-check__option[data-value="wohnen"]');
+    await s.page.fill(".sf-check__input", "6"); await s.page.click(".sf-check__next");
+    await s.page.fill(".sf-check__input", "3"); await s.page.click(".sf-check__next");
+    await s.page.fill(".sf-check__input", "12685"); await s.page.click(".sf-check__next");
+    await s.page.click('.sf-check__option[data-value="vermietung"]');
+    await s.page.selectOption('.sf-check__optional select[name="identical"]', "ja");
+    await s.page.getByLabel("Haltestellen des Aufzugs", { exact: true }).fill("7");
+    await s.page.click('.sf-check__optional button[type="submit"]');
+    await s.page.waitForSelector(".sf-dash__projection");
+    const pj = await s.page.locator(".sf-dash__projection").innerText();
+    assert.match(pj, /Hochrechnung gesamte Immobilie · 3 Aufzüge/i);
+    assert.match(pj, /Endenergie pro Jahr[\s\S]*kWh – [\d.]+ kWh[\s\S]*Heizkosten pro Jahr[\s\S]*€ – [\d.]+ €/);
+    assert.match(pj, /getrennten Schächten\. Keine Gesamtinvestition und keine Gesamtamortisation\./);
+    assert.match(await s.page.locator(".sf-dash__summary").innerText(), /Haltestellen\s+7 \(Ihre Angabe\)[\s\S]*Aufzüge baugleich\s+Ja, weitgehend identisch/i);
+    await s.page.click(".sf-dash__cta");
+    const qc = await s.page.inputValue('[name="quick_check"]');
+    assert.match(qc, /Aufzüge: 3/);
+    assert.match(qc, /Haltestellen \(repräsentativer Aufzug\): 7 \(Kundenangabe\)/);
+    assert.match(qc, /Energetische Hochrechnung gesamte Immobilie/);
+    assert.deepEqual(s.errors, []);
+    if (SHOTS) await s.page.locator(".sf-check__step--result").screenshot({ path: path.join(SHOTS, "smart-flap-mehrere-aufzuege.png") });
     await s.close();
   });
 
@@ -314,14 +348,14 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     // CTA nach den Kennzahlen übergibt alle Ergebnisse
     await s.page.click(".sf-dash__cta");
     const msg = await s.page.inputValue('[name="quick_check"]');
-    assert.match(msg, /\[C\] MODELLERGEBNIS[\s\S]*Nettoeinsparung nach Betreuung gesamt[\s\S]*CO₂-Einsparpotenzial: [\d,]+ – [\d,]+ t\/Jahr \(Erdgas, 240 g\/kWh/);
+    assert.match(msg, /\[C\] MODELLERGEBNIS[\s\S]*Nettoeinsparung nach Betreuung je Aufzug[\s\S]*CO₂-Einsparpotenzial: [\d,]+ – [\d,]+ t\/Jahr \(Erdgas, 240 g\/kWh/);
     assert.deepEqual(s.errors, []);
     if (SHOTS) await s.page.locator(".sf-dash").screenshot({ path: path.join(SHOTS, "smart-flap-dashboard.png") });
     await s.close();
   });
 
-  test("Dashboard: unwirtschaftlich, Fernwärme ohne Faktor, vorhandene Klappe – korrekt dargestellt", async () => {
-    let s = await session({ consent: "decline", preview: true, viewport: { width: 360, height: 800 } });
+  test("Dashboard: unwirtschaftlicher Fall auf 360 px – Fehlbetrag, kein Amortisationspunkt", async () => {
+    const s = await session({ consent: "decline", preview: true, viewport: { width: 360, height: 800 } });
     await s.open();
     await dashCheck(s, { floors: "2", price: "0,06" });
     const pay = await s.page.locator(".sf-pay__summary").innerText();
@@ -333,8 +367,10 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.match((await s.page.locator(".sf-econ__row").allInnerTexts())[2], /Verbleibender Fehlbetrag[\s\S]*−[\d.]+ €/);
     assert.equal(await s.page.evaluate(() => document.documentElement.scrollWidth), 360);
     await s.close();
+  });
 
-    s = await session({ consent: "decline", preview: true });
+  test("Dashboard: Fernwärme ohne Emissionsfaktor – keine Kostendiagramme, keine CO₂-Zahl", async () => {
+    const s = await session({ consent: "decline", preview: true });
     await s.open();
     await dashCheck(s, { carrier: "fernwaerme" });
     assert.equal(await s.page.locator(".sf-chart__svg").count(), 0);
@@ -342,8 +378,10 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.match(fw, /Bei Fernwärme hängt der Emissionsfaktor vom Netz ab/);
     assert.doesNotMatch(fw, /\d+,\d t – /);
     await s.close();
+  });
 
-    s = await session({ consent: "decline", preview: true });
+  test("Dashboard: vorhandene Klappe – kein Dashboard", async () => {
+    const s = await session({ consent: "decline", preview: true });
     await s.open();
     await dashCheck(s, { ventilation: "ja" });
     assert.equal(await s.page.locator(".sf-dash").count(), 0, "keine erneute vollständige Einsparung bei vorhandener Klappe");

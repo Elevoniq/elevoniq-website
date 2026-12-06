@@ -111,15 +111,22 @@ test('gebäudetypisches Szenario: kein arithmetisches Mittel, abhängig von Geb�
   assert.equal(C({ access: 'beheizt', buildingType: 'buero' }).details.range.wide, false);
 });
 
-test('mehrere Aufzüge: Amortisation aus der Investition aller Anlagen gegen die Gesamteinsparung', () => {
+test('mehrere Aufzüge (Runde 7): Wirtschaftlichkeit je repräsentativem Aufzug, keine Gesamtinvestition oder Gesamtamortisation', () => {
   const one = C({}), three = C({ elevators: 3 });
-  assert.equal(three.units, 3);
-  assert.equal(three.investmentTotal, 3 * CFG.commercial.installationNet);
-  assert.ok(Math.abs(three.finalEnergy.total.high - 3 * one.finalEnergy.total.high) < 1e-6);
-  const net = three.net.total.high, exp = three.investmentTotal / net;
-  assert.ok(Math.abs(three.payback.best.years - exp) < 1e-9);
-  assert.ok(Math.abs(net - 3 * one.net.perShaft.high) < 1e-6, 'Betreuung je Anlage berücksichtigt');
-  assert.match(read('assets/js/smart-flap/quick-check.js'), /'netto für ' \+ units \+ ' Anlagen \(je ab '/);
+  assert.equal(three.elevators, 3);
+  assert.equal(three.units, 1);
+  assert.equal(three.investmentTotal, CFG.commercial.installationNet, 'Investition einer Anlage');
+  assert.ok(Math.abs(three.finalEnergy.total.high - one.finalEnergy.total.high) < 1e-6);
+  assert.ok(Math.abs(three.payback.best.years - one.payback.best.years) < 1e-9);
+  assert.equal(three.projection, null, 'ohne Angabe zur Baugleichheit keine Hochrechnung');
+  assert.equal(C({ elevators: 3, identical: 'nein' }).projection, null);
+  assert.equal(C({ elevators: 3, identical: 'unbekannt' }).projection, null);
+  const id = C({ elevators: 3, identical: 'ja' });
+  assert.ok(Math.abs(id.projection.finalEnergy.high - 3 * one.finalEnergy.total.high) < 1e-6);
+  assert.ok(Math.abs(id.projection.gross.low - 3 * one.gross.total.low) < 1e-6);
+  assert.equal(id.projection.investment, undefined); assert.equal(id.projection.payback, undefined);
+  assert.equal(id.payback.best.years, one.payback.best.years, 'Amortisation bleibt je Anlage');
+  assert.equal(C({ elevators: 1, identical: 'ja' }).projection, null, 'Frage nur bei mehreren Aufzügen');
 });
 
 test('vorhandene verschließbare Klappe: keine erneute vollständige Einsparung', () => {
@@ -163,4 +170,47 @@ test('Machbarkeitsstudie: Anrechnung eindeutig formuliert, Nutzen auch ohne Inst
   const qc = read('assets/js/smart-flap/quick-check.js');
   assert.match(qc, /Machbarkeitsstudie ' \+ eur\(r\.investment\.study\) \+ ' wird bei Beauftragung angerechnet'/);
   assert.doesNotMatch(qc, /anrechenbar/);
+});
+
+test('Runde 7: Haltestellen aus Geschossen abgeleitet, optional korrigierbar (wirkt auf Türspalte und Höhe)', () => {
+  const E2 = ctx.window.ElevonIQSmartFlapEnergy;
+  const a = E2.deriveBuilding({ buildingType: 'wohnen', floors: 6 }, CFG.building, CFG.energy);
+  const b = E2.deriveBuilding({ buildingType: 'wohnen', floors: 6, stops: 7 }, CFG.building, CFG.energy);
+  assert.deepEqual([a.stopsAssumed, a.stopsSource], [6, 'derived']);
+  assert.deepEqual([b.stopsAssumed, b.stopsSource], [7, 'customer']);
+  assert.ok(Math.abs(b.doorGapTotalM2 - 7 * 0.029) < 1e-12);
+  assert.ok(Math.abs(b.buildingHeightM - 7 * 2.9) < 1e-12);
+  assert.ok(C({ stops: 7 }).finalEnergy.total.base > C({}).finalEnergy.total.base);
+  assert.equal(Q.normalizeInput({ stops: 1 }).stops, null, 'unter Minimum');
+  assert.equal(Q.normalizeInput({ stops: 12 }).stops, 12);
+  assert.equal(Q.QUESTIONS.length, 5, 'keine neue Pflichtfrage');
+});
+
+test('Runde 7: Baugleichheitsfrage nur bei mehreren Aufzügen; Übergabe mit Anzahl, Bezug und Hochrechnung', () => {
+  assert.deepEqual([...Q.IDENTICAL.map((o) => o.label)], ['Ja, weitgehend identisch', 'Nein, unterschiedlich', 'Nicht bekannt']);
+  assert.equal(Q.normalizeInput({ elevators: 1, identical: 'ja' }).identical, null);
+  assert.equal(Q.normalizeInput({ elevators: 2, identical: 'ja' }).identical, 'ja');
+  const qc = read('assets/js/smart-flap/quick-check.js');
+  assert.match(qc, /answers\.elevators > 1 \? selectField\('identical', 'Sind Ihre Aufzüge in etwa baugleich und bedienen sie dieselben Geschosse\?', IDENTICAL\) : null/);
+  const t = (x) => Q.summaryLines(Q.compute({ ...IN, ...x }, { modelActive: true }), 'calculator').join('\n');
+  const multi = t({ elevators: 3, identical: 'ja', stops: 7 });
+  assert.match(multi, /Aufzüge: 3/);
+  assert.match(multi, /Aufzüge baugleich \/ gleiche Geschosse: Ja, weitgehend identisch/);
+  assert.match(multi, /Haltestellen \(repräsentativer Aufzug\): 7 \(Kundenangabe\)/);
+  assert.match(multi, /Bezug: Ergebnis je repräsentativem Aufzug; Immobilie mit 3 Aufzügen/);
+  assert.match(multi, /Energetische Hochrechnung gesamte Immobilie \(3 baugleiche Aufzüge, getrennte Schächte angenommen\)[^\n]*keine Gesamtinvestition\/-amortisation/);
+  assert.match(t({ elevators: 3, identical: 'nein' }), /Keine Hochrechnung auf alle Aufzüge \(Aufzüge unterschiedlich\)/);
+  assert.match(t({}), /Haltestellen \(repräsentativer Aufzug\): 6 \(aus Geschossen abgeleitet\)/);
+  assert.match(t({}), /Aufzüge baugleich \/ gleiche Geschosse: entfällt \(ein Aufzug\)/);
+});
+
+test('Runde 7: Hinweis und CTA bei mehreren Aufzügen, Kennzeichnung pro Aufzug', () => {
+  assert.equal(Q.MULTI_NOTE, 'Ihre weiteren Aufzüge können zusätzliches Einsparpotenzial bieten. Gemeinsam ermitteln wir die Wirtschaftlichkeit für die gesamte Immobilie.');
+  assert.equal(Q.CTA_MULTI, 'Jetzt Gesamtpotenzial kostenlos besprechen');
+  const qc = read('assets/js/smart-flap/quick-check.js');
+  assert.match(qc, /card\('Energieeinsparpotenzial' \+ per,/);
+  assert.match(qc, /card\('Jährliche Wirtschaftlichkeit' \+ per,/);
+  assert.match(qc, /card\('Amortisation' \+ per,/);
+  assert.match(qc, /Keine Gesamtinvestition und keine Gesamtamortisation\./);
+  assert.doesNotMatch(qc, /r\.investment\.installation \* units/);
 });

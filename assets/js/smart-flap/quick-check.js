@@ -50,6 +50,16 @@
   ];
   var CAPACITIES = (CFG.building.shaftSizesByCapacity || []).map(function (c) { return { value: c.key, label: c.label }; });
   var ACCESS = ((CFG.building.access || {}).options || []).map(function (o) { return { value: o.value, label: o.label }; });
+  // Nur bei mehreren Aufzügen: Ist eine energetische Hochrechnung auf alle Aufzüge vertretbar?
+  var IDENTICAL = [
+    { value: 'ja', label: 'Ja, weitgehend identisch' },
+    { value: 'nein', label: 'Nein, unterschiedlich' },
+    { value: 'unbekannt', label: 'Nicht bekannt' }
+  ];
+  var CTA_SINGLE = 'Jetzt kostenlos Potenzial besprechen';
+  var CTA_MULTI = 'Jetzt Gesamtpotenzial kostenlos besprechen';
+  var MULTI_NOTE = 'Ihre weiteren Aufzüge können zusätzliches Einsparpotenzial bieten. Gemeinsam ermitteln wir die Wirtschaftlichkeit für die gesamte Immobilie.';
+  function ctaText(input) { return input && input.elevators > 1 ? CTA_MULTI : CTA_SINGLE; }
 
   var QUESTIONS = [
     { key: 'buildingType', type: 'choice', text: 'Um welchen Gebäudetyp handelt es sich?', options: BUILDING_TYPES },
@@ -141,7 +151,11 @@
       carrier: raw.carrier && CFG.co2.carriers[raw.carrier] ? raw.carrier : null,
       ventilation: labelOf(VENTILATION, raw.ventilation) ? raw.ventilation : null,
       capacity: labelOf(CAPACITIES, raw.capacity) ? raw.capacity : null,
-      access: labelOf(ACCESS, raw.access) ? raw.access : null
+      access: labelOf(ACCESS, raw.access) ? raw.access : null,
+      // Haltestellen des repräsentativen Aufzugs (optional, sonst aus den Geschossen)
+      stops: int(raw.stops, L.stopsMin, L.stopsMax),
+      // nur bei mehreren Aufzügen relevant
+      identical: labelOf(IDENTICAL, raw.identical) && int(raw.elevators, L.elevatorsMin, L.elevatorsMax) > 1 ? raw.identical : null
     };
   }
 
@@ -231,32 +245,43 @@
   }
 
   /** Wirtschaftlichkeit aus Modell V2: Einsparung je Schacht, Amortisation aus Investition und Betreuung aller Anlagen gegen die Gesamteinsparung. */
+  /**
+   * Individuelles Ergebnis für EINEN repräsentativen Aufzug (Werte unter „total“ = je Aufzug).
+   * Wirtschaftlichkeit immer je Aufzug (Investition und Betreuung einer Anlage).
+   * Bei mehreren weitgehend baugleichen Aufzügen mit angenommenen getrennten Schächten
+   * zusätzlich eine gekennzeichnete energetische Hochrechnung – ohne Gesamtinvestition
+   * und ohne Gesamtamortisation.
+   */
   function v2Individual(d, input, inv, extra, price, c) {
     var ps = d.savedFinalEnergyKWh; // je Schacht, null wenn Heizsystem nicht bewertbar
+    var n = isNum(input.elevators) ? input.elevators : 1;
     var res = {
-      kind: 'v2', details: d,
-      usefulHeat: { perShaft: d.savedUsefulHeatKWh, total: scale(d.savedUsefulHeatKWh, d.shafts) },
-      finalEnergy: null, gross: null, net: null, payback: null, co2: null
+      kind: 'v2', details: d, basis: 'per_elevator', elevators: n, units: 1,
+      usefulHeat: { perShaft: d.savedUsefulHeatKWh, total: d.savedUsefulHeatKWh },
+      finalEnergy: null, gross: null, net: null, payback: null, co2: null, projection: null
     };
     if (ps) {
-      res.finalEnergy = { perShaft: ps, total: scale(ps, d.shafts) };
+      res.finalEnergy = { perShaft: ps, total: ps };
       var g = { low: Commercial.grossSavings(ps.low, price), base: Commercial.grossSavings(ps.base, price), high: Commercial.grossSavings(ps.high, price) };
-      var n = { low: Commercial.netSavings(g.low, extra), base: Commercial.netSavings(g.base, extra), high: Commercial.netSavings(g.high, extra) };
-      res.gross = { perShaft: g, total: scale(g, d.shafts) };
-      // Mehrere Aufzüge: Investition und Betreuung für alle Anlagen gegen die Gesamteinsparung
-      var units = d.shafts;
-      var nt = { low: Commercial.netSavings(g.low * units, extra * units), base: Commercial.netSavings(g.base * units, extra * units), high: Commercial.netSavings(g.high * units, extra * units) };
-      res.net = { perShaft: n, total: nt };
-      res.investmentTotal = inv.total * units;
-      res.units = units;
+      var nt = { low: Commercial.netSavings(g.low, extra), base: Commercial.netSavings(g.base, extra), high: Commercial.netSavings(g.high, extra) };
+      res.gross = { perShaft: g, total: g };
+      res.net = { perShaft: nt, total: nt };
+      res.investmentTotal = inv.total;
       res.payback = {
-        best: Commercial.staticPayback(res.investmentTotal, nt.high, c.paybackDisplayCapYears),
-        base: Commercial.staticPayback(res.investmentTotal, nt.base, c.paybackDisplayCapYears),
-        worst: Commercial.staticPayback(res.investmentTotal, nt.low, c.paybackDisplayCapYears)
+        best: Commercial.staticPayback(inv.total, nt.high, c.paybackDisplayCapYears),
+        base: Commercial.staticPayback(inv.total, nt.base, c.paybackDisplayCapYears),
+        worst: Commercial.staticPayback(inv.total, nt.low, c.paybackDisplayCapYears)
       };
-      var t = res.finalEnergy.total;
-      var lo = Energy.co2Kg(t.low, input.carrier, CFG.co2), hi = Energy.co2Kg(t.high, input.carrier, CFG.co2);
+      var lo = Energy.co2Kg(ps.low, input.carrier, CFG.co2), hi = Energy.co2Kg(ps.high, input.carrier, CFG.co2);
       res.co2 = lo.available ? { low: lo, high: hi } : null;
+    }
+    if (n > 1 && input.identical === 'ja') {
+      res.projection = {
+        elevators: n, assumption: 'weitgehend baugleiche Aufzüge mit getrennten Schächten',
+        usefulHeat: scale(d.savedUsefulHeatKWh, n),
+        finalEnergy: ps ? scale(ps, n) : null,
+        gross: res.gross ? scale(res.gross.total, n) : null
+      };
     }
     return res;
   }
@@ -341,6 +366,8 @@
       'Gebäudetyp: ' + (labelOf(BUILDING_TYPES, i.buildingType) || ka),
       'Geschosse: ' + (i.floors !== null ? i.floors : ka),
       'Aufzüge: ' + (i.elevators !== null ? i.elevators : ka),
+      'Aufzüge baugleich / gleiche Geschosse: ' + (i.elevators > 1 ? (labelOf(IDENTICAL, i.identical) || ka) : 'entfällt (ein Aufzug)'),
+      'Haltestellen (repräsentativer Aufzug): ' + (i.stops !== null ? i.stops + ' (Kundenangabe)' : i.floors !== null ? i.floors + ' (aus Geschossen abgeleitet)' : ka),
       'PLZ: ' + (i.postcode || ka),
       'Nutzung: ' + (labelOf(USAGES, i.usage) || ka),
       'Tragfähigkeit: ' + (labelOf(CAPACITIES, i.capacity) || 'nicht bekannt'),
@@ -399,13 +426,19 @@
       });
       lines.push('Heizsystem: ' + (d.heating ? d.heating.label + (d.finalEnergyAvailable ? ', Nutzungsgrad ' + fmt(d.heating.efficiency * 100) + ' %' : ', kein Nutzungsgrad angesetzt') : 'keine Angabe'));
       if (ind.gross) {
-        lines.push('Heizkostenersparnis gesamt: ' + eur(ind.gross.total.low) + ' – ' + eur(ind.gross.total.high) + '/Jahr');
-        lines.push('Nettoeinsparung nach Betreuung gesamt: ' + eur(ind.net.total.low) + ' – ' + eur(ind.net.total.high) + '/Jahr (gebäudetypisch ' + eur(ind.net.total.base) + ')');
+        lines.push('Heizkostenersparnis je Aufzug: ' + eur(ind.gross.total.low) + ' – ' + eur(ind.gross.total.high) + '/Jahr');
+        lines.push('Nettoeinsparung nach Betreuung je Aufzug: ' + eur(ind.net.total.low) + ' – ' + eur(ind.net.total.high) + '/Jahr (gebäudetypisch ' + eur(ind.net.total.base) + ')');
         if (ind.co2 && ind.co2.low.available) lines.push('CO₂-Einsparpotenzial: ' + fmt(ind.co2.low.kg / 1000, 1) + ' – ' + fmt(ind.co2.high.kg / 1000, 1) + ' t/Jahr (' + ind.co2.low.carrierLabel + ', ' + fmt(ind.co2.low.gPerKWh) + ' g/kWh, ' + ind.co2.low.source + ')');
-        lines.push('Amortisation' + (ind.units > 1 ? ' für alle ' + ind.units + ' Anlagen (Investition ' + eur(ind.investmentTotal) + ')' : ' je Anlage') + ': ' + years(ind.payback.best) + ' bis ' + years(ind.payback.worst) + ' (gebäudetypisch: ' + years(ind.payback.base) + ')');
+        lines.push('Amortisation je Anlage: ' + years(ind.payback.best) + ' bis ' + years(ind.payback.worst) + ' (gebäudetypisch: ' + years(ind.payback.base) + '; repräsentativer Aufzug)');
         lines.push('Hinweis: Spanne = modellbasierte Orientierung, kein statistisches Konfidenzintervall');
       }
-      if (d.shafts > 1) lines.push('Mehrere Anlagen: Projektkosten und gemeinsame Schächte individuell zu klären');
+      if (ind.elevators > 1) {
+        lines.push('Bezug: Ergebnis je repräsentativem Aufzug; Immobilie mit ' + ind.elevators + ' Aufzügen');
+        if (ind.projection && ind.projection.finalEnergy) lines.push('Energetische Hochrechnung gesamte Immobilie (' + ind.projection.elevators + ' baugleiche Aufzüge, getrennte Schächte angenommen): Endenergie ' + kwh(ind.projection.finalEnergy.low) + ' – ' + kwh(ind.projection.finalEnergy.high) + '/Jahr'
+          + (ind.projection.gross ? ', Heizkosten ' + eur(ind.projection.gross.low) + ' – ' + eur(ind.projection.gross.high) + '/Jahr' : '') + '; keine Gesamtinvestition/-amortisation');
+        else lines.push('Keine Hochrechnung auf alle Aufzüge (Aufzüge ' + (i.identical === 'nein' ? 'unterschiedlich' : 'Baugleichheit nicht bekannt') + ')');
+        lines.push('Mehrere Anlagen: Wirtschaftlichkeit der gesamten Immobilie, Projektkosten und gemeinsame Schächte individuell in der Projektberatung klären');
+      }
     }
     return lines;
   }
@@ -414,6 +447,9 @@
     QUESTIONS: QUESTIONS,
     VENTILATION: VENTILATION,
     ACCESS: ACCESS,
+    IDENTICAL: IDENTICAL,
+    CTA_MULTI: CTA_MULTI,
+    MULTI_NOTE: MULTI_NOTE,
     CAPACITIES: CAPACITIES,
     parseIntInRange: parseIntInRange,
     parseDecimal: parseDecimal,
@@ -678,7 +714,10 @@
         selectField('carrier', 'Energieträger', carriers),
         selectField('capacity', 'Tragfähigkeit', CAPACITIES, 'Nicht bekannt'),
         selectField('ventilation', 'Verschließbare Entrauchung vorhanden?', VENTILATION),
-        selectField('access', 'Wo befinden sich die Zugänge zu Ihren Aufzügen?', ACCESS)
+        selectField('access', 'Wo befinden sich die Zugänge zu Ihren Aufzügen?', ACCESS),
+        textField('stops', 'Haltestellen des Aufzugs', 'Leer lassen: gleich der Geschossanzahl (' + (answers.floors || '–') + ').',
+          { inputmode: 'numeric', placeholder: answers.floors ? String(answers.floors) : '', parse: function (v) { return parseIntInRange(v, L.stopsMin, L.stopsMax); } }),
+        answers.elevators > 1 ? selectField('identical', 'Sind Ihre Aufzüge in etwa baugleich und bedienen sie dieselben Geschosse?', IDENTICAL) : null
       ]);
 
       var form = el('form', { className: 'sf-check__optional', novalidate: 'novalidate' }, [
@@ -739,7 +778,7 @@
       function fillCalc(res) { calc.innerHTML = ''; calc.appendChild(calcBlock(res)); }
       fillCalc(r);
 
-      var cta = el('button', { type: 'button', className: 'btn-primary sf-check__cta', text: 'Jetzt kostenlos Potenzial besprechen' });
+      var cta = el('button', { type: 'button', className: 'btn-primary sf-check__cta', text: ctaText(r.input) });
       cta.addEventListener('click', function () {
         track('smart_flap_result_cta_click', trackParams(lastResult.input, entryPoint));
         handOver(lastResult);
@@ -977,14 +1016,14 @@
         }
         box.innerHTML = '';
         box.appendChild(bar('Brutto-Heizkostenersparnis', gross, 'is-gross', '+' + eur(gross)));
-        box.appendChild(bar('Laufende Zusatzkosten (Betreuung' + (units > 1 ? ', ' + units + ' Anlagen' : '') + ')', -extra, 'is-cost', '−' + eur(extra)));
+        box.appendChild(bar('Laufende Zusatzkosten (Betreuung)', -extra, 'is-cost', '−' + eur(extra)));
         box.appendChild(bar(net < 0 ? 'Verbleibender Fehlbetrag' : 'Verbleibende Nettoeinsparung', net, net < 0 ? 'is-deficit' : 'is-net', signedEur(net)));
       }
       draw();
       return el('div', null, [
         segmented('Szenario für die jährliche Wirtschaftlichkeit', SCEN, dash.scenario, function (v) { dash.scenario = v; draw(); }),
         el('div', { 'aria-live': 'polite' }, [box]),
-        el('p', { className: 'sf-dash__caption', text: 'Euro pro Jahr bei ' + fmt(lastResult ? lastResult.price : CFG.commercial.defaultEnergyPrice, 2) + ' €/kWh. Betreuung ' + eur(CFG.commercial.annualServiceNet) + ' je Anlage und Jahr (vorläufig).' })
+        el('p', { className: 'sf-dash__caption', text: 'Euro pro Jahr und Aufzug bei ' + fmt(lastResult ? lastResult.price : CFG.commercial.defaultEnergyPrice, 2) + ' €/kWh. Betreuung ' + eur(CFG.commercial.annualServiceNet) + ' je Anlage und Jahr (vorläufig).' })
       ]);
     }
 
@@ -1020,7 +1059,7 @@
       return el('div', null, [
         segmented('Betrachtungszeitraum', HORIZONS.map(function (y) { return [y, y + ' Jahre', y + ' J.']; }), dash.horizon, function (v) { dash.horizon = v; draw(); }),
         summary, plot, legend,
-        el('p', { className: 'sf-dash__caption', text: 'Jahr 0: Investition ' + eur(I) + (units > 1 ? ' für ' + units + ' Anlagen' : '') + ' netto. Danach kumulierte Nettoeinsparung (Heizkostenersparnis abzüglich Betreuung) ohne Preissteigerung und Zinsen. Schattiert: Bandbreite zwischen unterem und oberem Szenario.' })
+        el('p', { className: 'sf-dash__caption', text: 'Pro Aufzug. Jahr 0: Investition ' + eur(I) + ' netto für eine Anlage. Danach kumulierte Nettoeinsparung (Heizkostenersparnis abzüglich Betreuung) ohne Preissteigerung und Zinsen. Schattiert: Bandbreite zwischen unterem und oberem Szenario.' })
       ]);
     }
 
@@ -1030,7 +1069,7 @@
         var t = function (kg) { return fmt(kg / 1000, 1) + ' t'; };
         return card('CO₂-Einsparpotenzial', [
           el('p', { className: 'sf-dash__big', text: t(ind.co2.low.kg) + ' – ' + t(ind.co2.high.kg) }),
-          el('p', { className: 'sf-dash__sub', text: 'CO₂-Äquivalent pro Jahr' + (base.available ? '; gebäudetypisch ca. ' + t(base.kg) : '') }),
+          el('p', { className: 'sf-dash__sub', text: 'CO₂-Äquivalent pro Jahr' + (i.elevators > 1 ? ' und Aufzug' : '') + (base.available ? '; gebäudetypisch ca. ' + t(base.kg) : '') }),
           el('p', { className: 'sf-dash__caption', text: ind.co2.low.carrierLabel + ', Emissionsfaktor ' + fmt(ind.co2.low.gPerKWh) + ' g CO₂/kWh Endenergie (' + ind.co2.low.source + ').' })
         ]);
       }
@@ -1060,22 +1099,26 @@
 
     function v2Block(r) {
       var ind = r.individual, d = ind.details, bd = d.building, i = r.input;
-      var units = d.shafts, wide = d.range.wide, c = CFG.commercial;
+      var units = 1, n = ind.elevators, multi = n > 1, pj = ind.projection, wide = d.range.wide, c = CFG.commercial;
+      var per = multi ? ' pro Aufzug' : '';
       var wrap = el('div', { className: 'sf-dash' });
 
       // Zusammenfassung der Immobilie
       var facts = [
         ['Gebäudetyp', (labelOf(BUILDING_TYPES, i.buildingType) || bd.profile.label + ' (angenommen)')],
-        ['Geschosse', i.floors + ' (Modell: ' + bd.stopsAssumed + ' Haltestellen)'],
-        ['Aufzüge', units + (units === 1 ? ' Schacht' : ' Schächte') + (bd.shaft.countSource === 'assumption' ? ' (angenommen)' : '')],
+        ['Geschosse', String(i.floors)],
+        ['Aufzüge', (i.elevators !== null ? String(i.elevators) : '1 (angenommen)') + (multi ? ' – berechnet wird ein repräsentativer Aufzug' : '')],
+        ['Haltestellen', bd.stopsAssumed + (bd.stopsSource === 'customer' ? ' (Ihre Angabe)' : ' (aus Geschossen abgeleitet)')],
+        multi ? ['Aufzüge baugleich', labelOf(IDENTICAL, i.identical) || 'keine Angabe'] : null,
         ['Tragfähigkeit', bd.capacity.label + (bd.capacity.source === 'assumption' ? ' (angenommen)' : '')],
         ['Heizung', d.heating ? d.heating.label + (i.carrier ? '' : ' (angenommen)') : 'keine Angabe'],
         ['Zugänge zu den Aufzügen', labelOf(ACCESS, i.access) || 'keine Angabe'],
         ['Klimadaten', d.climate.fallback ? 'Europäische Referenz (keine regionalen Daten)' : d.climate.label]
       ];
       var dl = el('dl', { className: 'sf-check__facts' });
-      facts.forEach(function (f) { dl.appendChild(el('div', null, [el('dt', { text: f[0] }), el('dd', { text: f[1] })])); });
+      facts.filter(Boolean).forEach(function (f) { dl.appendChild(el('div', null, [el('dt', { text: f[0] }), el('dd', { text: f[1] })])); });
       wrap.appendChild(el('div', { className: 'sf-dash__summary' }, [el('p', { className: 'sf-check__box-title', text: 'Ihre Immobilie' }), dl]));
+      wrap.appendChild(el('p', { className: 'sf-dash__basis', text: multi ? 'Ergebnis pro Aufzug – für einen repräsentativen Ihrer ' + n + ' Aufzüge' : 'Ergebnis für Ihren Aufzug' }));
 
       // Vier Kennzahlen
       function typ(text) { return wide ? el('p', { className: 'sf-check__tile-typical', text: 'Gebäudetypisch: ' + text }) : null; }
@@ -1083,22 +1126,33 @@
         return el('div', { className: 'sf-check__tile' }, [el('p', { className: 'sf-check__tile-label', text: label }), el('p', { className: 'sf-check__tile-value', text: value }), typical, el('p', { className: 'sf-check__tile-sub', text: sub })]);
       }
       var energyKpi = ind.finalEnergy
-        ? kpi('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (units > 1 ? ', alle ' + units + ' Anlagen' : ''), typ('ca. ' + kwh(ind.finalEnergy.total.base)))
-        : kpi('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr; Umrechnung für ' + d.heating.label + ' im Gespräch', typ('ca. ' + kwh(ind.usefulHeat.total.base)));
+        ? kpi('Energieeinsparpotenzial', range(ind.finalEnergy.total.low, ind.finalEnergy.total.high, kwh), 'Endenergie pro Jahr' + (multi ? ' und Aufzug' : ''), typ('ca. ' + kwh(ind.finalEnergy.total.base)))
+        : kpi('Vermeidbarer Wärmeverlust', range(ind.usefulHeat.total.low, ind.usefulHeat.total.high, kwh), 'Nutzwärme pro Jahr' + (multi ? ' und Aufzug' : '') + '; Umrechnung für ' + d.heating.label + ' im Gespräch', typ('ca. ' + kwh(ind.usefulHeat.total.base)));
       var costKpi = ind.gross
-        ? kpi('Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr bei ' + fmt(r.price, 2) + ' €/kWh', typ('ca. ' + eur(ind.gross.total.base)))
+        ? kpi('Heizkostenersparnis', range(ind.gross.total.low, ind.gross.total.high, eur), 'pro Jahr' + (multi ? ' und Aufzug' : '') + ' bei ' + fmt(r.price, 2) + ' €/kWh', typ('ca. ' + eur(ind.gross.total.base)))
         : kpi('Heizkostenersparnis', 'individuell', 'abhängig von Ihrem Heizsystem');
-      var invKpi = units > 1
-        ? kpi('Investitionsannahme', 'ab ' + eur(r.investment.installation * units), 'netto für ' + units + ' Anlagen (je ab ' + eur(r.investment.installation) + '); Projektpreis individuell, Machbarkeitsstudie wird angerechnet')
-        : kpi('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ' wird bei Beauftragung angerechnet');
+      var invKpi = kpi('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto' + (multi ? ' pro Aufzug' : ' je Anlage') + '; Machbarkeitsstudie ' + eur(r.investment.study) + ' wird bei Beauftragung angerechnet');
       var payKpi = ind.payback
-        ? kpi('Orientierende Amortisation', payRange(ind.payback), (units > 1 ? 'für alle ' + units + ' Anlagen, inkl. ' + units + ' × ' : 'inkl. ') + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)',
+        ? kpi('Orientierende Amortisation', payRange(ind.payback), (multi ? 'pro Aufzug, ' : '') + 'inkl. ' + eur(c.annualServiceNet) + ' Betreuung pro Jahr (vorläufig)',
             ind.payback.base.status === 'ok' ? typ('ca. ' + fmt(ind.payback.base.years, 1) + ' Jahre') : typ(years(ind.payback.base)))
         : kpi('Orientierende Amortisation', 'individuell', 'nach Bewertung Ihres Heizsystems');
       wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyKpi, costKpi, invKpi, payKpi]));
 
+      // Gekennzeichnete energetische Hochrechnung (nur baugleiche Aufzüge, getrennte Schächte angenommen)
+      if (pj) {
+        var pe = pj.finalEnergy || pj.usefulHeat;
+        wrap.appendChild(el('section', { className: 'sf-dash__projection', 'aria-label': 'Energetische Hochrechnung für die gesamte Immobilie' }, [
+          el('p', { className: 'sf-dash__projection-k', text: 'Hochrechnung gesamte Immobilie · ' + pj.elevators + ' Aufzüge' }),
+          el('div', { className: 'sf-dash__projection-grid' }, [
+            el('div', null, [el('span', { className: 'sf-range__k', text: pj.finalEnergy ? 'Endenergie pro Jahr' : 'Nutzwärme pro Jahr' }), el('strong', { text: range(pe.low, pe.high, kwh) })]),
+            pj.gross ? el('div', null, [el('span', { className: 'sf-range__k', text: 'Heizkosten pro Jahr' }), el('strong', { text: range(pj.gross.low, pj.gross.high, eur) })]) : null
+          ]),
+          el('p', { className: 'sf-dash__caption', text: 'Energetische Hochrechnung: ' + pj.elevators + ' × Ergebnis pro Aufzug, unter der Annahme weitgehend baugleicher Aufzüge mit getrennten Schächten. Keine Gesamtinvestition und keine Gesamtamortisation.' })
+        ]));
+      }
+
       // CTA direkt nach den Kennzahlen
-      var cta1 = el('button', { type: 'button', className: 'btn-primary sf-dash__cta', text: 'Jetzt kostenlos Potenzial besprechen' });
+      var cta1 = el('button', { type: 'button', className: 'btn-primary sf-dash__cta', text: ctaText(i) });
       cta1.addEventListener('click', function () {
         track('smart_flap_result_cta_click', trackParams(lastResult.input, entryPoint));
         handOver(lastResult);
@@ -1107,10 +1161,10 @@
 
       // Diagramme
       var e = ind.finalEnergy ? ind.finalEnergy.total : ind.usefulHeat.total;
-      wrap.appendChild(card('Energieeinsparpotenzial', [rangeChart(e.low, e.base, e.high, ind.finalEnergy ? 'Endenergie in kWh' : 'Vermeidbare Nutzwärme in kWh', kwh)]));
+      wrap.appendChild(card('Energieeinsparpotenzial' + per, [rangeChart(e.low, e.base, e.high, ind.finalEnergy ? 'Endenergie in kWh' : 'Vermeidbare Nutzwärme in kWh', kwh)]));
       if (ind.gross) {
-        wrap.appendChild(card('Jährliche Wirtschaftlichkeit', [economicsChart(ind, units)]));
-        wrap.appendChild(card('Amortisation', [paybackChart(ind, units)]));
+        wrap.appendChild(card('Jährliche Wirtschaftlichkeit' + per, [economicsChart(ind, units)]));
+        wrap.appendChild(card('Amortisation' + per, [paybackChart(ind, units)]));
       } else {
         wrap.appendChild(card('Wirtschaftlichkeit', [el('p', { className: 'sf-dash__sub', text: 'Für ' + d.heating.label + ' rechnen wir Kosten und Amortisation im Gespräch mit Ihren Daten, statt hier einen pauschalen Nutzungsgrad anzusetzen.' })], 'sf-dash__card--quiet'));
       }
@@ -1126,12 +1180,13 @@
         ? 'Da die Lage der Aufzugszugänge nicht bekannt ist, ist die Spanne breiter.'
         : 'Mit einer Angabe zur Lage der Aufzugszugänge wird die Spanne enger.');
       if (i.ventilation === 'unbekannt' || i.ventilation === null) notes.push('Ist bereits eine verschließbare Klappe vorhanden, fällt die Einsparung deutlich geringer aus.');
-      if (units > 1) notes.push('Bei mehreren Anlagen ermitteln wir die Projektkosten und gemeinsame Schächte individuell.');
+      if (multi && !pj) notes.push(i.identical === 'nein' ? 'Da Ihre Aufzüge unterschiedlich sind, zeigen wir nur das Ergebnis pro Aufzug.' : 'Ohne Angabe zur Baugleichheit zeigen wir nur das Ergebnis pro Aufzug.');
       if (d.climate.fallback) notes.push(d.climate.reason === 'regional_missing'
         ? 'Ersatzweise mit der europäischen Referenzheizperiode gerechnet, da die regionalen Klimadaten nicht geladen werden konnten.'
         : 'Ersatzweise mit der europäischen Referenzheizperiode gerechnet; für Ihre Postleitzahl liegt keine regionale Zuordnung vor.');
       notes.push('Technische Annahmen und Rechenbeispiele finden Sie unter „Berechnungsgrundlagen und Details“.');
       wrap.appendChild(el('p', { className: 'sf-check__note', text: notes.join(' ') }));
+      if (multi) wrap.appendChild(el('p', { className: 'sf-dash__multi', text: MULTI_NOTE }));
       return wrap;
     }
     function pct(x) { return fmt(x * 100) + ' %'; }

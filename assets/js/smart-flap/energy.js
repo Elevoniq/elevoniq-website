@@ -360,7 +360,9 @@
     var prof = profKnown || profiles[b.defaultProfileKey] || null;
 
     var floors = input && isNum(input.floors) ? input.floors : null;
-    var stops = floors !== null && b.stopsEqualFloorsAssumption ? floors : null;
+    // Haltestellen des repräsentativen Aufzugs: Kundenangabe, sonst aus den Geschossen abgeleitet
+    var stopsKnown = input && isNum(input.stops);
+    var stops = stopsKnown ? input.stops : floors !== null && b.stopsEqualFloorsAssumption ? floors : null;
 
     var mp = (energyCfg && energyCfg.modelParameters) || {};
     var gap = mp.doorGapAreaPerStopM2;
@@ -385,10 +387,11 @@
         tempSource: prof.tempSource, typicalAccess: prof.typicalAccess, source: profKnown ? 'derived' : 'assumption'
       } : null,
       floors: floors,
-      // rechnerisch Geschosse × Geschosshöhe; Schachtkopf, Schachtgrube und
+      // rechnerisch Haltestellen × Geschosshöhe; Schachtkopf, Schachtgrube und
       // wirksame Auftriebshöhe sind NICHT enthalten und separat zu ermitteln
-      buildingHeightM: floors !== null && prof ? floors * prof.floorHeightM : null,
+      buildingHeightM: stops !== null && prof ? stops * prof.floorHeightM : null,
       stopsAssumed: stops,
+      stopsSource: stopsKnown ? 'customer' : stops !== null ? 'derived' : null,
       doorGapTotalM2: doorGapTotal,
       doorGapStatus: doorGapStatus
     };

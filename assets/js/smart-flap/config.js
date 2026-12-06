@@ -262,6 +262,7 @@
     limits: {
       floorsMin: 1, floorsMax: 80,
       elevatorsMin: 1, elevatorsMax: 200,
+      stopsMin: 2, stopsMax: 80,        // Haltestellen des repräsentativen Aufzugs (optional)
       heatingCostsMaxEur: 50000000
     }
   };

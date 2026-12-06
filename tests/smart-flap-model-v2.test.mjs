@@ -174,10 +174,11 @@ test('nicht positive Nettoeinsparung → keine Amortisationszeit', () => {
   assert.equal(r.individual.payback.worst.years, null);
 });
 
-test('mehrere Aufzüge: Energie und Kosten summiert, Amortisation je Anlage, Hinweis auf Projektkosten', () => {
+test('mehrere Aufzüge: Ergebnis je repräsentativem Aufzug, Amortisation je Anlage, Hinweis auf Projektkosten', () => {
+  // Runde 7: Berechnung grundsätzlich für einen repräsentativen Aufzug (vorher: Summe aller Aufzüge)
   const one = Q.compute(IN, { modelActive: true }).individual;
   const three = Q.compute({ ...IN, elevators: 3 }, { modelActive: true });
-  assert.ok(Math.abs(three.individual.finalEnergy.total.base - 3 * one.finalEnergy.total.base) < 1e-6);
+  assert.ok(Math.abs(three.individual.finalEnergy.total.base - one.finalEnergy.total.base) < 1e-6);
   assert.ok(Math.abs(three.individual.payback.base.years - one.payback.base.years) < 1e-9);
   assert.ok(Q.summaryLines(three, 'calculator').some((l) => /Projektkosten und gemeinsame Schächte individuell/.test(l)));
 });

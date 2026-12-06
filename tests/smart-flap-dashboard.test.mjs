@@ -61,11 +61,12 @@ test('Einbindung: eigene schlanke Diagrammdatei ohne externe Bibliothek, vor qui
 test('Darstellungsregeln: Reihenfolge der Kennzahlen, CTA nach Kennzahlen, Tabellen nur in den Details', () => {
   const order = ['energyKpi', 'costKpi', 'invKpi', 'payKpi'];
   assert.match(block, /\[energyKpi, costKpi, invKpi, payKpi\]/);
-  assert.ok(block.indexOf("className: 'btn-primary sf-dash__cta', text: 'Jetzt kostenlos Potenzial besprechen'") > block.indexOf(order.join(', ')));
+  assert.ok(block.indexOf("className: 'btn-primary sf-dash__cta', text: ctaText(i)") > block.indexOf(order.join(', ')));
   assert.doesNotMatch(dashSrc, /table\(/);
   assert.doesNotMatch(dashSrc, /Durchflussbeiwert|Cd /);
   assert.match(dashSrc, /Keine statistische Wahrscheinlichkeit/);
-  assert.match(QC, /'Jetzt kostenlos Potenzial besprechen'[\s\S]*'Jetzt kostenlos Potenzial besprechen'/, 'CTA nach den Kennzahlen und am Ende');
+  assert.match(QC, /var CTA_SINGLE = 'Jetzt kostenlos Potenzial besprechen';/);
+  assert.match(QC, /className: 'btn-primary sf-check__cta', text: ctaText\(r\.input\)/, 'CTA am Ende');
 });
 
 test('CO₂ nur numerisch bei bekanntem Energieträger mit Emissionsfaktor', () => {
@@ -86,7 +87,7 @@ test('Zusätzliche Vorteile ohne Einspar- oder Wertbeträge', () => {
 test('Übergabe enthält Nettoeinsparung und CO₂ mit Faktor', () => {
   const r = Q.compute({ buildingType: 'wohnen', floors: 6, elevators: 1, postcode: '12685', carrier: 'erdgas' }, { modelActive: true });
   const t = Q.summaryLines(r, 'hero').join('\n');
-  assert.match(t, /Nettoeinsparung nach Betreuung gesamt: [\d.]+ € – [\d.]+ €\/Jahr \(gebäudetypisch [\d.]+ €\)/);
+  assert.match(t, /Nettoeinsparung nach Betreuung je Aufzug: [\d.]+ € – [\d.]+ €\/Jahr \(gebäudetypisch [\d.]+ €\)/);
   assert.match(t, /CO₂-Einsparpotenzial: [\d,]+ – [\d,]+ t\/Jahr \(Erdgas, 240 g\/kWh, GEG/);
   assert.ok(t.length < 4000, String(t.length));
 });
