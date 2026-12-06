@@ -153,3 +153,14 @@ test('Hero: Bilderspalte schrumpft mit, kein Überstand', () => {
   assert.match(html, /\.hero-split > \* \{ min-width:0; \}/);
   assert.match(html, /\.hero-split h1 \{ overflow-wrap:break-word; hyphens:auto; \}/);
 });
+
+test('Machbarkeitsstudie: Anrechnung eindeutig formuliert, Nutzen auch ohne Installation', () => {
+  const html = read('laufende-betreuung/smart-flap/index.html');
+  assert.doesNotMatch(html, /anrechenbar|Anrechnung möglich|kann bei anschließender Beauftragung/);
+  assert.match(html, /So oder so gut investiert/);
+  assert.match(html, /Die 1\.499 € werden angerechnet\. Die Studie kostet Sie dann nichts zusätzlich\./);
+  assert.match(html, /Sie entscheiden sich dagegen:<\/strong> Zustandsbericht, 360°-Visualisierung und Einsparberechnung bleiben bei Ihnen/);
+  const qc = read('assets/js/smart-flap/quick-check.js');
+  assert.match(qc, /Machbarkeitsstudie ' \+ eur\(r\.investment\.study\) \+ ' wird bei Beauftragung angerechnet'/);
+  assert.doesNotMatch(qc, /anrechenbar/);
+});

@@ -373,7 +373,7 @@
     lines.push('Energiemodell: ' + (r.energy.available ? (CFG.energy.modelReleased ? 'freigegeben' : 'aktiv in der Preview, nicht fachlich freigegeben') + ' (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'));
     lines.push('Vorläufige Rechenannahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
       + ', Machbarkeitsstudie ' + eur(r.investment.study)
-      + (r.investment.studyCredit ? ' (bei Installationsauftrag anrechenbar)' : '')
+      + (r.investment.studyCredit ? ' (wird bei Installationsauftrag angerechnet)' : '')
       + ', Gesamtinvestition ' + eur(r.investment.total)
       + ', Betreuung ' + eur(c.annualServiceNet) + '/Jahr (vorläufig, nicht bestätigt)'
       + ', Wartungseinsparung ' + eur(c.annualMaintenanceSavingsNet) + '/Jahr');
@@ -873,7 +873,7 @@
       var c = CFG.commercial;
       var items = [
         'Investition: Installation ab ' + eur(r.investment.installation) + ' netto je Anlage. Die Machbarkeitsstudie (' + eur(r.investment.study)
-          + ' netto) ist bei anschließender Installationsbeauftragung anrechenbar und daher nicht zusätzlich angesetzt.',
+          + ' netto) wird bei Beauftragung der Installation angerechnet und ist daher nicht zusätzlich angesetzt. Ohne Installation behalten Sie Zustandsbericht, 360°-Visualisierung und Einsparberechnung.',
         'Laufende Betreuung: ' + eur(c.annualServiceNet) + ' netto pro Jahr als vorläufige Rechenannahme. Preis und Leistungsumfang legen wir im individuellen Angebot fest.',
         'Wartungseinsparungen: nicht angesetzt (' + eur(c.annualMaintenanceSavingsNet) + ').',
         'Energiepreis: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Ihre Angabe)') + '.',
@@ -951,8 +951,8 @@
             ind.payback.base.status === 'ok' ? typ('ca. ' + fmt(ind.payback.base.years, 1) + ' Jahre') : typ(years(ind.payback.base)))
         : tile('Orientierende Amortisation', 'individuell', 'nach Bewertung Ihres Heizsystems');
       var invTile = units > 1
-        ? tile('Investitionsannahme', 'ab ' + eur(r.investment.installation * units), 'netto für ' + units + ' Anlagen (je ab ' + eur(r.investment.installation) + '); Projektpreis individuell')
-        : tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ', bei Beauftragung anrechenbar');
+        ? tile('Investitionsannahme', 'ab ' + eur(r.investment.installation * units), 'netto für ' + units + ' Anlagen (je ab ' + eur(r.investment.installation) + '); Projektpreis individuell, Machbarkeitsstudie wird angerechnet')
+        : tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ' wird bei Beauftragung angerechnet');
       wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyTile, costTile, payTile, invTile]));
 
       var t = d.params.indoorTemps;
