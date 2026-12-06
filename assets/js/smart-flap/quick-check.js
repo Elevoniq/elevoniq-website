@@ -48,6 +48,7 @@
     { value: 'unbekannt', label: 'Unbekannt' }
   ];
   var CAPACITIES = (CFG.building.shaftSizesByCapacity || []).map(function (c) { return { value: c.key, label: c.label }; });
+  var ACCESS = ((CFG.building.access || {}).options || []).map(function (o) { return { value: o.value, label: o.label }; });
 
   var QUESTIONS = [
     { key: 'buildingType', type: 'choice', text: 'Um welchen Gebäudetyp handelt es sich?', options: BUILDING_TYPES },
@@ -138,7 +139,8 @@
       energyPrice: raw.energyPrice === undefined ? null : raw.energyPrice,
       carrier: raw.carrier && CFG.co2.carriers[raw.carrier] ? raw.carrier : null,
       ventilation: labelOf(VENTILATION, raw.ventilation) ? raw.ventilation : null,
-      capacity: labelOf(CAPACITIES, raw.capacity) ? raw.capacity : null
+      capacity: labelOf(CAPACITIES, raw.capacity) ? raw.capacity : null,
+      access: labelOf(ACCESS, raw.access) ? raw.access : null
     };
   }
 
@@ -337,6 +339,7 @@
       'Nutzung: ' + (labelOf(USAGES, i.usage) || ka),
       'Tragfähigkeit: ' + (labelOf(CAPACITIES, i.capacity) || 'nicht bekannt'),
       'Verschließbare Schachtentrauchung vorhanden: ' + (labelOf(VENTILATION, i.ventilation) || ka),
+      'Zugänge zu den Aufzügen: ' + (labelOf(ACCESS, i.access) || ka),
       'Jährliche Energiekosten: ' + (i.heatingCostsEur ? eur(i.heatingCostsEur) : ka),
       'Energieträger: ' + carrier,
       'Energiepreis: ' + (r.priceUsedDefault ? ka : fmt(r.price, 2) + ' €/kWh'),
@@ -352,13 +355,17 @@
     lines.push('Mindestöffnungsquerschnitt gesamt: ' + m2(bd.minOpeningTotalM2));
     if (bd.profile) {
       lines.push('Geschosshöhe: ' + fmt(bd.profile.floorHeightM, 2) + ' m (' + bd.profile.label + ', ' + srcLabel(bd.profile.source) + ')');
-      lines.push('Modell-Innentemperatur: ' + fmt(bd.profile.indoorTempC, 1) + ' °C (' + bd.profile.tempSource + ')');
+      lines.push('Modell-Innentemperatur Gebäudetyp: ' + fmt(bd.profile.indoorTempC, 1) + ' °C (' + bd.profile.tempSource + ')');
+      var tmp = Energy.indoorTemperatures(i.access, bd.profile, CFG.building);
+      lines.push('Innentemperatur im Modell: ' + (tmp.low === tmp.high ? fmt(tmp.low, 1) + ' °C' : fmt(tmp.low, 1) + ' bis ' + fmt(tmp.high, 1) + ' °C')
+        + ' (' + (tmp.mode === 'unheated' ? 'unbeheiztes Treppenhaus, ' + CFG.building.access.unheatedTempSource
+          : tmp.mode === 'profile' ? 'beheizte Zugänge, Wert des Gebäudetyps' : 'Zugänge nicht bekannt: Spanne') + ')');
     }
     lines.push('Gebäudehöhe rechnerisch: ' + (isNum(bd.buildingHeightM) ? fmt(bd.buildingHeightM, 1) + ' m (Geschosse × Geschosshöhe, ohne Schachtkopf/-grube)' : 'nicht ableitbar'));
     lines.push('Haltestellen: ' + (bd.stopsAssumed !== null ? bd.stopsAssumed + ' (Annahme: = Geschosse, nicht geprüft)' : 'nicht ableitbar'));
     lines.push('Türspaltfläche gesamt: ' + (bd.doorGapStatus === 'model' ? m2(bd.doorGapTotalM2) + ' (ifeu-Modellansatz)' : bd.doorGapStatus === 'not_validated' ? 'nicht validiert (> 1.000 kg)' : 'nicht ableitbar'));
     lines.push('Energiepreis für Berechnung: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Kundenangabe)'));
-    lines.push('Energiemodell: ' + (r.energy.available ? 'freigegeben (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'));
+    lines.push('Energiemodell: ' + (r.energy.available ? (CFG.energy.modelReleased ? 'freigegeben' : 'aktiv in der Preview, nicht fachlich freigegeben') + ' (' + r.energy.modelId + ')' : 'nicht freigegeben, keine objektbezogene Prognose ausgegeben'));
     lines.push('Vorläufige Rechenannahmen je Anlage (netto): Installation ab ' + eur(r.investment.installation)
       + ', Machbarkeitsstudie ' + eur(r.investment.study)
       + (r.investment.studyCredit ? ' (bei Installationsauftrag anrechenbar)' : '')
@@ -373,12 +380,16 @@
     if (r.individual && r.individual.kind === 'v2') {
       var ind = r.individual, d = ind.details;
       lines.push('', '[C] MODELLERGEBNIS (ifeu-Modellansatz ' + d.modelVersion + ', Preview, nicht fachlich freigegeben)');
-      lines.push('Klimadaten: ' + d.climate.label + (d.climate.fallback ? ' (Ersatz, keine regionalen Daten)' : ''));
-      lines.push('Parameter je Schacht: A2 ' + m2(d.params.A2) + ', A1 ' + m2(d.params.A1) + ', H ' + fmt(d.params.H, 1) + ' m, Innentemperatur ' + fmt(d.params.indoorTempC, 1) + ' °C, Restleckage ' + fmt(d.params.residualLeakageShare * 100) + ' %');
-      lines.push('Wärmeverlust offen je Schacht: ' + kwh(d.perShaft.lossOpenKWh) + ' Nutzwärme/Jahr');
-      d.total.scenarios.forEach(function (sc) {
-        lines.push('Szenario ' + sc.label + ' (' + fmt(sc.closedShare * 100) + ' % geschlossen), gesamt: Nutzwärme ' + kwh(sc.usefulSavedKWh)
-          + (sc.finalSavedKWh === null ? '' : ', Endenergie ' + kwh(sc.finalSavedKWh)));
+      lines.push('Klimadaten: ' + d.climate.label + (d.climate.fallback ? ' (Ersatz, keine regionalen Daten)' : d.climate.region ? ' (' + d.climate.region.label + ', ' + fmt(d.climate.region.km, 1) + ' km)' : ''));
+      lines.push('Parameter je Schacht: freier Querschnitt A2 ' + m2(d.params.A2) + ', A1 ' + m2(d.params.A1) + ', H ' + fmt(d.params.H, 1) + ' m, Restleckage ' + fmt(d.params.residualLeakageShare * 100) + ' %');
+      lines.push('Durchflussbeiwert Cd (Varianten): ' + d.params.cdVariants.map(function (v) { return v.label + ' ' + fmt(v.cd, 2); }).join(', '));
+      ['low', 'base', 'high'].forEach(function (k) {
+        var p = d.range[k];
+        lines.push('Kundenspanne ' + { low: 'unten', base: 'Basis', high: 'oben' }[k] + ' je Schacht: Cd ' + fmt(p.cd, 2) + ', ' + fmt(p.closedShare * 100) + ' % geschlossen, '
+          + fmt(p.indoorTempC, 1) + ' °C → Nutzwärme ' + kwh(p.usefulSavedKWh) + (p.finalSavedKWh === null ? '' : ', Endenergie ' + kwh(p.finalSavedKWh)));
+      });
+      d.matrix.forEach(function (row) {
+        lines.push('Wärmeverlust offen je Schacht, ' + row.cdLabel + ' (Cd ' + fmt(row.cd, 2) + '), ' + fmt(row.indoorTempC, 1) + ' °C: ' + kwh(row.lossOpenKWh) + ' Nutzwärme/Jahr');
       });
       lines.push('Heizsystem: ' + (d.heating ? d.heating.label + (d.finalEnergyAvailable ? ', Nutzungsgrad ' + fmt(d.heating.efficiency * 100) + ' %' : ', kein Nutzungsgrad angesetzt') : 'keine Angabe'));
       if (ind.gross) {
@@ -393,6 +404,7 @@
   root.ElevonIQSmartFlapCheck = {
     QUESTIONS: QUESTIONS,
     VENTILATION: VENTILATION,
+    ACCESS: ACCESS,
     CAPACITIES: CAPACITIES,
     parseIntInRange: parseIntInRange,
     parseDecimal: parseDecimal,
@@ -456,6 +468,28 @@
 
     var answers = {};
     var history = [];
+
+    // Regionale Klimadaten (bundesweit) nur bei aktiver Abschätzung und erst beim Start des
+    // Checks nachladen – nicht bei jedem Seitenaufruf. Bei Fehler/Zeitüberschreitung: gekennzeichneter EU-Ersatz.
+    var climateReady = null;
+    function loadRegionalClimate() {
+      if (climateReady) return climateReady;
+      climateReady = new Promise(function (resolve) {
+        var store = root.ElevonIQSmartFlapClimate;
+        var cc = CFG.climate || {};
+        if ((store && store.regionalLoaded) || !cc.regionalScript) { resolve(true); return; }
+        var done = false;
+        function fin(ok) { if (!done) { done = true; resolve(ok); } }
+        var s = document.createElement('script');
+        s.src = cc.regionalScript;
+        s.async = true;
+        s.onload = function () { fin(true); };
+        s.onerror = function () { fin(false); };
+        setTimeout(function () { fin(false); }, cc.regionalLoadTimeoutMs || 4000);
+        document.head.appendChild(s);
+      });
+      return climateReady;
+    }
     var lastResult = null;
     var completedTracked = false;
     var startTracked = false;     // smart_flap_check_start höchstens einmal je Seitenaufruf
@@ -634,7 +668,8 @@
           { placeholder: fmt(c.defaultEnergyPriceEurPerKWh, 2), parse: function (v) { return parseDecimal(v, c.energyPriceMinEurPerKWh, c.energyPriceMaxEurPerKWh); } }),
         selectField('carrier', 'Energieträger', carriers),
         selectField('capacity', 'Tragfähigkeit', CAPACITIES, 'Nicht bekannt'),
-        selectField('ventilation', 'Verschließbare Entrauchung vorhanden?', VENTILATION)
+        selectField('ventilation', 'Verschließbare Entrauchung vorhanden?', VENTILATION),
+        selectField('access', 'Wo befinden sich die Zugänge zu Ihren Aufzügen?', ACCESS)
       ]);
 
       var form = el('form', { className: 'sf-check__optional', novalidate: 'novalidate' }, [
@@ -679,6 +714,10 @@
 
     // Ergebnis (bewusst einfach: Schwelle, Rechenbeispiele, Gesprächsangebot)
     function renderResult() {
+      if (!MODEL_ACTIVE) { renderResultNow(); return; }
+      loadRegionalClimate().then(renderResultNow);
+    }
+    function renderResultNow() {
       var r = compute(answers, { modelActive: MODEL_ACTIVE });
       lastResult = r;
       var isV2 = !!(r.individual && r.individual.kind === 'v2');
@@ -833,7 +872,9 @@
         'Wartungseinsparungen: nicht angesetzt (' + eur(c.annualMaintenanceSavingsNet) + ').',
         'Energiepreis: ' + fmt(r.price, 2) + ' €/kWh' + (r.priceUsedDefault ? ' (Beispielwert)' : ' (Ihre Angabe)') + '.',
         'Ersparnis pro Jahr = eingesparte Endenergie × Energiepreis. Amortisation = Investition ÷ (Ersparnis − Betreuungskosten). Ist die Differenz nicht positiv, rechnet sich die Investition nicht.',
-        'Eine objektbezogene Einsparprognose geben wir online noch nicht aus. Sie hängt unter anderem von Gebäudehöhe, Dichtheit der Schachttüren, Öffnungsquerschnitt und Heizsystem ab und wird im Beratungsgespräch bzw. in der Machbarkeitsstudie ermittelt.'
+        r.individual && r.individual.kind === 'v2'
+          ? 'Die gebäudebezogene Abschätzung oben ist eine Modellrechnung mit vorläufigen Annahmen. Das belastbare Ergebnis hängt unter anderem von Gebäudehöhe, Dichtheit der Schachttüren, wirksamem Öffnungsquerschnitt, Temperaturen im Treppenhaus und Heizsystem ab und wird in der Machbarkeitsstudie ermittelt.'
+          : 'Eine objektbezogene Einsparprognose geben wir online noch nicht aus. Sie hängt unter anderem von Gebäudehöhe, Dichtheit der Schachttüren, Öffnungsquerschnitt und Heizsystem ab und wird im Beratungsgespräch bzw. in der Machbarkeitsstudie ermittelt.'
       ];
       if (r.scenarios.some(function (s) { return s.co2.available; })) {
         var s0 = r.scenarios[0].co2;
@@ -876,6 +917,7 @@
         ['Aufzüge', d.shafts + (d.shafts === 1 ? ' Schacht' : ' Schächte') + (bd.shaft.countSource === 'assumption' ? ' (angenommen)' : '')],
         ['Tragfähigkeit', bd.capacity.label + (bd.capacity.source === 'assumption' ? ' (angenommen)' : '')],
         ['Heizung', d.heating ? d.heating.label + (i.carrier ? '' : ' (angenommen)') : 'keine Angabe'],
+        ['Zugänge zu den Aufzügen', labelOf(ACCESS, i.access) || 'keine Angabe'],
         ['Klimadaten', d.climate.fallback ? 'Europäische Referenz (keine regionalen Daten)' : d.climate.label]
       ];
       var dl = el('dl', { className: 'sf-check__facts' });
@@ -896,10 +938,17 @@
       var invTile = tile('Investitionsannahme', 'ab ' + eur(r.investment.installation), 'netto je Anlage; Machbarkeitsstudie ' + eur(r.investment.study) + ', bei Beauftragung anrechenbar');
       wrap.appendChild(el('div', { className: 'sf-check__tiles' }, [energyTile, costTile, payTile, invTile]));
 
-      var notes = ['Spanne aus einem wirksamen Schließanteil der Klappe von ' + pct(d.perShaft.scenarios[0].closedShare) + ' bis '
-        + pct(d.perShaft.scenarios[d.perShaft.scenarios.length - 1].closedShare) + '.'];
+      var lo = d.range.low, hi = d.range.high, t = d.params.indoorTemps;
+      var notes = ['Untere Grenze: Durchflussbeiwert ' + fmt(lo.cd, 2) + ', Klappe zu ' + pct(lo.closedShare) + ' der Zeit geschlossen, '
+        + fmt(lo.indoorTempC, 0) + ' °C an den Schachttüren. Obere Grenze: Durchflussbeiwert ' + fmt(hi.cd, 2) + ', ' + pct(hi.closedShare) + ' geschlossen, '
+        + fmt(hi.indoorTempC, 0) + ' °C.'];
+      if (t.mode === 'range') notes.push(t.answered
+        ? 'Da die Lage der Aufzugszugänge nicht bekannt ist, rechnen wir mit einer Temperaturspanne.'
+        : 'Ohne Angabe zur Lage der Aufzugszugänge rechnen wir mit einer Temperaturspanne. Mit der Angabe wird die Spanne enger.');
       if (d.shafts > 1) notes.push('Bei mehreren Anlagen ermitteln wir die Projektkosten und gemeinsame Schächte individuell; die Amortisation gilt je Anlage.');
-      if (d.climate.fallback) notes.push('Ersatzweise mit der europäischen Referenzheizperiode gerechnet; regionale Klimadaten liegen für Ihre Postleitzahl noch nicht vor.');
+      if (d.climate.fallback) notes.push(d.climate.reason === 'regional_missing'
+        ? 'Ersatzweise mit der europäischen Referenzheizperiode gerechnet, da die regionalen Klimadaten nicht geladen werden konnten.'
+        : 'Ersatzweise mit der europäischen Referenzheizperiode gerechnet; für Ihre Postleitzahl liegt keine regionale Zuordnung vor.');
       wrap.appendChild(el('p', { className: 'sf-check__note', text: notes.join(' ') }));
       return wrap;
     }
@@ -910,24 +959,32 @@
       var wrap = el('div', { className: 'sf-check__model' });
       wrap.appendChild(el('p', { className: 'sf-check__box-title', text: 'Gebäudebezogene Modellrechnung' }));
       var ul = el('ul', { className: 'sf-check__list' });
+      var t = p.indoorTemps;
       [
         'Modell: ' + d.source + ' (Version ' + d.modelVersion + ').',
-        'Je Schacht: freie Öffnung A2 = ' + fmt(p.A2, 3) + ' m², Türspaltfläche A1 = ' + fmt(p.A1, 3) + ' m² (' + p.stops + ' Halte × '
-          + fmt(mp.doorGapAreaPerStopM2.valueM2, 3) + ' m²), Modellhöhe H = ' + fmt(p.H, 1) + ' m (Haltestellen × Geschosshöhe, nicht vermessen), Innentemperatur '
-          + fmt(p.indoorTempC, 1) + ' °C.',
-        'Klimadaten: ' + d.climate.label + ', ' + fmt(d.climate.totalHours) + ' Stunden' + (d.climate.missingHours ? ', ' + fmt(d.climate.missingHours) + ' fehlende Messstunden' : '') + '.',
-        'Wärmeverlust bei dauerhaft offener Öffnung: ' + kwh(d.perShaft.lossOpenKWh) + ' Nutzwärme pro Jahr und Schacht.',
+        'Je Schacht: freier Öffnungsquerschnitt A2 = ' + fmt(p.A2, 3) + ' m² (Musterbauordnung), Türspaltfläche A1 = ' + fmt(p.A1, 3) + ' m² (' + p.stops + ' Halte × '
+          + fmt(mp.doorGapAreaPerStopM2.valueM2, 3) + ' m²), Modellhöhe H = ' + fmt(p.H, 1) + ' m (Haltestellen × Geschosshöhe, nicht vermessen).',
+        'Aerodynamisch wirksame Fläche = freier Querschnitt × Durchflussbeiwert Cd. Varianten: ' + p.cdVariants.map(function (v) { return v.label + ' ' + fmt(v.cd, 2); }).join(', ')
+          + '. Die ifeu-Formel enthält keinen Durchflussbeiwert (entspricht 1,00).',
+        'Innentemperatur an den Schachttüren: ' + (t.low === t.high ? fmt(t.low, 1) + ' °C' : fmt(t.low, 1) + ' bis ' + fmt(t.high, 1) + ' °C')
+          + (t.mode === 'unheated' ? ' (unbeheiztes Treppenhaus, vorläufige Modellannahme).' : t.mode === 'profile' ? ' (beheizte Zugänge, Wert des Gebäudetyps).' : ' (Lage der Zugänge nicht bekannt).'),
+        'Klimadaten: ' + d.climate.label + (d.climate.region ? ', Zuordnung ' + d.climate.region.label + ' (Station ' + fmt(d.climate.region.km, 1) + ' km entfernt)' : '')
+          + ', ' + fmt(d.climate.totalHours) + ' Stunden je Jahr unter der Rechengrenze' + (d.climate.missingHours ? ', im Mittel ' + fmt(d.climate.missingHours) + ' fehlende Messstunden je Jahr (nicht aufgefüllt)' : '') + '.',
         'Restleckage der geschlossenen Klappe: ' + pct(p.residualLeakageShare) + ' der Öffnungsfläche (vorläufig, nicht validiert).',
-        d.finalEnergyAvailable ? 'Heizungsnutzungsgrad: ' + pct(d.heating.efficiency) + ' (vorläufige Annahme, ' + d.heating.label + ').' : 'Für ' + d.heating.label + ' setzen wir ohne weitere Angaben keinen Nutzungsgrad an.'
-      ].forEach(function (t) { ul.appendChild(el('li', { text: t })); });
+        d.finalEnergyAvailable ? 'Heizungsnutzungsgrad: ' + pct(d.heating.efficiency) + ' (vorläufige Annahme, ' + d.heating.label + '). Endenergie = vermeidbare Nutzwärme ÷ Nutzungsgrad.' : 'Für ' + d.heating.label + ' setzen wir ohne weitere Angaben keinen Nutzungsgrad an.'
+      ].forEach(function (x) { ul.appendChild(el('li', { text: x })); });
       wrap.appendChild(ul);
-      var rows = d.perShaft.scenarios.map(function (sc) {
-        return [sc.label + ' (' + pct(sc.closedShare) + ')', kwh(sc.usefulSavedKWh), sc.finalSavedKWh === null ? '–' : kwh(sc.finalSavedKWh)];
+      // Allgemeine Szenariotabelle: Cd-Variante × Innentemperatur × Schließanteil
+      var closures = d.matrix[0].scenarios;
+      var head = ['Variante', 'Wärmeverlust offen'].concat(closures.map(function (sc) { return 'vermeidbar bei ' + pct(sc.closedShare); }));
+      var rows = d.matrix.map(function (row) {
+        return [row.cdLabel + ' (Cd ' + fmt(row.cd, 2) + ', ' + fmt(row.indoorTempC, 0) + ' °C)', kwh(row.lossOpenKWh)]
+          .concat(row.scenarios.map(function (sc) { return kwh(sc.usefulSavedKWh); }));
       });
-      wrap.appendChild(table(['Schließanteil', 'vermeidbare Nutzwärme je Schacht', 'Endenergie je Schacht'], rows));
+      wrap.appendChild(el('p', { className: 'sf-check__note', text: 'Nutzwärme je Schacht und Jahr. Die Kundenspanne oben nutzt die Varianten Konservativ und Mittel; die ifeu-Referenz ist nur zum Vergleich aufgeführt.' }));
+      wrap.appendChild(table(head, rows, function (ri) { var rw = d.matrix[ri]; return rw.cdKey === d.range.low.cdKey && rw.indoorTempC === d.range.low.indoorTempC || rw.cdKey === d.range.high.cdKey && rw.indoorTempC === d.range.high.indoorTempC; }));
       return wrap;
     }
-
     function table(head, rows, highlight) {
       var thead = el('thead', null, [el('tr', null, head.map(function (h) { return el('th', { scope: 'col', text: h }); }))]);
       var tbody = el('tbody', null, rows.map(function (r, ri) {
@@ -1003,6 +1060,7 @@
     }
 
     function begin(point) {
+      if (MODEL_ACTIVE) loadRegionalClimate();
       answers = {};
       history = [];
       completedTracked = false;

@@ -1,6 +1,6 @@
 # SMART FLAP – Individuelles Energiemodell V2
 
-Stand: 06.12.2026 · Modell `ifeu-v2`, Version `2026-12-v2` · Branch `feature/smart-flap-energiemodell-v2`
+Stand: 06.12.2026 · Modell `ifeu-v2`, Version `2026-12-v2.1` (Runde 4: Cd-Varianten, Zugangsfrage, bundesweite Klimadaten) · Branch `feature/smart-flap-energiemodell-v2`
 
 > Interne Dokumentation (nicht deployt, `.vercelignore`). **Status: nur Preview.** Auf elevoniq.de bleibt die objektbezogene Prognose deaktiviert, bis sie fachlich freigegeben ist.
 
@@ -22,9 +22,17 @@ Q    = Σ P · h                                [kWh Nutzwärme, offene Öffnung
 
 **Vorher/nachher je Schacht:** Q_nachher = (1 − s) · Q_offen + s · Q_geschlossen mit wirksamem Schließanteil s ∈ {80 %, 90 %, 95 %}. Q_geschlossen = Q mit Öffnungsfläche A2 × Restleckage (vorläufig 0 %, konfigurierbar). Vermeidbare Nutzwärme = Q_offen − Q_nachher.
 
+**Flächenbegriffe (getrennt):** geometrische Fläche × freier Anteil = freier Querschnitt; freier Querschnitt × Durchflussbeiwert Cd = aerodynamisch wirksame Fläche A2,wirk. Im Quick Check ist A2 der freie Mindestquerschnitt nach MBO (freier Anteil 1,0). Ist eine aerodynamisch wirksame Fläche bekannt (`aerodynamicAreaM2`, z. B. Herstellerangabe), wird sie direkt verwendet; freier Anteil und Cd werden dann **nicht** zusätzlich angesetzt (kein doppelter Abzug, per Test abgesichert). Cd wirkt nur auf die Schachtöffnung; der Türspalt hat einen eigenen Beiwert (`dischargeCoefficients.doorGap`, 1,0), weil offen ist, ob 0,029 m² je Halt geometrisch oder effektiv gemeint sind.
+
+**Modellvarianten Cd** (`config.energy.modelV2.dischargeVariants`): Konservativ 0,61 (scharfkantige Öffnung, CIBSE AM10; vgl. CIBSE Journal 05/2016, S. 40), Mittel 0,80 (Modellannahme zwischen scharfkantiger Öffnung und ifeu), ifeu-Referenz 1,00 (Formel ohne Beiwert). Die ifeu-Regressionstests laufen unverändert mit 1,00.
+
+**Innentemperatur aus der optionalen Zugangsfrage** „Wo befinden sich die Zugänge zu Ihren Aufzügen?“ (`config.building.access`, keine Pflichtfrage): überwiegend unbeheiztes Treppenhaus → 12 °C (vorläufige Modellannahme); beheizte Flure und Lobby → Wert des Gebäudetyps (Wohnen 15 °C, Büro 17,5 °C, Hotel 20 °C, Klinik 22 °C …); nicht bekannt / gemischt oder keine Angabe → Spanne 12 °C bis Wert des Gebäudetyps.
+
+**Kundenspanne** (`config.energy.modelV2.customerRange`, je Schacht): unten = Cd Konservativ, 80 % geschlossen, untere Temperatur; Basis = Cd Mittel, 90 %, untere Temperatur; oben = Cd Mittel, 95 %, obere Temperatur. Die ifeu-Referenz geht nicht in die Kundenspanne ein und erscheint nur in der Szenariotabelle unter „Berechnungsgrundlagen und Details“ (Matrix Cd × Temperatur × Schließanteil). Begründung: Der EBZ-Vergleich zeigt, dass die ifeu-Referenz bei 15 °C für das Messobjekt deutlich zu hoch liegt, während Konservativ/Mittel mit 12–15 °C den gemessenen Bereich abdecken (`docs/smart-flap-validierung.md`). Die Spanne ist damit bewusst vorsichtig und wurde nicht auf eine Ziel-Amortisation eingestellt.
+
 **Wirtschaftlichkeit (je Anlage):** Endenergie = Nutzwärme / Heizungsnutzungsgrad (85 %, konventionell) · Brutto = Endenergie × Energiepreis (0,16 €/kWh, änderbar) · Netto = Brutto − 399 €/Jahr (vorläufig) − 0 € Wartungseinsparung · Amortisation = 6.490 € / Netto; bei Netto ≤ 0 keine Amortisation. Machbarkeitsstudie 1.499 € separat ausgewiesen, bei Beauftragung anrechenbar.
 
-**Eingaben → Parameter** (keine neuen Pflichtfelder): Gebäudetyp → Geschosshöhe, Innentemperatur · Geschosse → Halte (Annahme: Halte = Geschosse) und H · Tragfähigkeit (sonst 630 kg) → Schachtmaß → A2; ≤ 1.000 kg → A1 · Aufzüge → Anzahl Schächte (jeder Schacht einzeln, summiert) · PLZ → Klimadatensatz · Energieträger → Heizsystem/Nutzungsgrad · vorhandene verschließbare Entrauchung = „Ja“ → keine erneute Einsparung.
+**Eingaben → Parameter** (keine neuen Pflichtfelder): Gebäudetyp → Geschosshöhe, Innentemperatur · Geschosse → Halte (Annahme: Halte = Geschosse) und H · Tragfähigkeit (sonst 630 kg) → Schachtmaß → A2; ≤ 1.000 kg → A1 · Aufzüge → Anzahl Schächte (jeder Schacht einzeln, summiert) · PLZ → PLZ-Leitregion → DWD-Station · Zugänge (optional) → Innentemperatur · Energieträger → Heizsystem/Nutzungsgrad · vorhandene verschließbare Entrauchung = „Ja“ → keine erneute Einsparung.
 
 **Keine Abschätzung (zurück zur allgemeinen Ansicht mit Hinweis):** Tragfähigkeit > 1.000 kg (Türspalt nicht validiert), Geschosse unbekannt, verschließbare Entrauchung vorhanden. **Fernwärme und Wärmepumpe/Strom:** nur vermeidbare Nutzwärme, keine Euro-/Amortisationsangabe ohne Nutzungsgrad bzw. Arbeitszahl.
 
@@ -47,19 +55,24 @@ Q    = Σ P · h                                [kWh Nutzwärme, offene Öffnung
 | Krankenhaus, 4 Halte, 22 °C | 21.519,20 kWh | 21.519,20 kWh |
 | Bürohochhaus, 33 Halte, 17,5 °C | 52.571,68 kWh | 52.571,68 kWh |
 
-Weitere Tests: Formel von Hand nachgerechnet, ΔT ≥ 0, Monotonie, Konstanten nur aus config, Gebäudeeingaben wirken, A1/A2/H aus Spezifikation, Szenarien, Restleckage, Nutzungsgrad, Fernwärme/Wärmepumpe, keine Extrapolation > 1.000 kg, Klimazuordnung inkl. Ersatz, Freigabe nur Preview, Wirtschaftlichkeit, Netto ≤ 0, mehrere Schächte, Übergabe [C], DWD-Parser (Schaltjahr 8.784 h, Fehlwerte, Lücken, verlustfreie Intervalle, ZIP). Gesamt: `npm test` 196/196, `npm run test:e2e` 76/76.
+Weitere Tests: Formel von Hand nachgerechnet, ΔT ≥ 0, Monotonie, Konstanten nur aus config, Gebäudeeingaben wirken, A1/A2/H aus Spezifikation, Szenarien, Restleckage, Nutzungsgrad, Fernwärme/Wärmepumpe, keine Extrapolation > 1.000 kg, Klimazuordnung inkl. Ersatz, Freigabe nur Preview, Wirtschaftlichkeit, Netto ≤ 0, mehrere Schächte, Übergabe [C], DWD-Parser (Schaltjahr 8.784 h, Fehlwerte, Lücken, verlustfreie Intervalle, ZIP). Runde 4 zusätzlich (`tests/smart-flap-model-variants.test.mjs`): Cd-Varianten, ifeu-Regression mit Cd 1,00, Flächenbegriffe ohne doppelten Abzug, Zugangsfrage und Temperaturspanne, Kundenspanne aus Konfiguration, Übergabe, Prüfsumme und Rundlauf der Quelldatei, 95 Leitregionen und Auswahlkriterien, 22-°C-Grenze, Gegenprobe Tempelhof, regionale Plausibilität, Build-Bibliothek; E2E: Nachladen nur in der Preview und erst beim Start, EU-Ersatz bei nicht ladbarer Datei. Gesamt: `npm test` 214/214, `npm run test:e2e` 77/77.
 
-**Beispielergebnisse der Preview** (vorläufig, EU-Referenzklima, d. h. PLZ außerhalb Berlins; Schließanteil 80–95 %, ifeu-Grundfall ohne Durchflussbeiwerte):
+**Beispielergebnisse der Preview** (vorläufig; Kundenspanne wie oben; bundesweite Klimadaten Mittel 2015–2025):
 
-| Beispiel (1 Aufzug, 630 kg, Erdgas, EU-Referenz) | Verlust offen (Nutzwärme) | Endenergieeinsparung | Heizkostenersparnis | Amortisation |
-|---|---:|---:|---:|---|
-| Wohnen, 4 Geschosse | 10.140 kWh | 9.540 kWh – 11.330 kWh | 1.527 € – 1.813 € | ca. 4,6 Jahre – 5,8 Jahre |
-| Wohnen, 6 Geschosse | 14.210 kWh | 13.380 kWh – 15.880 kWh | 2.140 € – 2.542 € | ca. 3,0 Jahre – 3,7 Jahre |
-| Wohnen, 10 Geschosse | 20.010 kWh | 18.830 kWh – 22.360 kWh | 3.013 € – 3.578 € | ca. 2,0 Jahre – 2,5 Jahre |
-| Büro, 6 Geschosse | 21.110 kWh | 19.870 kWh – 23.590 kWh | 3.178 € – 3.774 € | ca. 1,9 Jahre – 2,3 Jahre |
-| Hotel, 8 Geschosse | 31.870 kWh | 30.000 kWh – 35.620 kWh | 4.799 € – 5.699 € | ca. 1,2 Jahre – 1,5 Jahre |
-| Krankenhaus, 5 Geschosse | 30.190 kWh | 28.420 kWh – 33.750 kWh | 4.547 € – 5.400 € | ca. 1,3 Jahre – 1,6 Jahre |
-| Handel, 3 Geschosse | 15.010 kWh | 14.120 kWh – 16.770 kWh | 2.260 € – 2.683 € | ca. 2,8 Jahre – 3,5 Jahre |
+| Beispiel (1 Aufzug, 630 kg, Erdgas, Zugänge ohne Angabe sofern nicht genannt) | Klimadaten | Endenergieeinsparung | Heizkostenersparnis | Amortisation |
+|---|---|---:|---:|---|
+| Wohnen, 4 Geschosse, Berlin 12685 | Berlin-Tempelhof | 3.890 kWh – 9.190 kWh | 622 € – 1.470 € | ca. 6,1 – 29,1 Jahre |
+| Wohnen, 6 Geschosse, Berlin 12685 | Berlin-Tempelhof | 5.070 kWh – 12.420 kWh | 812 € – 1.988 € | ca. 4,1 – 15,7 Jahre |
+| Wohnen, 6 Geschosse, Berlin, unbeheiztes Treppenhaus | Berlin-Tempelhof | 5.070 kWh – 7.610 kWh | 812 € – 1.217 € | ca. 7,9 – 15,7 Jahre |
+| Wohnen, 10 Geschosse, Hamburg 20095 | Hamburg-Fuhlsbüttel | 6.790 kWh – 17.410 kWh | 1.086 € – 2.785 € | ca. 2,7 – 9,4 Jahre |
+| Büro, 6 Geschosse, München 80331 | München-Stadt | 6.160 kWh – 20.620 kWh | 986 € – 3.299 € | ca. 2,2 – 11,0 Jahre |
+| Büro, 6 Geschosse, München, beheizte Lobby | München-Stadt | 13.750 kWh – 20.620 kWh | 2.200 € – 3.299 € | ca. 2,2 – 3,6 Jahre |
+| Hotel, 8 Geschosse, Köln 50667 | Nörvenich-Niederbolheim | 5.290 kWh – 28.000 kWh | 847 € – 4.480 € | ca. 1,6 – 14,5 Jahre |
+| Krankenhaus, 5 Geschosse, Freiburg 79106 | Freiburg | 4.890 kWh – 28.870 kWh | 783 € – 4.619 € | ca. 1,5 – 16,9 Jahre |
+
+Ohne Angabe zu den Zugängen ist die Spanne bei Hotels und Kliniken sehr breit (12 °C gegenüber 20–22 °C). Mit der Angabe wird sie deutlich enger.
+
+Gegenüber Version 2026-12-v2 (ifeu ohne Cd, 15 °C) sinken die Werte im Mittel deutlich, z. B. Wohnen 6 Geschosse: vorher 13.380–15.880 kWh Endenergie (EU-Referenz), jetzt 5.070–12.420 kWh (Berlin, Zugänge unbekannt).
 
 ## 4. Klimadaten
 
@@ -67,9 +80,23 @@ Weitere Tests: Formel von Hand nachgerechnet, ΔT ≥ 0, Monotonie, Konstanten n
 |---|---|---|---|
 | `eu813` | Verordnung (EU) Nr. 813/2013, Anhang III, Tabelle 5 („durchschnittlich“), −10 … +15 °C – https://eur-lex.europa.eu/eli/reg/2013/813 | 4.910 h (Heizperiode) | Referenz, Ersatz außerhalb Berlins (gekennzeichnet) |
 | `dwd-00433-2024` | DWD CDC, `stundenwerte_TU_00433_19510101_20251231_hist.zip`, Berlin-Tempelhof, TT_TU, UTC | 8.780 / 8.784 h, 4 h fehlen (23.04.2024 07–10 UTC), alle Werte QN 3 | nur EBZ-Vergleich (Einzeljahr) |
-| `dwd-00433-2015-2025` | dieselbe Datei, Jahre 2015–2025, mittleres Jahr (Stunden je 0,1-K-Intervall ÷ 11) | 96.058 / 96.432 h, 374 h fehlen | Berliner PLZ (10115–14199) in der Preview |
+| `dwd-00433-2015-2025` | dieselbe Datei, Jahre 2015–2025, mittleres Jahr (Stunden je 0,1-K-Intervall ÷ 11) | 96.058 / 96.432 h, 374 h fehlen | Vergleichsrechnungen und Tests (bis v2: Berliner PLZ) |
+| `dwd-de-<Station>` (88 Stationen) | DWD CDC, Original-ZIP-Dateien `stundenwerte_TU_<id>_…_20251231_hist.zip`, Jahre 2015–2025, mittleres Jahr in 1-K-Intervallen | je Station ≤ 2 % fehlend und ≤ 876 h je Jahr | alle PLZ in der Preview (PLZ-Leitregion → Station) |
 
 Abruf am 06.12.2026 im Browser direkt von opendata.dwd.de; Prüfsummen (Σh, Σt·h, Σt²·h) gegen die Rohdaten abgeglichen; Rohdaten verlustfrei als 0,1-K-Intervalle in `assets/data/climate/*.json` (inkl. Lückenliste), auf der Website nur Intervalle < 25 °C (16 KB, identische Ergebnisse, per Test geprüft). Fehlende Stunden werden nicht aufgefüllt. Neu erzeugen: `node scripts/dwd/build-climate.mjs --station 00433 --year 2024` bzw. `--from 2015 --to 2025`.
+
+### 4.1 Bundesweite Klimadaten (Runde 4)
+
+**Ziel:** regionale Temperaturhäufigkeiten für jede deutsche PLZ, ohne große Wetterdateien bei jedem Seitenaufruf.
+
+- **Zuordnung:** PLZ-Leitregion (erste zwei Ziffern, 95 Regionen; 05, 11, 43, 62 sind nicht vergeben) → nächstgelegene geeignete DWD-Station zum näherungsweisen Regionsmittelpunkt. Kriterien: historische Stundenwerte bis 31.12.2025, Beginn spätestens 01.01.2015, Stationshöhe ≤ 800 m (Ausschluss von Bergstationen wie der Wasserkuppe), insgesamt ≤ 2 % fehlende Stunden und ≤ 876 h in jedem Jahr. Verworfen u. a.: Fulda-Horas (01526, 17.751 h fehlend), Mallersdorf-Pfaffenberg (03147, 16.256 h). Ergebnis: 88 Stationen, Entfernung zum Regionsmittelpunkt 0,5–28,5 km (größte: 84 Landshut → Elsendorf-Horneck).
+- **Bezugszeitraum:** mittleres Jahr 2015–2025 (Stunden je Intervall ÷ 11). Fehlende Stunden werden nicht aufgefüllt; Fehlstunden je Station und Jahr sind in der Quelldatei dokumentiert.
+- **Verdichtung:** 1-K-Intervalle [k, k+1) unter 22 °C mit stundengewichteter Mitteltemperatur. Abweichung gegenüber der verlustfreien 0,1-K-Rechnung bei Tempelhof < 0,1 % (−0,07 % bei 12 °C, per Test geprüft). Intervalle ab 22 °C entfallen, weil dort für alle Modell-Innentemperaturen ΔT = 0 ist (per Test geprüft).
+- **Ersatz:** Ohne Zuordnung (ungültige PLZ) oder wenn die Datei nicht geladen werden kann, rechnet das Modell mit der EU-Referenzheizperiode und kennzeichnet das im Ergebnis und in der Übergabe.
+- **Auslieferung:** `assets/js/smart-flap/climate-dwd-de.js` (55 KB, gzip 19 KB) wird **nur** bei aktiver Abschätzung (Preview) und erst beim Start des Quick Checks nachgeladen, nie auf elevoniq.de. Die bisher statisch eingebundene `climate-dwd.js` (16 KB) ist von der Seite entfernt.
+- **Herkunft und Prüfung:** Extraktion am 06.12.2026 im eingebauten Browser direkt aus den DWD-ZIP-Dateien (die Sandbox hat keinen Zugriff auf opendata.dwd.de); Übertragung in vier Teilen mit Prüfsummen; Quelldatei `assets/data/climate/de/dwd-de-2015-2025.txt` mit `meta.json` (Prüfsumme 637401444, Auswahlregeln, verworfene Stationen, Lizenzhinweis DWD/GeoNutzV).
+- **Neu erzeugen:** `node scripts/dwd/build-climate-de.mjs` (aus der Quelldatei, prüft die Prüfsumme) bzw. `--zips <Ordner> --stations TU_Stundenwerte_Beschreibung_Stationen.txt` (vollständig aus DWD-Rohdaten, gleiche Auswahlregeln).
+- **Grenzen:** Der Regionsmittelpunkt ist eine Näherung; große Regionen (z. B. 50 Köln-West → Nörvenich, 12,6 km) bilden städtische Wärmeinseln nicht ab. Höhenunterschiede innerhalb einer Region werden nicht korrigiert. Eine Zuordnung auf fünfstellige PLZ oder Testreferenzjahre (TRY) wäre der nächste Schritt.
 
 **Vollständigkeit Berlin-Tempelhof 2015–2025:**
 
@@ -150,18 +177,15 @@ Vollständig in `docs/smart-flap-sensitivitaet.md` (erzeugt mit `node scripts/mo
 
 **Unterscheidung der Energiegrößen (Grundfall, Berlin Ø 2015–2025):** Nutzwärmeverlust offen 13.264 kWh → vermeidbare Nutzwärme 10.612 / 11.938 / 12.601 kWh (80 / 90 / 95 %) → Endenergieeinsparung 12.484 / 14.045 / 14.825 kWh (÷ 85 %). Die Endenergie ist größer als die vermeidbare Nutzwärme, weil Erzeugungs- und Verteilverluste mit eingespart werden.
 
-## 7. Durchflussbeiwerte (vorbereitet, nicht aktiviert)
+## 7. Durchflussbeiwerte (Modellvarianten, aktiv seit v2.1)
 
-Hinweis: In dieser Umgebung ist keine Websuche verfügbar; die folgenden Angaben stammen aus der Fachliteratur, wie ich sie kenne, und müssen vor einer Übernahme anhand der Originalquellen geprüft werden.
+Hinweis: In dieser Umgebung ist keine Websuche verfügbar. Die genannten Literaturwerte stammen aus der Fachliteratur, wie ich sie kenne; die Quellenangabe CIBSE Journal 05/2016, S. 40 ist Ihre Vorgabe. Bitte vor einer fachlichen Freigabe an den Originalquellen prüfen.
 
-- Die ifeu-Näherung rechnet mit **geometrischen Flächen ohne Durchflussbeiwert** (entspricht Cd = 1). Reale Öffnungen haben wegen Strahleinschnürung und Reibung einen kleineren wirksamen Querschnitt.
-- **Scharfkantige Öffnungen:** Cd ≈ 0,6–0,65. Gebräuchliche Werte: 0,61 (Blende, z. B. CIBSE AM10 „Natural ventilation in non-domestic buildings“), 0,65 (ASHRAE Handbook – Fundamentals, Kapitel Lüftung und Infiltration, für große Öffnungen).
-- **Rauchabzugsöffnungen:** Für geprüfte Klappen/Geräte wird der aerodynamisch wirksame Querschnitt (Cv · A) nach EN 12101-2 produktbezogen angegeben; Gitter, Lamellen und Wetterschutz verringern den wirksamen Querschnitt zusätzlich.
-- **Türspalte:** Leckagen werden oft mit einem Potenzansatz (Exponent n ≈ 0,5–0,7) oder einer effektiven Leckagefläche beschrieben. Entscheidend ist, ob die ifeu-Türspaltfläche von 0,029 m² **geometrisch oder bereits effektiv** gemeint ist. Ist sie effektiv, darf auf A1 kein weiterer Beiwert angewendet werden.
+- Die ifeu-Näherung rechnet mit **Flächen ohne Durchflussbeiwert** (Cd = 1). Reale Öffnungen haben wegen Strahleinschnürung und Reibung einen kleineren wirksamen Querschnitt; scharfkantige Öffnungen Cd ≈ 0,6–0,65 (CIBSE AM10: 0,61; ASHRAE Fundamentals: 0,65).
+- **Rauchabzugsklappen:** Der aerodynamisch wirksame Querschnitt (Cv · A) wird nach EN 12101-2 produktbezogen angegeben. Liegt er vor, wird er als `aerodynamicAreaM2` direkt verwendet, ohne weiteren Cd.
+- **Türspalte:** Offen, ob 0,029 m² je Halt geometrisch oder effektiv sind. Deshalb wirkt der Cd der Varianten nur auf die Öffnung; der Türspalt-Beiwert bleibt separat (1,0).
 
-**Umsetzung:** `config.energy.modelParameters.dischargeCoefficients = { opening: 1, doorGap: 1 }`, dazu getrennt `effectiveOpeningShare` und `stackHeightFactor`, alle standardmäßig 1,0 (ifeu-Referenz unverändert, per Test abgesichert). Richtwerte 0,61 und 0,65 sind hinterlegt, aber nicht aktiv.
-
-**Einordnung:** Mit Cd = 0,61 nur an der Öffnung (Türspalt effektiv) ergibt sich für Berlin 2024 7.509 kWh (im EBZ-Bereich), im Mittel 2015–2025 8.807 kWh (knapp darüber). Das ist ein physikalisch begründeter Wert und keine Anpassung an das Ergebnis. Die Übereinstimmung ist aber noch kein Nachweis, solange die EBZ-Objektdaten fehlen.
+**Umsetzung:** `config.energy.modelV2.dischargeVariants` (0,61 / 0,80 / 1,00) und `customerRange`. Da A2/A1 in die Formel eingeht, wirkt Cd nicht linear (Cd 0,61 → rund 66 % des Verlusts beim EBZ-Objekt).
 
 ## 8. Abweichungen erklärt
 
@@ -172,14 +196,18 @@ Hinweis: In dieser Umgebung ist keine Websuche verfügbar; die folgenden Angaben
 5. **Wirksame Höhe:** Bei über die Höhe verteilten Türspalten liegt die neutrale Ebene im Schacht, die wirksame Auftriebshöhe ist kleiner als Halte × Geschosshöhe.
 6. **Halte:** „5 Etagen zzgl. Keller“ kann 5 oder 6 Halte bedeuten (−13 % bei 5 Halten).
 
-## 9. Offene Validierungspunkte
+## 9. Validierung (Runde 4)
 
-1. **EBZ-Objektdaten** beschaffen: Adresse bzw. Station, Halte, Geschosshöhe, gemessene Schacht-/Treppenhaustemperaturen, Art und freier Querschnitt der Öffnung, Methode der Potenzialermittlung.
-2. **Durchflussbeiwert** fachlich festlegen und klären, ob die ifeu-Türspaltfläche geometrisch oder effektiv ist; Originalquellen (ifeu, ASHRAE, CIBSE, EN 12101-2) prüfen.
-3. **Modell-Innentemperaturen** je Gebäudetyp anhand von Messungen bestätigen (Wohnen 15 °C ist der stärkste Hebel).
-4. **Wirksame Auftriebshöhe** (neutrale Ebene, Schachtkopf/-grube) modellieren oder begründet festlegen.
-5. **Klimaprofile:** bundesweite Zuordnung PLZ → Station und DWD-Testreferenzjahre; bis dahin außerhalb Berlins EU-Ersatz (gekennzeichnet).
-6. **Türspaltfläche > 1.000 kg**, Heizungsnutzungsgrad 85 %, Fernwärme/Wärmepumpe, Restleckage, Öffnungszeiten.
-7. **Halte = Geschosse** (Keller, Tiefgarage, Durchlader) und gemeinsame Schächte.
+Vollständig in `docs/smart-flap-validierung.md` (erzeugt mit `node scripts/model/validierung.mjs`): Cd und Innentemperatur einzeln und kombiniert, Flächenbegriffe, Kundenspanne für das EBZ-Objekt, Stationsvergleich für die Adresse (Marzahn ohne 2024-Daten, Tempelhof als klimatologischer Ersatz, Buch 8–9 % höher), Energieebenen-Abgleich (EBZ-Nutzwärme ↔ Wärmeverlust offen; EBZ-Endenergie = Nutzwärme ÷ 0,85 ↔ Modell-Endenergie) sowie GWH/EBZ 2023, B.A.S.E. und ifeu als getrennte Vergleichsgrundlagen.
+
+## 10. Offene Validierungspunkte
+
+1. **B.A.S.E.-Referenzfälle** bereitstellen (Objektdaten, Messzeitraum, Energieebene); bisher nur ein Messobjekt (EBZ).
+2. **Temperaturen an den Schachttüren** messen (unbeheizte Treppenhäuser 12 °C ist eine vorläufige Annahme; stärkster Hebel neben Cd).
+3. **Durchflussbeiwert** und Natur der ifeu-Türspaltfläche (geometrisch/effektiv) fachlich festlegen; Originalquellen prüfen.
+4. **Aerodynamisch wirksame Fläche** der verbauten Klappentypen (Jalousieklappen) beim Hersteller anfragen.
+5. **Wirksame Auftriebshöhe** (neutrale Ebene, Schachtkopf/-grube), **Restleckage** geschlossener Klappen, **Halte = Geschosse**.
+6. **Klimazuordnung** verfeinern (fünfstellige PLZ, Höhenkorrektur oder DWD-Testreferenzjahre).
+7. **Türspaltfläche > 1.000 kg**, Heizungsnutzungsgrad 85 %, Fernwärme/Wärmepumpe.
 8. **Betreuung 399 €** kaufmännisch bestätigen (F-13).
 9. **Fachliche Freigabe** der objektbezogenen Prognose, erst dann `modelReleased: true`.

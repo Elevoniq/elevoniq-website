@@ -164,8 +164,8 @@ test('keine Vermischung von Nutzwärme/Endenergie/Primärenergie: getrennt benan
   const src = FILES.map(read).join('\n');
   assert.doesNotMatch(src, /primaryEnergy|Primärenergie\w*\s*[:=]/i);
   const energy = read(FILES[1]);
-  assert.match(energy, /finalSavedKWh: eff \? usefulSaved \/ eff : null/);
-  assert.doesNotMatch(energy, /finalSavedKWh:\s*usefulSaved\b(?! \/)/);
+  assert.match(energy, /finalSavedKWh: eff \? useful \/ eff : null/);
+  assert.doesNotMatch(energy, /finalSavedKWh:\s*useful\w*\b(?! \/)/);
   for (const s of CFG.energy.exampleScenarios) assert.deepEqual(Object.keys(s).sort(), ['id', 'label', 'savedFinalEnergyKWh']);
 });
 
@@ -471,7 +471,9 @@ test('Übergabe trennt Kundenangaben [A] und Modellannahmen [B] eindeutig', () =
   assert.match(partB, /Anzahl Schächte: 2 \(Annahme: Schächte = Aufzüge\)/);
   assert.match(partB, /Mindestöffnungsquerschnitt gesamt: 0,200 m²/);
   assert.match(partB, /Geschosshöhe: 3,50 m/);
-  assert.match(partB, /Modell-Innentemperatur: 17,5 °C/);
+  assert.match(partB, /Modell-Innentemperatur Gebäudetyp: 17,5 °C/);
+  assert.match(partB, /Innentemperatur im Modell: 12,0 bis 17,5 °C \(Zugänge nicht bekannt: Spanne\)/);
+  assert.match(partA, /Zugänge zu den Aufzügen: keine Angabe/);
   assert.doesNotMatch(partA, /Modellannahme|Geschosshöhe|Schachtmaß/);
   assert.ok(t.length < 4000);
 });

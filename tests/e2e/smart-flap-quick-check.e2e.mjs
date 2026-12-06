@@ -72,11 +72,11 @@ const FAKE_GTAG = `(function(){var dl=window.dataLayer=window.dataLayer||[];
 function h(a){if(a&&a[0]==='event'&&a[2]&&typeof a[2].event_callback==='function'){setTimeout(a[2].event_callback,20);}}
 for(var i=0;i<dl.length;i++)h(dl[i]);var p=dl.push;dl.push=function(){for(var j=0;j<arguments.length;j++)h(arguments[j]);return p.apply(this,arguments);};})();`;
 
-async function session({ consent, apiStatus = 200, viewport = { width: 1280, height: 900 }, preview = false }) {
+async function session({ consent, apiStatus = 200, viewport = { width: 1280, height: 900 }, preview = false, blockClimate = false }) {
   const origin = preview ? baseUrl : prodUrl;
   const context = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce", viewport });
   const local = new URL(origin).host;
-  const s = { apiCalls: 0, bodies: [], google: 0, errors: [] };
+  const s = { apiCalls: 0, bodies: [], google: 0, errors: [], climate: [] };
   await context.addInitScript(MIRROR);
   await context.route("**/*", async (route) => {
     const u = new URL(route.request().url());
@@ -84,6 +84,10 @@ async function session({ consent, apiStatus = 200, viewport = { width: 1280, hei
       s.apiCalls++;
       s.bodies.push(route.request().postData() || "");
       return route.fulfill({ status: apiStatus, contentType: "application/json", body: JSON.stringify(apiStatus === 200 ? { ok: true } : { error: "Testfehler" }) });
+    }
+    if (u.host === local && /\/climate-dwd(-de)?\.js$/.test(u.pathname)) {
+      s.climate.push(u.pathname);
+      if (blockClimate) return route.abort();
     }
     if (u.host === local || u.protocol === "data:") return route.continue();
     if (/google/.test(u.hostname)) s.google++;
@@ -122,6 +126,7 @@ async function runCheck(page, { optional = true } = {}) {
     await page.selectOption(".sf-check__optional select >> nth=0", "erdgas");
     await page.selectOption('.sf-check__optional select[name="capacity"]', "1000");
     await page.selectOption('.sf-check__optional select[name="ventilation"]', "nein");
+    await page.selectOption('.sf-check__optional select[name="access"]', "beheizt");
     await page.click('.sf-check__optional button[type="submit"]');
   } else {
     await page.click("text=Ohne weitere Angaben zum Ergebnis");
@@ -137,18 +142,23 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     await runCheck(s.page);
     assert.equal(await s.page.locator(".sf-check__tiles").count(), 0);
     assert.match(await s.page.locator(".sf-check__step--result").innerText(), /Ab welcher Ersparnis rechnet sich die Investition/);
+    assert.deepEqual(s.climate, [], "keine Klimadateien in Produktion");
     await s.close();
   });
 
   test("Preview: Energiemodell V2 mit Immobilie, Spanne, Euro, Amortisation, Investition, CTA; Details eingeklappt", async () => {
     const s = await session({ consent: "accept", preview: true });
     await s.open();
-    await runCheck(s.page); // Büro, 8 Geschosse, 1 Aufzug, 80331, gemischt, Erdgas, 1.000 kg, keine Klappe
+    assert.deepEqual(s.climate, [], "regionale Klimadaten nicht beim Seitenaufruf");
+    await runCheck(s.page); // Büro, 8 Geschosse, 1 Aufzug, 80331, gemischt, Erdgas, 1.000 kg, keine Klappe, beheizte Lobby
+    assert.deepEqual(s.climate, ["/assets/js/smart-flap/climate-dwd-de.js"], "einmal nachgeladen");
     const res = s.page.locator(".sf-check__step--result");
     const t = await res.innerText();
     assert.match(t, /Das rechnerische Einsparpotenzial Ihrer Immobilie/);
     assert.match(t, /Ihre Immobilie[\s\S]*Büro[\s\S]*8 \(Modell: 8 Haltestellen\)[\s\S]*1\.000 kg/);
-    assert.match(t, /Europäische Referenz \(keine regionalen Daten\)/);
+    assert.match(t, /Klimadaten\s+München-Stadt \(DWD 03379\), Mittel 2015–2025/i);
+    assert.match(t, /Zugänge zu den Aufzügen\s+Beheizte Flure und Lobby/i);
+    assert.match(t, /Untere Grenze: Durchflussbeiwert 0,61[\s\S]*Obere Grenze: Durchflussbeiwert 0,80/);
     const tiles = await s.page.locator(".sf-check__tile").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: e.innerText }; }));
     assert.equal(tiles.length, 4);
     assert.ok(tiles.every((x) => x.w === tiles[0].w && x.h === tiles[0].h), "Kacheln gleich groß");
@@ -165,6 +175,9 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     const dt = await det.innerText();
     assert.match(dt, /Gebäudebezogene Modellrechnung/);
     assert.match(dt, /A2 = 0,106 m²[\s\S]*A1 = 0,232 m²[\s\S]*H = 28,0 m/);
+    assert.match(dt, /Konservativ 0,61, Mittel 0,80, ifeu-Referenz 1,00/);
+    assert.match(dt, /ifeu-Referenz \(Cd 1,00, 18 °C\)/);
+    assert.match(dt, /Station 3,8 km entfernt/);
     assert.match(dt, /Ab welcher Ersparnis rechnet sich die Investition/);
     // Energiepreis ändern aktualisiert die Kacheln
     const before = tiles[1].text;
@@ -181,6 +194,19 @@ describe("SMART FLAP Quick Check", { concurrency: true }, () => {
     assert.equal(ev.filter((e) => e.name === "smart_flap_check_complete").length, 1);
     assert.deepEqual(s.errors, []);
     if (SHOTS) await res.screenshot({ path: path.join(SHOTS, "smart-flap-v2-ergebnis.png") });
+    await s.close();
+  });
+
+  test("Preview: regionale Klimadaten nicht ladbar → gekennzeichneter EU-Ersatz, Check funktioniert", async () => {
+    const s = await session({ consent: "decline", preview: true, blockClimate: true });
+    await s.open();
+    await runCheck(s.page, { optional: false });
+    const t = await s.page.locator(".sf-check__step--result").innerText();
+    assert.match(t, /Europäische Referenz \(keine regionalen Daten\)/);
+    assert.match(t, /da die regionalen Klimadaten nicht geladen werden konnten/);
+    assert.match(t, /Ohne Angabe zur Lage der Aufzugszugänge rechnen wir mit einer Temperaturspanne/);
+    assert.equal(await s.page.locator(".sf-check__tile").count(), 4);
+    assert.deepEqual(s.errors, []);
     await s.close();
   });
 

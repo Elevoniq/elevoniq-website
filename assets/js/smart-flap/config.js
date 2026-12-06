@@ -97,7 +97,7 @@
       //   P = V̇ · 1,23 · ΔT   [kW];  Q = Σ P · h   [kWh Nutzwärme]
       modelV2: {
         id: 'ifeu-v2',
-        version: '2026-12-v2',
+        version: '2026-12-v2.1',
         source: 'ifeu, Aufzugsschachtbelüftung – Handlungsoptionen, 30.06.2021, S. 9',
         sourceUrl: 'https://www.grw-partner.de/downloads/210629-Aufzugsschachtbelueftung_Handlungoptionen.pdf',
         scenarios: [                          // wirksamer Schließanteil (vorläufig)
@@ -113,7 +113,27 @@
           fernwaerme:    { label: 'Fernwärme', efficiency: null, carriers: ['fernwaerme'] },
           waermepumpe:   { label: 'Wärmepumpe / Strom', efficiency: null, carriers: ['strom'] }
         },
-        defaultHeatingSystem: 'konventionell'  // ohne Angabe zum Energieträger
+        defaultHeatingSystem: 'konventionell', // ohne Angabe zum Energieträger
+
+        // ── Modellvarianten Durchflussbeiwert Cd der Schachtöffnung ──
+        // Cd wird NUR auf die freie Öffnungsfläche angewendet (A2,wirk = A2,frei · Cd).
+        // Ist eine aerodynamisch wirksame Fläche bekannt (z. B. Herstellerangabe der
+        // Klappe), wird sie direkt verwendet und Cd NICHT zusätzlich angesetzt.
+        // Türspalte: Cd separat in modelParameters.dischargeCoefficients.doorGap (1,0).
+        // Keine Kalibrierung auf Messwerte oder Amortisationsziele.
+        dischargeVariants: [
+          { key: 'conservative', label: 'Konservativ', cd: 0.61, source: 'scharfkantige Öffnung, CIBSE AM10 (vgl. CIBSE Journal 05/2016, S. 40)' },
+          { key: 'medium', label: 'Mittel', cd: 0.80, source: 'Modellannahme zwischen scharfkantiger Öffnung und ifeu-Ansatz' },
+          { key: 'ifeu', label: 'ifeu-Referenz', cd: 1.00, source: 'ifeu 2021, Formel ohne Durchflussbeiwert' }
+        ],
+        referenceVariant: 'ifeu',             // nur in den Berechnungsdetails ausgewiesen
+        // Kundenspanne: Kombination aus Cd-Variante, Schließszenario und Innentemperatur.
+        // temp 'low'/'high' = untere/obere Temperatur der Spanne aus der Zugangsfrage.
+        customerRange: {
+          low:  { cd: 'conservative', closure: 'conservative', temp: 'low' },
+          base: { cd: 'medium', closure: 'base', temp: 'low' },
+          high: { cd: 'medium', closure: 'optimistic', temp: 'high' }
+        }
       },
 
       // Rechenbeispiele: frei gewählte, runde Einsparmengen an ENDENERGIE
@@ -183,21 +203,35 @@
         sonstige: { label: 'Sonstige', floorHeightM: 3.50, indoorTempC: 17.5, tempSource: 'Modellannahme' }
       },
       defaultProfileKey: 'sonstige',    // bei unbekanntem Gebäudetyp
+      // Optionale Kundenfrage „Wo befinden sich die Zugänge zu Ihren Aufzügen?“
+      // mode: 'unheated' → unheatedTempC; 'profile' → Innentemperatur des Gebäudetyps;
+      // 'range' (auch ohne Angabe) → Spanne von unheatedTempC bis Profilwert.
+      access: {
+        unheatedTempC: 12,
+        unheatedTempSource: 'vorläufige Modellannahme (unbeheiztes Treppenhaus)',
+        defaultMode: 'range',
+        options: [
+          { value: 'treppenhaus', label: 'Überwiegend unbeheiztes Treppenhaus', mode: 'unheated' },
+          { value: 'beheizt', label: 'Beheizte Flure und Lobby', mode: 'profile' },
+          { value: 'unbekannt', label: 'Nicht bekannt / gemischt', mode: 'range' }
+        ]
+      },
       // Haltestellen werden mangels Angabe den Geschossen gleichgesetzt (dokumentierte Annahme).
       stopsEqualFloorsAssumption: true
     },
 
     // ── Klimadaten-Zuordnung (PLZ → Datensatz) ─────────────────────
-    // Datensätze in climate-data.js (EU-Referenz) und climate-dwd.js (DWD, per Build).
-    // Regel greift nur, wenn der Datensatz vorhanden ist; sonst gekennzeichneter
-    // Ersatz durch die europäische Referenzheizperiode.
+    // Reihenfolge: 1. explizite PLZ-Bereiche (postcodeRules), 2. PLZ-Leitregion
+    // (erste zwei Ziffern) → DWD-Station aus climate-dwd-de.js (Build-Zeit,
+    // wird nur in der Preview nachgeladen), 3. gekennzeichneter Ersatz durch
+    // die europäische Referenzheizperiode. Berlin-Tempelhof 0,1-K-Datensätze
+    // (climate-dwd.js) dienen nur Vergleichsrechnungen und Tests.
     climate: {
       fallbackDataset: 'eu813',
-      postcodeRules: [
-        // Berlin: mittleres Jahr 2015–2025 der Station Berlin-Tempelhof (DWD 00433).
-        // Das Einzeljahr 2024 (dwd-00433-2024) dient nur der EBZ-Vergleichsrechnung.
-        { from: 10115, to: 14199, dataset: 'dwd-00433-2015-2025', label: 'Berlin-Tempelhof (DWD 00433), Mittel 2015–2025' }
-      ]
+      postcodeRules: [],
+      regionKeyDigits: 2,
+      regionalScript: '/assets/js/smart-flap/climate-dwd-de.js',
+      regionalLoadTimeoutMs: 4000
     },
 
     // ── CO₂ (nur bei bekanntem Energieträger) ─────────────────────────

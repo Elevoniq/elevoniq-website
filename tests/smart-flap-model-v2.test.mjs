@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const FILES = ['config', 'climate-data', 'climate-dwd', 'energy', 'commercial', 'quick-check'].map((f) => `assets/js/smart-flap/${f}.js`);
+const FILES = ['config', 'climate-data', 'climate-dwd', 'climate-dwd-de', 'energy', 'commercial', 'quick-check'].map((f) => `assets/js/smart-flap/${f}.js`);
+const PAGE_FILES = ['config', 'climate-data', 'energy', 'commercial', 'quick-check'].map((f) => `assets/js/smart-flap/${f}.js`);
 function load(mutate) {
   const ctx = { window: {} };
   vm.runInNewContext(read(FILES[0]), ctx);
@@ -58,7 +59,7 @@ test('Physikalische Konstanten aus config.js, keine Zahlen im Modellcode', () =>
   assert.equal(mp.airVolumetricHeatCapacityKJm3K, 1.23);
   assert.equal(mp.kelvinOffset, 273.15);
   assert.equal(mp.doorGapAreaPerStopM2.valueM2, 0.029);
-  const code = read(FILES[3]).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const code = read(FILES[4]).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   const nums = (code.match(/\b\d+(\.\d+)?\b/g) || []).filter((n) => !['0', '1', '2', '1000'].includes(n));
   assert.deepEqual(nums, []);
 });
@@ -126,15 +127,22 @@ test('keine unvalidierte Extrapolation: > 1.000 kg, fehlende Geschosse, vorhande
   assert.equal(E.modelV2({ ...IN, ventilation: 'unbekannt' }, CFG, K).available, true);
 });
 
-test('Klimazuordnung: Berlin → DWD Tempelhof Mittel 2015–2025; ohne Regel/Datensatz → gekennzeichneter EU-Ersatz', () => {
-  const c = E.resolveClimate('10115', CFG.climate, K);
-  assert.equal(c.dataset.id, 'dwd-00433-2015-2025'); assert.equal(c.fallback, false); assert.equal(c.dataset.regional, true);
-  const noDwd = { datasets: { eu813: K.datasets.eu813 } };
-  const f = E.resolveClimate('10115', CFG.climate, noDwd);
+test('Klimazuordnung: PLZ-Leitregion → DWD-Station (bundesweit); ohne Daten/Zuordnung → gekennzeichneter EU-Ersatz', () => {
+  const c = E.resolveClimate('12685', CFG.climate, K);
+  assert.equal(c.dataset.id, 'dwd-de-00433'); assert.equal(c.fallback, false); assert.equal(c.dataset.regional, true);
+  assert.equal(c.region.km, 3.3);
+  assert.equal(E.resolveClimate('80331', CFG.climate, K).dataset.id, 'dwd-de-03379', 'München-Stadt');
+  assert.equal(E.resolveClimate('36037', CFG.climate, K).dataset.id, 'dwd-de-04480', 'Fulda → Schlüchtern (Fulda-Horas zu lückenhaft)');
+  assert.equal(E.resolveClimate('14467', CFG.climate, K).dataset.id, 'dwd-de-03987', 'Potsdam');
+  const noDwd = { datasets: { eu813: K.datasets.eu813 }, regions: K.regions, regionalLoaded: true };
+  const f = E.resolveClimate('12685', CFG.climate, noDwd);
   assert.equal(f.dataset.id, 'eu813'); assert.equal(f.fallback, true); assert.equal(f.reason, 'regional_missing');
-  assert.equal(E.resolveClimate('80331', CFG.climate, K).reason, 'no_rule');
-  assert.equal(E.resolveClimate('12043', CFG.climate, K).dataset.id, 'dwd-00433-2015-2025');
-  assert.equal(E.resolveClimate('14467', CFG.climate, K).dataset.id, 'eu813', 'Potsdam nicht Berlin');
+  assert.equal(E.resolveClimate('12685', CFG.climate, { datasets: { eu813: K.datasets.eu813 } }).reason, 'regional_missing', 'Datei nicht geladen');
+  assert.equal(E.resolveClimate('', CFG.climate, K).reason, 'no_rule');
+  assert.equal(E.resolveClimate('00000', CFG.climate, K).reason, 'no_rule', 'Leitregion 00 existiert nicht');
+  // explizite PLZ-Regeln haben Vorrang vor der Leitregion
+  const rule = { ...CFG.climate, postcodeRules: [{ from: 12000, to: 12999, dataset: 'dwd-00433-2015-2025', label: 'Test' }] };
+  assert.equal(E.resolveClimate('12685', rule, K).dataset.id, 'dwd-00433-2015-2025');
 });
 
 // ── Freigabe: Produktion aus, Preview an ───────────────────────
@@ -177,9 +185,13 @@ test('mehrere Aufzüge: Energie und Kosten summiert, Amortisation je Anlage, Hin
 test('Übergabe: Modellergebnis als eigener Block [C], gekennzeichnet als Preview/nicht freigegeben', () => {
   const t = Q.summaryLines(Q.compute({ ...IN, postcode: '80331' }, { modelActive: true }), 'hero').join('\n');
   const tb = Q.summaryLines(Q.compute({ ...IN, postcode: '10115' }, { modelActive: true }), 'hero').join('\n');
-  assert.match(tb, /Klimadaten: Berlin-Tempelhof \(DWD 00433\), Mittel 2015–2025\n/);
-  assert.match(t, /\[C\] MODELLERGEBNIS \(ifeu-Modellansatz 2026-12-v2, Preview, nicht fachlich freigegeben\)/);
-  assert.match(t, /Klimadaten: Europäische Referenzheizperiode \(EU 813\/2013\) \(Ersatz, keine regionalen Daten\)/);
+  const te = Q.summaryLines(Q.compute({ ...IN, postcode: '00000' }, { modelActive: true }), 'hero').join('\n');
+  assert.match(tb, /Klimadaten: Berlin-Tempelhof \(DWD 00433\), Mittel 2015–2025 \(PLZ 10xxx \(Berlin\), 5,8 km\)\n/);
+  assert.match(t, /\[C\] MODELLERGEBNIS \(ifeu-Modellansatz 2026-12-v2\.1, Preview, nicht fachlich freigegeben\)/);
+  assert.match(te, /Klimadaten: Europäische Referenzheizperiode \(EU 813\/2013\) \(Ersatz, keine regionalen Daten\)/);
+  assert.match(t, /Energiemodell: aktiv in der Preview, nicht fachlich freigegeben/);
+  assert.match(t, /Kundenspanne unten je Schacht: Cd 0,61, 80 % geschlossen, 12,0 °C/);
+  assert.match(t, /Kundenspanne oben je Schacht: Cd 0,80, 95 % geschlossen, 15,0 °C/);
   assert.match(t, /Amortisation je Anlage: /);
   assert.ok(t.indexOf('[A]') < t.indexOf('[B]') && t.indexOf('[B]') < t.indexOf('[C]'));
   assert.ok(t.length < 4000);
@@ -193,12 +205,19 @@ test('Hinweise, wenn das Modell aktiv ist, aber keine Abschätzung möglich ist'
   assert.ok(!Q.compute({ ...IN, capacity: '1600' }).hints.some((h) => /1\.000 kg/.test(h)), 'nicht in Produktion');
 });
 
-test('keine neuen Pflichtfelder; Seite lädt Klimadaten vor dem Modell', () => {
+test('keine neuen Pflichtfelder; Seite lädt Skripte in Reihenfolge, regionale Klimadaten nicht bei jedem Aufruf', () => {
   assert.equal(Q.QUESTIONS.length, 5);
   const html = read('laufende-betreuung/smart-flap/index.html');
-  const pos = FILES.map((f) => html.indexOf(`src="../../${f}" defer`));
+  const pos = PAGE_FILES.map((f) => html.indexOf(`src="../../${f}" defer`));
   assert.ok(pos.every((p) => p > 0));
   for (let i = 1; i < pos.length; i++) assert.ok(pos[i] > pos[i - 1]);
+  assert.doesNotMatch(html, /climate-dwd(-de)?\.js/, 'große Klimadateien nicht statisch eingebunden');
+  assert.equal(CFG.climate.regionalScript, '/assets/js/smart-flap/climate-dwd-de.js');
+  assert.ok(read(CFG.climate.regionalScript.slice(1)).length > 0);
+  // Nachladen nur bei aktiver Abschätzung und erst beim Start des Checks
+  const qc = read('assets/js/smart-flap/quick-check.js');
+  assert.match(qc, /if \(MODEL_ACTIVE\) loadRegionalClimate\(\);/);
+  assert.match(qc, /if \(!MODEL_ACTIVE\) \{ renderResultNow\(\); return; \}/);
 });
 
 

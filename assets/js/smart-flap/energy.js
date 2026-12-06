@@ -33,10 +33,23 @@
    *   A2,wirk = A2 · Anteil wirksame Öffnung · Cd,Öffnung;  A1,wirk = A1 · Cd,Türspalt;
    *   H,wirk = H · Höhenfaktor. Werte aus p (Sensitivität) oder mp (Konfiguration).
    */
-  function heatLossKWh(p, bins, mp) {
-    if (!p || !isNum(p.openingAreaM2) || !isNum(p.doorGapAreaM2) || !isNum(p.heightM) || !isNum(p.indoorTempC)) return null;
+  /**
+   * Aerodynamisch wirksame Öffnungsfläche (m²). Flächenbegriffe getrennt:
+   *   geometrische Fläche (openingAreaM2) · freier Anteil (openingShare) = freier Querschnitt;
+   *   freier Querschnitt · Cd = aerodynamisch wirksame Fläche.
+   * Ist aerodynamicAreaM2 angegeben, enthält sie den Strömungsverlust bereits:
+   * dann werden weder freier Anteil noch Cd zusätzlich angewendet.
+   */
+  function effectiveOpeningM2(p, mp) {
+    if (isNum(p.aerodynamicAreaM2)) return p.aerodynamicAreaM2;
     var cd = mp.dischargeCoefficients || {};
-    var a2 = p.openingAreaM2 * pick(p.openingShare, mp.effectiveOpeningShare) * pick(p.cdOpening, cd.opening);
+    return p.openingAreaM2 * pick(p.openingShare, mp.effectiveOpeningShare) * pick(p.cdOpening, cd.opening);
+  }
+
+  function heatLossKWh(p, bins, mp) {
+    if (!p || !(isNum(p.openingAreaM2) || isNum(p.aerodynamicAreaM2)) || !isNum(p.doorGapAreaM2) || !isNum(p.heightM) || !isNum(p.indoorTempC)) return null;
+    var cd = mp.dischargeCoefficients || {};
+    var a2 = effectiveOpeningM2(p, mp);
     var a1 = p.doorGapAreaM2 * pick(p.cdDoorGap, cd.doorGap);
     var hEff = p.heightM * pick(p.stackHeightFactor, mp.stackHeightFactor);
     if (a2 <= 0) return 0;
@@ -57,7 +70,9 @@
   function resolveClimate(postcode, climateCfg, store) {
     var cc = climateCfg || {};
     var ds = (store && store.datasets) || {};
-    var n = postcode ? Number(postcode) : NaN;
+    var regions = (store && store.regions) || {};
+    var s = postcode ? String(postcode) : '';
+    var n = s ? Number(s) : NaN;
     var rules = cc.postcodeRules || [];
     var matchedRule = null;
     for (var i = 0; i < rules.length; i++) {
@@ -66,8 +81,34 @@
     if (matchedRule && ds[matchedRule.dataset]) {
       return { dataset: ds[matchedRule.dataset], fallback: false, rule: matchedRule };
     }
+    // PLZ-Leitregion → Station (Zuordnung aus dem Build, inkl. Entfernung zum Regionsmittelpunkt)
+    var digits = cc.regionKeyDigits;
+    var region = !matchedRule && digits && s.length >= digits ? regions[s.slice(0, digits)] : null;
+    if (region && ds[region.dataset]) {
+      return { dataset: ds[region.dataset], fallback: false, region: region,
+        rule: { label: region.label + ' → ' + ds[region.dataset].label } };
+    }
     var fb = ds[cc.fallbackDataset];
-    return fb ? { dataset: fb, fallback: true, rule: matchedRule, reason: matchedRule ? 'regional_missing' : 'no_rule' } : null;
+    // Zuordnung konfiguriert, aber regionale Datei (noch) nicht geladen → regional_missing
+    var notLoaded = !!digits && !(store && store.regionalLoaded) && s.length >= digits;
+    var reason = matchedRule || region || notLoaded ? 'regional_missing' : 'no_rule';
+    return fb ? { dataset: fb, fallback: true, rule: matchedRule, region: region, reason: reason } : null;
+  }
+
+  /**
+   * Innentemperatur(en) aus der optionalen Zugangsfrage.
+   * Liefert { mode, low, high, source } in °C; ohne Angabe gilt defaultMode.
+   */
+  function indoorTemperatures(access, profile, buildingCfg) {
+    var a = (buildingCfg && buildingCfg.access) || {};
+    var opt = null;
+    (a.options || []).forEach(function (o) { if (o.value === access) opt = o; });
+    var mode = opt ? opt.mode : (a.defaultMode || 'profile');
+    var prof = profile.indoorTempC;
+    var cold = isNum(a.unheatedTempC) ? a.unheatedTempC : prof;
+    if (mode === 'unheated') return { mode: mode, low: cold, high: cold, answered: !!opt };
+    if (mode === 'range') return { mode: mode, low: Math.min(cold, prof), high: Math.max(cold, prof), answered: !!opt };
+    return { mode: 'profile', low: prof, high: prof, answered: !!opt };
   }
 
   function heatingSystemFor(carrier, m) {
@@ -98,38 +139,70 @@
 
     var climate = resolveClimate(input && input.postcode, config.climate, store);
     if (!climate || !climate.dataset || !(climate.dataset.bins || []).length) return { available: false, reason: 'no_climate', building: bd };
+    var bins = climate.dataset.bins;
 
-    var params = {
-      openingAreaM2: bd.minOpeningPerShaftM2,
-      doorGapAreaM2: bd.doorGapTotalM2,
-      heightM: bd.buildingHeightM,
-      indoorTempC: bd.profile.indoorTempC
-    };
-    var lossOpen = heatLossKWh(params, climate.dataset.bins, mp);
+    var temps = indoorTemperatures(input && input.access, bd.profile, config.building);
+    var tempList = temps.low === temps.high ? [temps.low] : [temps.low, temps.high];
+    var cdDefault = pick((mp.dischargeCoefficients || {}).opening);
+    var variants = (m.dischargeVariants && m.dischargeVariants.length) ? m.dischargeVariants
+      : [{ key: 'ifeu', label: 'ifeu-Referenz', cd: cdDefault }];
     var r = isNum(mp.residualLeakageShare) ? mp.residualLeakageShare : 0;
-    var lossClosed = r > 0 ? heatLossKWh({
-      openingAreaM2: params.openingAreaM2 * r, doorGapAreaM2: params.doorGapAreaM2,
-      heightM: params.heightM, indoorTempC: params.indoorTempC
-    }, climate.dataset.bins, mp) : 0;
-    if (!isNum(lossOpen) || !isNum(lossClosed)) return { available: false, reason: 'model_invalid', building: bd };
+    var closures = (m.scenarios || []).slice().sort(function (a, b) { return a.closedShare - b.closedShare; });
 
     var heating = heatingSystemFor(input && input.carrier, m);
     var eff = heating && isNum(heating.efficiency) && heating.efficiency > 0 ? heating.efficiency : null;
     var n = bd.shaft.count;
 
-    var scenarios = (m.scenarios || []).map(function (sc) {
-      var lossAfter = (1 - sc.closedShare) * lossOpen + sc.closedShare * lossClosed;
-      var usefulSaved = lossOpen - lossAfter;
-      return {
-        key: sc.key, label: sc.label, closedShare: sc.closedShare,
-        lossAfterKWh: lossAfter,
-        usefulSavedKWh: usefulSaved,
-        finalSavedKWh: eff ? usefulSaved / eff : null
-      };
-    }).sort(function (a, b) { return a.closedShare - b.closedShare; });
+    function loss(cd, ti, area) {
+      return heatLossKWh({ openingAreaM2: area, cdOpening: cd, doorGapAreaM2: bd.doorGapTotalM2,
+        heightM: bd.buildingHeightM, indoorTempC: ti }, bins, mp);
+    }
 
-    var low = scenarios[0], high = scenarios[scenarios.length - 1];
-    var base = scenarios.filter(function (x) { return x.key === 'base'; })[0] || low;
+    // Matrix: Innentemperatur × Cd-Variante × Schließszenario (je Schacht)
+    var matrix = [];
+    var invalid = false;
+    tempList.forEach(function (ti) {
+      variants.forEach(function (v) {
+        var open = loss(v.cd, ti, bd.minOpeningPerShaftM2);
+        var closed = r > 0 ? loss(v.cd, ti, bd.minOpeningPerShaftM2 * r) : 0;
+        if (!isNum(open) || !isNum(closed)) { invalid = true; return; }
+        matrix.push({
+          cdKey: v.key, cdLabel: v.label, cd: v.cd, indoorTempC: ti,
+          lossOpenKWh: open, lossClosedKWh: closed,
+          scenarios: closures.map(function (sc) {
+            var lossAfter = (1 - sc.closedShare) * open + sc.closedShare * closed;
+            var useful = open - lossAfter;
+            return { key: sc.key, label: sc.label, closedShare: sc.closedShare, lossAfterKWh: lossAfter,
+              usefulSavedKWh: useful, finalSavedKWh: eff ? useful / eff : null };
+          })
+        });
+      });
+    });
+    if (invalid || !matrix.length || !closures.length) return { available: false, reason: 'model_invalid', building: bd };
+
+    function row(cdKey, ti) {
+      for (var i = 0; i < matrix.length; i++) if (matrix[i].cdKey === cdKey && matrix[i].indoorTempC === ti) return matrix[i];
+      return null;
+    }
+    function point(spec) {
+      var ti = spec && spec.temp === 'high' ? temps.high : temps.low;
+      var rw = spec ? row(spec.cd, ti) : null;
+      var sc = rw ? rw.scenarios.filter(function (x) { return x.key === spec.closure; })[0] : null;
+      if (!sc) return null;
+      return { cdKey: rw.cdKey, cdLabel: rw.cdLabel, cd: rw.cd, closureKey: sc.key, closureLabel: sc.label,
+        closedShare: sc.closedShare, indoorTempC: ti, lossOpenKWh: rw.lossOpenKWh,
+        usefulSavedKWh: sc.usefulSavedKWh, finalSavedKWh: sc.finalSavedKWh };
+    }
+    var cr = m.customerRange || {
+      low: { cd: variants[0].key, closure: closures[0].key, temp: 'low' },
+      base: { cd: variants[0].key, closure: closures[0].key, temp: 'low' },
+      high: { cd: variants[variants.length - 1].key, closure: closures[closures.length - 1].key, temp: 'high' }
+    };
+    var range = { low: point(cr.low), base: point(cr.base), high: point(cr.high) };
+    if (!range.low || !range.base || !range.high) return { available: false, reason: 'model_invalid', building: bd };
+
+    // ifeu-Referenz (nur Berechnungsdetails) bei der oberen Temperatur
+    var ref = row(m.referenceVariant, temps.high) || row(variants[variants.length - 1].key, temps.high);
 
     return {
       available: true,
@@ -137,26 +210,35 @@
       building: bd,
       climate: {
         id: climate.dataset.id, label: climate.dataset.label, source: climate.dataset.source,
-        regional: !!climate.dataset.regional, fallback: climate.fallback,
+        regional: !!climate.dataset.regional, fallback: climate.fallback, reason: climate.reason || null,
         ruleLabel: climate.rule ? climate.rule.label : null,
-        totalHours: climate.dataset.totalHours, missingHours: climate.dataset.missingHours || 0
+        region: climate.region || null,
+        totalHours: climate.dataset.totalHours, missingHours: climate.dataset.missingHours || 0,
+        period: climate.dataset.period || null
       },
-      params: { A1: params.doorGapAreaM2, A2: params.openingAreaM2, H: params.heightM, indoorTempC: params.indoorTempC,
-        stops: bd.stopsAssumed, residualLeakageShare: r },
+      params: {
+        A2: bd.minOpeningPerShaftM2, A2Kind: 'free', A1: bd.doorGapTotalM2, H: bd.buildingHeightM,
+        indoorTempC: temps.high, indoorTemps: temps, stops: bd.stopsAssumed, residualLeakageShare: r,
+        cdVariants: variants.map(function (v) { return { key: v.key, label: v.label, cd: v.cd, source: v.source }; })
+      },
       heating: heating,
       finalEnergyAvailable: !!eff,
       shafts: n,
-      perShaft: { lossOpenKWh: lossOpen, lossClosedKWh: lossClosed, scenarios: scenarios },
+      matrix: matrix,
+      range: range,
+      reference: ref,
+      // Kompatibilität: perShaft/total = ifeu-Referenz (Berechnungsdetails)
+      perShaft: { lossOpenKWh: ref.lossOpenKWh, lossClosedKWh: ref.lossClosedKWh, scenarios: ref.scenarios },
       total: {
-        lossOpenKWh: lossOpen * n,
-        scenarios: scenarios.map(function (x) {
+        lossOpenKWh: ref.lossOpenKWh * n,
+        scenarios: ref.scenarios.map(function (x) {
           return { key: x.key, label: x.label, closedShare: x.closedShare,
             usefulSavedKWh: x.usefulSavedKWh * n, finalSavedKWh: x.finalSavedKWh === null ? null : x.finalSavedKWh * n };
         })
       },
-      // Spanne je Schacht (für die Wirtschaftlichkeit je Anlage)
-      savedFinalEnergyKWh: eff ? { low: low.finalSavedKWh, base: base.finalSavedKWh, high: high.finalSavedKWh } : null,
-      savedUsefulHeatKWh: { low: low.usefulSavedKWh, base: base.usefulSavedKWh, high: high.usefulSavedKWh }
+      // Kundenspanne je Schacht (für die Wirtschaftlichkeit je Anlage)
+      savedFinalEnergyKWh: eff ? { low: range.low.finalSavedKWh, base: range.base.finalSavedKWh, high: range.high.finalSavedKWh } : null,
+      savedUsefulHeatKWh: { low: range.low.usefulSavedKWh, base: range.base.usefulSavedKWh, high: range.high.usefulSavedKWh }
     };
   }
 
@@ -309,7 +391,9 @@
   root.ElevonIQSmartFlapEnergy = {
     deriveBuilding: deriveBuilding,
     heatLossKWh: heatLossKWh,
+    effectiveOpeningM2: effectiveOpeningM2,
     resolveClimate: resolveClimate,
+    indoorTemperatures: indoorTemperatures,
     modelV2: modelV2,
     modelActiveForHost: modelActiveForHost,
     estimate: estimate,
