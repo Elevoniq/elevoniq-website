@@ -7,8 +7,12 @@
    * Public API — used by GA4 loader (see bottom of each HTML page)
    * elevoniqConsent.hasAnalytics() → true if user accepted analytics
    * elevoniqConsent.onAnalyticsAccepted(fn) → call fn when consent is given
+   * elevoniqConsent.ga4MeasurementId       → GA4-Mess-ID (zentral)
    * --------------------------------------------------------------------- */
   window.elevoniqConsent = {
+    /* GA4-Mess-ID — einzige Stelle im Code. Wird vom GA4-Loader jeder Seite
+       gelesen, und zwar erst nach Analytics-Consent. */
+    ga4MeasurementId: 'G-S7R8NWTDN6',
     hasAnalytics: function() {
       return localStorage.getItem(CONSENT_KEY) === 'all';
     },

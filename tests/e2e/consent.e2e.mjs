@@ -207,7 +207,7 @@ for (const p of CONSENT_PAGES) {
         assert.equal(s.blocked.ga.length, 0, "GA4 schon vor dem Klick angefragt");
         await s.accept();
         assert.equal(s.blocked.ga.length, expectedGa, `erwartet ${expectedGa} GA-Anfrage(n), erhalten: ${JSON.stringify(s.blocked.ga)}`);
-        if (expectedGa) assert.match(s.blocked.ga[0], /googletagmanager\.com\/gtag\/js\?id=G-/);
+        if (expectedGa) assert.match(s.blocked.ga[0], /googletagmanager\.com\/gtag\/js\?id=G-S7R8NWTDN6$/);
         assert.equal(await s.consent(), "all");
         assert.equal(await s.banner().count(), 0, "Banner nach Akzeptieren noch vorhanden");
       }));

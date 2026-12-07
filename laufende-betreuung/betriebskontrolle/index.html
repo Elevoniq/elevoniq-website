@@ -735,14 +735,18 @@
 <script>
 (function() {
   function loadGA4() {
+    /* Mess-ID zentral in assets/js/cookie-consent.js; Google-Tag hoechstens einmal laden */
+    var id = window.elevoniqConsent && window.elevoniqConsent.ga4MeasurementId;
+    if (!id || window.elevoniqGa4Loaded) return;
+    window.elevoniqGa4Loaded = true;
     var s = document.createElement('script');
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-RPSDHVCT33';
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
     s.async = true;
     document.head.appendChild(s);
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-RPSDHVCT33');
+    gtag('config', id);
   }
   /* cookie-consent.js laeuft mit defer, dieses Inline-Skript dagegen sofort beim
      Parsen. window.elevoniqConsent existiert hier also noch nicht. Deshalb erst
