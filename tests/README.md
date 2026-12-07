@@ -69,3 +69,8 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 - Manueller Go-Live-Test (echte Anfrage, E-Mail-Eingang, GA4 DebugView): `docs/smart-flap-quick-check.md`, Abschnitt 9.
 - `e2e/smart-flap-quick-check.e2e.mjs` (in `npm run test:e2e`): Ablauf im Browser mit/ohne Consent, Lead-Event nur nach Server-Erfolg und genau einmal, Tastatur, Mobil 360 px. Mit `SCREENSHOT_DIR=/pfad` werden Screenshots abgelegt.
 - Fachliche Doku und Freigabeliste: `docs/smart-flap-quick-check.md` (nicht deployt, `.vercelignore`).
+
+## Aufzugswärter & Betriebskontrolle
+
+- `betriebskontrolle.test.mjs` (in `npm test`): Kostenrechner (Preise in Cent, Formeln, ungültige Eingaben, Startwerte im HTML), SEO-Titel/Meta/H1/Canonical, Reihenfolge der acht Abschnitte, Keywords, kaufmännische Vorgaben (keine Vertriebspartner-Kondition, keine Wettbewerber), fachliche Aussagen (keine pauschale Monatspflicht, keine pauschale Umlagefähigkeit, keine Haftungsbefreiung, ELEVATOR LIVE ersetzt nicht alle Kontrollen), FAQ-JSON-LD deckungsgleich mit sichtbarer FAQ, Leistungsmodell-Werte passend zu Rechner und `api/contact.js`.
+- `e2e/betriebskontrolle.e2e.mjs` (in `npm run test:e2e`): Rechner im Browser, Übernahme von Leistungsmodell und Anzahl ins Formular (ohne Absenden, ohne Überschreiben eigener Eingaben), mobil 360 px ohne Überlauf. Mit `SCREENSHOT_DIR=/pfad` Screenshots.

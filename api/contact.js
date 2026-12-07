@@ -28,6 +28,13 @@ const ALLOWED_PRODUCTS = [
 // Produkte, deren Anfrage eine Beratungsanfrage ist: nur Name und E-Mail sind Pflicht
 const CONTACT_ONLY_PRODUCTS = ['sonstiges', 'smart-flap'];
 
+// Leistungsmodell Betriebskontrolle / Aufzugswärter (Auswahlfeld, Allowlist)
+const LEISTUNGSMODELLE = {
+  'full-service': 'Aufzugswärter Full-Service',
+  'app': 'ElevonIQ To Go App',
+  'unklar': 'Noch unklar, bitte beraten',
+};
+
 const QUICK_CHECK_MAX = 4000; // Übergabetext des SMART FLAP Quick Checks
 
 const RATE_LIMIT = 5;              // max. Anfragen pro IP pro Fenster
@@ -60,6 +67,7 @@ async function checkRateLimit(ip) {
 function buildMailBody(fields) {
   const lines = [
     `Produkt: ${fields.produkt}`,
+    fields.leistungsmodell ? `Leistungsmodell: ${LEISTUNGSMODELLE[fields.leistungsmodell]}` : null,
     `Name: ${fields.name}`,
     `E-Mail: ${fields.email}`,
     fields.telefon ? `Telefon: ${fields.telefon}` : null,
@@ -176,6 +184,7 @@ export default async function handler(request) {
     baujahr:             (formData.get('baujahr') || '').trim(),             // nur Modernisierung
     vertragsende:        (formData.get('vertragsende') || '').trim(),        // nur Wartungsvertrag ausschreiben
     nachricht:           (formData.get('nachricht') || '').trim(),
+    leistungsmodell:     (formData.get('leistungsmodell') || '').trim(),      // nur Betriebskontrolle
     // Übergabe aus dem SMART FLAP Quick Check (Steuerzeichen außer Zeilenumbruch entfernen)
     quick_check:         (formData.get('quick_check') || '').replace(/\r\n?/g, '\n').replace(/[^\S\n ]|[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim(),
   };
@@ -183,6 +192,11 @@ export default async function handler(request) {
   // Produkt-Allowlist
   if (!ALLOWED_PRODUCTS.includes(raw.produkt)) {
     return err(400, 'Ungültiges Produktfeld.');
+  }
+
+  // Leistungsmodell: nur bekannte Werte, sonst ignorieren (optionales Feld)
+  if (!Object.prototype.hasOwnProperty.call(LEISTUNGSMODELLE, raw.leistungsmodell)) {
+    raw.leistungsmodell = '';
   }
 
   // Pflichtfelder

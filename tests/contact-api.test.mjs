@@ -184,3 +184,17 @@ test("SMART FLAP: optionales Feld Unternehmen steht in der Mail, mit Längenlimi
   r = await run({ produkt: "smart-flap", name: "Test Person", email: "test@example.com", unternehmen: "x".repeat(301), "cf-turnstile-response": "token" });
   assert.equal(r.status, 400);
 });
+
+test("Leistungsmodell (Betriebskontrolle) steht in der Anfrage-Mail, unbekannte Werte werden ignoriert", async () => {
+  const base = { ...COMPLETE, produkt: "betriebskontrolle" };
+  let r = await run({ ...base, leistungsmodell: "full-service" });
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /^Leistungsmodell: Aufzugswärter Full-Service$/m);
+  r = await run({ ...base, leistungsmodell: "app" });
+  assert.match(r.mails[0].body.text, /^Leistungsmodell: ElevonIQ To Go App$/m);
+  r = await run({ ...base, leistungsmodell: "<script>" });
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(r.mails[0].body.text, /Leistungsmodell/);
+  r = await run(base);
+  assert.doesNotMatch(r.mails[0].body.text, /Leistungsmodell/);
+});
