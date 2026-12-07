@@ -304,7 +304,7 @@
         <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Durchführung vorvertraglicher Maßnahmen).</p>
 
         <h3>e) Webanalyse mit Google Analytics 4</h3>
-        <p>Diese Website verwendet Google Analytics 4 (Tracking-ID: G-RPSDHVCT33) zur statistischen Analyse des Nutzungsverhaltens. Google Analytics 4 wird technisch erst nach Ihrer ausdrücklichen Einwilligung geladen. Ohne Einwilligung findet keine Erhebung von Analysedaten statt.</p>
+        <p>Diese Website verwendet Google Analytics 4 (Tracking-ID: G-S7R8NWTDN6) zur statistischen Analyse des Nutzungsverhaltens. Google Analytics 4 wird technisch erst nach Ihrer ausdrücklichen Einwilligung geladen. Ohne Einwilligung findet keine Erhebung von Analysedaten statt.</p>
         <p>Sofern Sie einwilligen, verarbeitet Google Analytics 4 unter anderem Ihre IP-Adresse (die vor Speicherung automatisch anonymisiert wird), den aufgerufenen Seiteninhalt, die Verweisquelle sowie Gerät- und Browsereigenschaften. Diese Daten werden an Server von Google LLC in den USA übertragen. Mit Google LLC haben wir einen Auftragsverarbeitungsvertrag gemäß Art. 28 DSGVO auf Grundlage der Google Data Processing Terms abgeschlossen. Google LLC ist zudem unter dem EU-US Data Privacy Framework (DPF) zertifiziert. Weitere Informationen finden Sie in der Datenschutzerklärung von Google unter <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.</p>
         <p>Die Funktion "Google Signals" (geräteübergreifendes Tracking und demografische Berichte) ist für diese Property deaktiviert. Die Aufbewahrungsdauer für Ereignisdaten beträgt zwei Monate, danach werden die Daten automatisch gelöscht.</p>
         <p>Sie können Ihre Einwilligung jederzeit für die Zukunft widerrufen, indem Sie den Link <strong>Cookie-Einstellungen</strong> in der Fußzeile dieser Website aufrufen.</p>
@@ -338,7 +338,7 @@
           </thead>
           <tbody>
             <tr><td>_ga</td><td>Unterscheidung von Nutzern für statistische Reichweitenmessung (Google Analytics 4)</td><td>2 Jahre</td></tr>
-            <tr><td>_ga_RPSDHVCT33</td><td>Sitzungsstatus für die GA4-Property G-RPSDHVCT33</td><td>1 Jahr</td></tr>
+            <tr><td>_ga_S7R8NWTDN6</td><td>Sitzungsstatus für die GA4-Property G-S7R8NWTDN6</td><td>1 Jahr</td></tr>
           </tbody>
         </table>
         </div>
@@ -545,14 +545,18 @@
 <script>
 (function() {
   function loadGA4() {
+    /* Mess-ID zentral in assets/js/cookie-consent.js; Google-Tag hoechstens einmal laden */
+    var id = window.elevoniqConsent && window.elevoniqConsent.ga4MeasurementId;
+    if (!id || window.elevoniqGa4Loaded) return;
+    window.elevoniqGa4Loaded = true;
     var s = document.createElement('script');
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=G-RPSDHVCT33';
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id);
     s.async = true;
     document.head.appendChild(s);
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-RPSDHVCT33');
+    gtag('config', id);
   }
   /* cookie-consent.js laeuft mit defer, dieses Inline-Skript dagegen sofort beim
      Parsen. window.elevoniqConsent existiert hier also noch nicht. Deshalb erst

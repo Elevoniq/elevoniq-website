@@ -70,3 +70,25 @@ test("keine GA4-Seite laedt gtag.js per festem <script src> (nur dynamisch nach 
     .map(({ rel }) => rel);
   assert.deepEqual(failures, [], `GA4 ohne Einwilligung eingebunden in:\n${failures.join("\n")}`);
 });
+
+test("GA4-Mess-ID steht zentral in cookie-consent.js, alte Mess-ID nirgends mehr", () => {
+  const consent = fs.readFileSync(CONSENT_SCRIPT, "utf8");
+  assert.match(consent, /ga4MeasurementId: 'G-S7R8NWTDN6'/);
+  const failures = [];
+  for (const { rel, html } of ga4Pages) {
+    if (/G-RPSDHVCT33/.test(html)) failures.push(`${rel}: alte Mess-ID`);
+    // Loader liest die zentrale ID, keine fest eingetragene Mess-ID im Code
+    const loaders = [...html.matchAll(/function loadGA4\(\) \{[\s\S]*?\n  \}/g)].map((m) => m[0]);
+    if (loaders.length !== 1) { failures.push(`${rel}: ${loaders.length} GA4-Loader`); continue; }
+    const l = loaders[0];
+    if (/G-[A-Z0-9]{6,}/.test(l)) failures.push(`${rel}: feste Mess-ID im Loader`);
+    if (!/elevoniqConsent\.ga4MeasurementId/.test(l)) failures.push(`${rel}: Loader liest ga4MeasurementId nicht`);
+    if (!/if \(!id \|\| window\.elevoniqGa4Loaded\) return;/.test(l)) failures.push(`${rel}: kein Schutz gegen doppeltes Laden`);
+    if ((html.match(/gtag\/js\?id=/g) || []).length !== 1) failures.push(`${rel}: gtag.js nicht genau einmal referenziert`);
+  }
+  // keine weiteren Google-Tags (Ads/GTM-Container) eingebunden
+  for (const { rel, html } of ga4Pages) {
+    if (/AW-\d{6,}|GTM-[A-Z0-9]{4,}/.test(html)) failures.push(`${rel}: zusaetzlicher Google-Tag`);
+  }
+  assert.deepEqual(failures, [], failures.join("\n"));
+});
