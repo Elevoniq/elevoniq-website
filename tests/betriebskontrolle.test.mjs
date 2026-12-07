@@ -105,10 +105,29 @@ test("fachliche Aussagen: keine pauschale Monatspflicht, Umlage, Haftungsfreiste
   assert.doesNotMatch(mainText, /(gesetzlich|vorgeschrieben)[^.]{0,40}(monatlich|wöchentlich)|(monatlich|wöchentlich)[^.]{0,40}(gesetzlich vorgeschrieben|Pflicht ist)/i);
   assert.doesNotMatch(mainText, /haftungsfrei|von der Haftung befreit|keine Haftung mehr/i);
   assert.doesNotMatch(mainText, /ELEVATOR LIVE ersetzt (den Aufzugswärter|die Betriebskontrolle|sämtliche)/);
-  assert.ok(mainText.includes("Eine allgemeine gesetzliche Vorgabe „einmal im Monat“ gibt es nicht"));
+  assert.ok(mainText.includes("Eine pauschale gesetzliche Monatsfrist gibt es nicht"));
+  assert.ok(mainText.includes("Das erforderliche Kontrollintervall richtet sich nach Art und Umfang der Nutzung der Aufzugsanlage sowie den anlagenspezifischen Anforderungen."));
+  assert.ok(mainText.includes("Sind häufigere Kontrollen erforderlich, erhalten Sie ein individuelles Angebot"));
   assert.ok(mainText.includes("Sie ersetzt nicht sämtliche persönlichen Kontrollen vor Ort"));
   assert.ok(mainText.includes("eine vollständige Haftungsbefreiung ist damit nicht verbunden"));
-  assert.ok(mainText.includes("§ 2 Nr. 7 BetrKV grundsätzlich"));
+  assert.ok(mainText.includes("Regelmäßige Aufzugsbetriebskontrollen können grundsätzlich zu den umlagefähigen Betriebskosten gemäß § 2 Nr. 7 BetrKV gehören. Maßgeblich sind der konkrete Leistungsumfang und die mietvertraglichen Regelungen."));
+  assert.ok(mainText.includes("§ 1 Abs. 2 BetrKV"));
+});
+
+test("Rechtsgrundlagen laut geprüfter Quellenlage", () => {
+  for (const ref of ["Anhang 1 Nr. 4.6", "§ 4 Abs. 5 Satz 3 BetrSichV", "TRBS 3121", "Abschnitt 3.3.2", "17.10.2025", "§ 3 BetrSichV"]) {
+    assert.ok(mainText.includes(ref), ref);
+  }
+  // Anhang 2 Abschnitt 2 nicht als Grundlage der Aufzugswärterkontrollen
+  assert.doesNotMatch(mainText, /Anhang 2 Abschnitt 2/);
+  assert.ok(mainText.includes("ersetzt keine vorgeschriebenen Prüfungen durch eine zugelassene Überwachungsstelle (ZÜS) und keine erforderliche Instandhaltung"));
+  // Dokumentation nur als Empfehlung der TRBS
+  assert.ok(mainText.includes("Die TRBS 3121 empfiehlt, die Betriebskontrollen zu dokumentieren"));
+  assert.doesNotMatch(mainText, /(gesetzlich|Pflicht)[^.]{0,30}(zu )?dokumentier|Dokumentationspflicht/i);
+  // App: keine unbelegte Plattformangabe, keine Mindestlaufzeit
+  assert.doesNotMatch(main, /iOS|Android/);
+  assert.ok(mainText.includes("Mobile Betriebskontrolle per Smartphone"));
+  for (const k of ["Zugänge", "Türfunktionen", "Haltegenauigkeit", "Fahrkorbbeleuchtung", "Notrufeinrichtung", "sichtbare Beschädigungen"]) assert.ok(mainText.includes(k), k);
 });
 
 test("strukturierte Daten: gültig, FAQ deckungsgleich mit sichtbaren Fragen, Preise im Service", () => {
