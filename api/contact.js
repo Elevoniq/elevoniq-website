@@ -35,7 +35,30 @@ const LEISTUNGSMODELLE = {
   'unklar': 'Noch unklar, bitte beraten',
 };
 
-const QUICK_CHECK_MAX = 4000; // Übergabetext des SMART FLAP Quick Checks
+const QUICK_CHECK_MAX = 4000;
+
+// Zeitlimits fuer den Mailversand. Edge Functions muessen innerhalb von 25 s antworten;
+// Hauptmail und Bestaetigungsmail zusammen bleiben deutlich darunter.
+const SEND_TIMEOUT_MS = 15000;
+const AUTOREPLY_TIMEOUT_MS = 5000;
+
+/**
+ * Diagnose fuer fehlgeschlagene Antworten von hub-backend, ohne personenbezogene Daten
+ * und ohne Secrets: nur HTTP-Status sowie errorClass/errorCode (bereinigt, gekuerzt).
+ * Freitext (message, stack) wird bewusst nicht geloggt, weil er Empfaengeradressen enthalten kann.
+ */
+async function describeUpstream(resp) {
+  const info = { status: resp.status };
+  try {
+    const data = await resp.json();
+    const clean = (v) => String(v).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60);
+    if (data && data.errorClass) info.errorClass = clean(data.errorClass);
+    if (data && data.errorCode && data.errorCode !== '?') info.errorCode = clean(data.errorCode);
+  } catch {
+    info.body = 'kein JSON';
+  }
+  return info;
+} // Übergabetext des SMART FLAP Quick Checks
 
 const RATE_LIMIT = 5;              // max. Anfragen pro IP pro Fenster
 const RATE_LIMIT_WINDOW_S = 3_600; // 60 Minuten
@@ -246,10 +269,15 @@ export default async function handler(request) {
         subject,
         body: { text: body },
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     sendOk = hubResp.ok;
-  } catch {
+    if (!sendOk) {
+      console.error('[contact] Mailversand abgelehnt', JSON.stringify({ produkt: raw.produkt, ...(await describeUpstream(hubResp)) }));
+    }
+  } catch (e) {
+    // Netzwerkfehler oder Zeitueberschreitung — nur Fehlertyp loggen
+    console.error('[contact] Mailversand nicht erreichbar', JSON.stringify({ produkt: raw.produkt, error: (e && e.name) || 'Error' }));
     return err(502, 'Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es per E-Mail.');
   }
 
@@ -272,7 +300,7 @@ export default async function handler(request) {
           subject: 'Ihre Anfrage bei ElevonIQ ist eingegangen',
           body: { text: buildAutoreplyBody(raw) },
         }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(AUTOREPLY_TIMEOUT_MS),
       });
     } catch {
       // Autoreply-Fehler ist nicht kritisch — Hauptmail wurde gesendet
