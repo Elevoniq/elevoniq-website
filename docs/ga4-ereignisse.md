@@ -1,0 +1,49 @@
+# GA4: Ereignisse und Parameter (Stand 07.12.2026)
+
+Property: neue ElevonIQ-Property, Web-Datenstream `https://www.elevoniq.de`, Mess-ID `G-S7R8NWTDN6`, Stream-ID `16498877564`.
+Die Mess-ID steht zentral in `assets/js/cookie-consent.js` (`ga4MeasurementId`). Der GA4-Loader jeder Seite liest sie erst nach Analytics-Consent und lädt gtag.js höchstens einmal je Seitenaufruf.
+
+Alle Ereignisse werden nur mit Analytics-Consent gesendet. Es werden keine personenbezogenen Daten übertragen (keine Namen, E-Mail-Adressen, Telefonnummern, Adressen, PLZ, Freitexte aus Formularen).
+
+## Benutzerdefinierte Ereignisse
+
+| Ereignis | Seite / Auslöser | Parameter |
+|---|---|---|
+| `form_submit_kontakt` | Alle Seiten mit Anfrageformular (`assets/js/contact-form.js`); nur nach erfolgreicher Server-Antwort von `/api/contact`, genau einmal je Anfrage | `produkt` |
+| `smart_flap_lead_submit` | `/laufende-betreuung/smart-flap/`; zusätzlich zu `form_submit_kontakt`, nur nach erfolgreicher Übermittlung | `quelle`, `entry_point` (nur wenn `quelle = quick_check`) |
+| `smart_flap_check_start` | SMART FLAP Quick Check gestartet (höchstens einmal je Seitenaufruf) | `entry_point` |
+| `smart_flap_check_complete` | Quick Check abgeschlossen | `gebaeudetyp`, `nutzung`, `aufzuege`, `entry_point` |
+| `smart_flap_result_cta_click` | Klick auf den CTA im Quick-Check-Ergebnis | `gebaeudetyp`, `nutzung`, `aufzuege`, `entry_point` |
+| `gbu_check_started` | GBU-Bedarfscheck gestartet (`/einzelleistungen/gefaehrdungsbeurteilung/`, nicht bei Neustart) | keine |
+| `gbu_check_completed` | GBU-Bedarfscheck abgeschlossen | `result` |
+| `gbu_check_result_clicked` | Klick auf den Ergebnis-Button | `result` |
+| `gbu_combined_service_selected` | Ergebnis-Button bei Empfehlung Kombileistung | `result` |
+| `gbu_single_service_selected` | Ergebnis-Button bei Empfehlung Einzelleistung | `result` |
+| `notruf_cta_click` | Klick auf einen CTA mit `data-cta` auf `/einzelleistungen/notruf-umruestung/` | `cta_position`, `cta_variant`, `cta_label`, `page_topic` |
+
+Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_view`, `session_start`, `first_visit`, `user_engagement` sowie je nach Einstellung `scroll`, `click` (ausgehend), `file_download`, `form_start`, `form_submit`, `video_*`, `view_search_results`.
+
+## Parameter und Werte
+
+| Parameter | Ereignisse | Werte |
+|---|---|---|
+| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `gefaehrdungsbeurteilung`, `modernisierung`, `smart-flap`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
+| `quelle` | `smart_flap_lead_submit` | `quick_check`, `formular` |
+| `entry_point` | `smart_flap_*` | `hero`, `calculator` |
+| `gebaeudetyp` | `smart_flap_check_complete`, `smart_flap_result_cta_click` | `wohnen`, `buero`, `hotel`, `klinik`, `handel`, `sonstige`, `k_a` |
+| `nutzung` | wie oben | `eigen`, `vermietung`, `gemischt`, `k_a` |
+| `aufzuege` | wie oben | `1`, `2_5`, `6_plus`, `k_a` (Klassen, keine exakte Anzahl) |
+| `result` | `gbu_*` (außer `gbu_check_started`) | `A` bis `H` |
+| `cta_position` | `notruf_cta_click` | `hero`, `rechtslage`, `selbsttest`, `leistung`, `abschluss` |
+| `cta_variant` | `notruf_cta_click` | `primary`, `secondary` |
+| `cta_label` | `notruf_cta_click` | Beschriftung des Buttons, max. 60 Zeichen |
+| `page_topic` | `notruf_cta_click` | `notruf-umruestung` |
+
+## Einrichtung der neuen Property
+
+1. **Benutzerdefinierte Dimensionen** (Bereich: Ereignis), jeweils Name = Parametername: `produkt`, `quelle`, `entry_point`, `gebaeudetyp`, `nutzung`, `aufzuege`, `result`, `cta_position`, `cta_variant`, `cta_label`, `page_topic`.
+2. **Schlüsselereignis:** nur `form_submit_kontakt`. `smart_flap_lead_submit` nicht als Schlüsselereignis markieren (sonst Doppelzählung).
+3. **Google Ads:** Im Code ist kein eigener Google-Ads-Tag (AW-…) eingebunden; Conversions kommen über den GA4-Import. In Google Ads die neue Property verknüpfen und nur `form_submit_kontakt` importieren. Bestehende Ads-Conversions aus der alten Property erst nach Prüfung umstellen.
+4. **Datenstream:** Domain `elevoniq.de` und `www.elevoniq.de` gelten als eigene Domain (Einstellungen für Tag → Domains konfigurieren), falls beide erreichbar sind; unerwünschte Verweise (`challenges.cloudflare.com`, `outlook.office.com`) prüfen.
+5. **Datenaufbewahrung:** auf 14 Monate stellen, falls gewünscht (Standard 2 Monate).
+6. Die bisherige Property `G-RPSDHVCT33` bleibt bestehen; sie erhält nach dem Deployment keine Daten mehr von der Website.
