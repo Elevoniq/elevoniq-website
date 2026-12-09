@@ -18,6 +18,26 @@ const ALLOWED_QUEUES = ['assessment-report', 'quotation', 'other-documents'];
 // eine Datei. Beim Frequenzumrichter ist der Anhang optional (Formularfeld ohne required).
 const FILE_REQUIRED_QUEUES = ['assessment-report', 'quotation'];
 
+// Kostenloser Wartungsvertragscheck (/einzelleistungen/vertragscheck/), Phase 1:
+// laeuft ueber die Queue other-documents und ist mit produkt=vertragscheck gekennzeichnet.
+// Strengere Regeln als die uebrigen Formulare: nur PDF, mindestens eine Datei, Pflichtfelder.
+const VERTRAGSCHECK = 'vertragscheck';
+const VERTRAGSCHECK_QUEUE = 'other-documents';
+const VERTRAGSCHECK_FIELDS = {
+  // Feld: [Pflicht, Maximallaenge]
+  name: [true, 200],
+  unternehmen: [true, 300],
+  email: [true, 254],
+  telefon: [false, 100],
+  anzahl_aufzuege: [false, 100],
+  nachricht: [false, 5000],
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Neutrale Meldung, wenn hub-backend den Upload ablehnt oder nicht erreichbar ist.
+// Die Antwort von hub-backend wird nicht an den Browser weitergereicht (kann interne Details enthalten).
+const UPSTREAM_ERROR_MESSAGE = 'Die Unterlagen konnten gerade nicht übermittelt werden. Bitte versuchen Sie es später erneut.';
+
 // S-03: Rate-Limiting-Konfiguration (Vercel KV / Upstash)
 const RATE_LIMIT = 10;            // max. Uploads pro IP und Stunde
 const RATE_LIMIT_WINDOW_S = 3_600; // 1 Stunde in Sekunden
@@ -41,6 +61,23 @@ const PDF_JAVASCRIPT_NAME = [0x4A, 0x61, 0x76, 0x61, 0x53, 0x63, 0x72, 0x69, 0x7
 const PDF_NAME_TERMINATOR = new Uint8Array(256);
 for (const byte of [0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20, 0x28, 0x29, 0x3C, 0x3E, 0x5B, 0x5D, 0x7B, 0x7D, 0x2F, 0x25]) {
   PDF_NAME_TERMINATOR[byte] = 1;
+}
+
+/**
+ * Diagnose fuer abgelehnte Uploads, ohne personenbezogene Daten und ohne Secrets:
+ * nur HTTP-Status sowie errorClass/errorCode (bereinigt, gekuerzt). Kein Freitext, kein Stacktrace.
+ */
+async function describeUpstream(resp) {
+  const info = { status: resp.status };
+  try {
+    const data = await resp.json();
+    const clean = (v) => String(v).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60);
+    if (data && data.errorClass) info.errorClass = clean(data.errorClass);
+    if (data && data.errorCode && data.errorCode !== '?') info.errorCode = clean(data.errorCode);
+  } catch {
+    info.body = 'kein JSON';
+  }
+  return info;
 }
 
 function err(status, message) {
@@ -109,7 +146,7 @@ function containsPdfJavaScript(bytes) {
   return false;
 }
 
-async function validateFile(file) {
+async function validateFile(file, { pdfOnly = false } = {}) {
   if (file.size > MAX_FILE_SIZE) {
     return `Datei "${file.name}" überschreitet das Limit von 9 MB.`;
   }
@@ -119,7 +156,13 @@ async function validateFile(file) {
 
   const fileType = detectFileType(bytes);
   if (!fileType) {
-    return `Datei "${file.name}" ist kein gültiges PDF, JPEG oder PNG.`;
+    return pdfOnly
+      ? `Datei "${file.name}" ist kein gültiges PDF.`
+      : `Datei "${file.name}" ist kein gültiges PDF, JPEG oder PNG.`;
+  }
+
+  if (pdfOnly && fileType !== 'pdf') {
+    return `Datei "${file.name}" ist kein PDF. Bitte laden Sie nur PDF-Dateien hoch.`;
   }
 
   if (fileType === 'pdf' && containsPdfJavaScript(bytes)) {
@@ -236,16 +279,46 @@ export default async function handler(request) {
     }
   }
 
-  if (files.length === 0 && FILE_REQUIRED_QUEUES.includes(queueType)) {
-    return err(400, 'Keine Datei übermittelt.');
+  const isVertragscheck = formData.get('produkt') === VERTRAGSCHECK;
+  if (isVertragscheck && queueType !== VERTRAGSCHECK_QUEUE) {
+    return err(400, 'Ungültiger Dokumenttyp.');
+  }
+
+  if (files.length === 0 && (FILE_REQUIRED_QUEUES.includes(queueType) || isVertragscheck)) {
+    return err(400, isVertragscheck
+      ? 'Bitte laden Sie mindestens den Wartungsvertrag als PDF hoch.'
+      : 'Keine Datei übermittelt.');
   }
 
   if (files.length > MAX_FILES) {
     return err(400, `Maximal ${MAX_FILES} Dateien pro Anfrage erlaubt.`);
   }
 
+  // Vertragscheck: Pflichtfelder und Laengen vor der Dateipruefung (kein PII-Logging)
+  let vertragscheckFields = null;
+  if (isVertragscheck) {
+    vertragscheckFields = {};
+    const missing = [];
+    for (const [field, [required, maxLength]] of Object.entries(VERTRAGSCHECK_FIELDS)) {
+      const raw = formData.get(field);
+      const value = typeof raw === 'string' ? raw.trim() : '';
+      if (value.length > maxLength) return err(400, 'Ein Feld überschreitet die maximale Länge.');
+      if (required && !value) missing.push(field);
+      vertragscheckFields[field] = value;
+    }
+    if (missing.length) {
+      return err(400, 'Bitte füllen Sie alle Pflichtfelder aus: Name, Unternehmen und E-Mail-Adresse.');
+    }
+    if (vertragscheckFields.name.length < 2) {
+      return err(400, 'Bitte geben Sie Ihren Namen an.');
+    }
+    if (!EMAIL_RE.test(vertragscheckFields.email)) {
+      return err(400, 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
+    }
+  }
+
   for (const file of files) {
-    const validationError = await validateFile(file);
+    const validationError = await validateFile(file, { pdfOnly: isVertragscheck });
     if (validationError) {
       return err(400, validationError);
     }
@@ -271,7 +344,22 @@ export default async function handler(request) {
     }
   }
 
-  if (!upstreamData.get('userInfo') && Object.keys(meta).length > 0) {
+  if (isVertragscheck) {
+    // Eindeutige Kennzeichnung und feste Feldstruktur fuer die interne Zuordnung.
+    // Kein Turnstile-Token und keine sonstigen Felder aus dem Browser; userInfo aus dem Browser wird ignoriert.
+    const userInfo = {
+      produkt: VERTRAGSCHECK,
+      anfrage: 'Kostenloser Wartungsvertragscheck (Website)',
+      name: vertragscheckFields.name,
+      company: vertragscheckFields.unternehmen,
+      email: vertragscheckFields.email,
+      telefon: vertragscheckFields.telefon,
+      anzahl_aufzuege: vertragscheckFields.anzahl_aufzuege,
+      nachricht: vertragscheckFields.nachricht,
+      dateien_anzahl: files.length,
+    };
+    upstreamData.set('userInfo', JSON.stringify(userInfo));
+  } else if (!upstreamData.get('userInfo') && Object.keys(meta).length > 0) {
     const name = [
       meta['sf_vorname'] || meta['vorname'] || '',
       meta['sf_nachname'] || meta['nachname'] || '',
@@ -296,8 +384,16 @@ export default async function handler(request) {
         body: upstreamData,
       }
     );
-  } catch {
+  } catch (e) {
+    // Netzwerkfehler oder Zeitueberschreitung: nur Fehlertyp loggen
+    console.error('[upload] Dokumenten-Service nicht erreichbar', JSON.stringify({ queue: queueType, ...(isVertragscheck ? { produkt: VERTRAGSCHECK } : {}), error: (e && e.name) || 'Error' }));
     return err(502, 'Weiterleitung an den Dokumenten-Service fehlgeschlagen.');
+  }
+
+  if (!upstream.ok) {
+    console.error('[upload] Upload abgelehnt', JSON.stringify({ queue: queueType, ...(isVertragscheck ? { produkt: VERTRAGSCHECK } : {}), ...(await describeUpstream(upstream)) }));
+    if (upstream.status === 413) return err(413, 'Die Dateien sind zu groß für den Upload.');
+    return err(502, UPSTREAM_ERROR_MESSAGE);
   }
 
   const result = await upstream.text();

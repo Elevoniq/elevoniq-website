@@ -10,6 +10,7 @@ Alle Ereignisse werden nur mit Analytics-Consent gesendet. Es werden keine perso
 | Ereignis | Seite / Auslöser | Parameter |
 |---|---|---|
 | `form_submit_kontakt` | Alle Seiten mit Anfrageformular (`assets/js/contact-form.js`); nur nach erfolgreicher Server-Antwort von `/api/contact`, genau einmal je Anfrage | `produkt` |
+| `form_submit_kontakt` | `/einzelleistungen/vertragscheck/` (`assets/js/vertragscheck.js`); nur nachdem `/api/upload` die Annahme durch hub-backend bestätigt hat (HTTP 2xx), genau einmal je Anfrage. Keine Dateinamen, Vertragsinhalte oder Kontaktdaten | `produkt` = `vertragscheck` |
 | `smart_flap_lead_submit` | `/laufende-betreuung/smart-flap/`; zusätzlich zu `form_submit_kontakt`, nur nach erfolgreicher Übermittlung | `quelle`, `entry_point` (nur wenn `quelle = quick_check`) |
 | `smart_flap_check_start` | SMART FLAP Quick Check gestartet (höchstens einmal je Seitenaufruf) | `entry_point` |
 | `smart_flap_check_complete` | Quick Check abgeschlossen | `gebaeudetyp`, `nutzung`, `aufzuege`, `entry_point` |
@@ -27,7 +28,7 @@ Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_
 
 | Parameter | Ereignisse | Werte |
 |---|---|---|
-| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `gefaehrdungsbeurteilung`, `modernisierung`, `smart-flap`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
+| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `gefaehrdungsbeurteilung`, `modernisierung`, `smart-flap`, `vertragscheck`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
 | `quelle` | `smart_flap_lead_submit` | `quick_check`, `formular` |
 | `entry_point` | `smart_flap_*` | `hero`, `calculator` |
 | `gebaeudetyp` | `smart_flap_check_complete`, `smart_flap_result_cta_click` | `wohnen`, `buero`, `hotel`, `klinik`, `handel`, `sonstige`, `k_a` |

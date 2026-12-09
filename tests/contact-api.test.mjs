@@ -138,9 +138,10 @@ test("alle Felder der Anfrageformulare werden vom Server übernommen", async () 
   }
 });
 
-test("Mail-Texte von Kontakt und Vertragscheck nutzen echte Zeilenumbrüche", async () => {
+test("Mail-Texte der Kontaktseite nutzen echte Zeilenumbrüche", async () => {
   const { readFileSync } = await import("node:fs");
-  for (const f of ["kontakt/index.html", "einzelleistungen/vertragscheck/index.html"]) {
+  // Der Vertragscheck nutzt seit Phase 1 den Upload (/api/upload) statt mailto, siehe vertragscheck.test.mjs
+  for (const f of ["kontakt/index.html"]) {
     const s = readFileSync(new URL("../" + f, import.meta.url), "utf8");
     const seps = [...s.matchAll(/\.join\(('[^']*')\)/g)].map((m) => m[1]);
     assert.ok(seps.length > 0, f);

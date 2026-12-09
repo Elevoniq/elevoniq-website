@@ -187,9 +187,16 @@
         'smart-flap': 'SMART FLAP®',
         'all-inclusive': 'Essentials Aufzugsmanagement',
       };
+      // Leistungen mit eigener Bestaetigung (andere Bearbeitungszeit als 24 Stunden)
+      var CUSTOM = {
+        'vertragscheck': 'Wir haben Ihre Unterlagen für den kostenlosen Wartungsvertragscheck erhalten. Ihre schriftliche Einschätzung erhalten Sie in der Regel innerhalb von zwei Arbeitstagen nach Eingang vollständiger Unterlagen per E-Mail.',
+      };
       var params = new URLSearchParams(window.location.search);
       var p = params.get('produkt');
-      if (p && LABELS[p]) {
+      if (p && CUSTOM[p]) {
+        var custom = document.getElementById('danke-subline');
+        if (custom) custom.textContent = CUSTOM[p];
+      } else if (p && LABELS[p]) {
         var el = document.getElementById('danke-subline');
         if (el) {
           el.textContent =

@@ -274,25 +274,15 @@ test("Kontakt form no longer fakes a successful empty submission", () => {
   );
 });
 
-test("Vertragscheck uses explicit mail fallback instead of backend placeholder submit", () => {
+test("Vertragscheck submits documents via /api/upload instead of a mailto fallback", () => {
   const html = read("einzelleistungen/vertragscheck/index.html");
+  const js = read("assets/js/vertragscheck.js");
 
-  assert.ok(
-    html.includes('id="vertragscheck-form"'),
-    "Expected vertragscheck form to have a concrete JS hook id",
-  );
-  assert.ok(
-    html.includes("mailto:anfragen@elevoniq.de"),
-    "Expected vertragscheck form to open a mail fallback",
-  );
-  assert.ok(
-    html.includes("Bitte hängen Sie den Wartungsvertrag und weitere Unterlagen in Ihrer E-Mail an"),
-    "Expected vertragscheck form to explain the attachment fallback",
-  );
-  assert.ok(
-    !html.includes('onsubmit="return false;"'),
-    "Vertragscheck form should no longer rely on a dead placeholder submit",
-  );
+  assert.ok(html.includes('id="vertragscheck-form"'), "Expected vertragscheck form to have a concrete JS hook id");
+  assert.ok(html.includes("assets/js/vertragscheck.js"), "Expected vertragscheck script to be included");
+  assert.ok(!html.includes("mailto:anfragen@elevoniq.de?subject"), "Vertragscheck must not open the mail program anymore");
+  assert.ok(js.includes("fetch('/api/upload'"), "Expected vertragscheck to upload via /api/upload");
+  assert.ok(!html.includes('onsubmit="return false;"'), "Vertragscheck form should no longer rely on a dead placeholder submit");
 });
 
 test("Ueber uns no longer shows fake testimonial placeholders", () => {
