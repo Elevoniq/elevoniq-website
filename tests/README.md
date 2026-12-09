@@ -74,3 +74,8 @@ Manuelle Sichtprüfung im echten Browser: `tests/manual/ga4-consent-pruefung.md`
 
 - `betriebskontrolle.test.mjs` (in `npm test`): Kostenrechner (Preise in Cent, Formeln, ungültige Eingaben, Startwerte im HTML), SEO-Titel/Meta/H1/Canonical, Reihenfolge der acht Abschnitte, Keywords, kaufmännische Vorgaben (keine Vertriebspartner-Kondition, keine Wettbewerber), fachliche Aussagen (keine pauschale Monatspflicht, keine pauschale Umlagefähigkeit, keine Haftungsbefreiung, ELEVATOR LIVE ersetzt nicht alle Kontrollen), FAQ-JSON-LD deckungsgleich mit sichtbarer FAQ, Leistungsmodell-Werte passend zu Rechner und `api/contact.js`.
 - `e2e/betriebskontrolle.e2e.mjs` (in `npm run test:e2e`): Rechner im Browser, Übernahme von Leistungsmodell und Anzahl ins Formular (ohne Absenden, ohne Überschreiben eigener Eingaben), mobil 360 px ohne Überlauf. Mit `SCREENSHOT_DIR=/pfad` Screenshots.
+
+## Wartungsvertragscheck
+
+- `vertragscheck.test.mjs` und `vertragscheck-upload.test.mjs` (in `npm test`): Seite, SEO, Formular, Tracking, Upload-Validierung (Mock, kein Netz).
+- `e2e/vertragscheck.e2e.mjs` (in `npm run test:e2e`): Mehrfachupload, Drag-and-drop, Event genau einmal, Fehlerfälle, mobil. `/api/upload` wird simuliert, nur synthetische PDFs. Details: `docs/vertragscheck.md`.
