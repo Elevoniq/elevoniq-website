@@ -36,7 +36,7 @@ test("Seitenstruktur: Hero, Schwachstellen, Umfang, Ablauf, Formular, Weiterfueh
 });
 
 test("Inhalt: unbelegte Aussagen und Versprechen sind entfernt", () => {
-  for (const banned of [/80\s*%/, /20\s*%/, /wahrscheinlich zu viel/i, /48\s*(h|Stunden)/i, /Erfolgshonorar|Erfolgsbasis|Einsparung/i, /im ELEVATOR HUB.{0,40}abrufbar/i, /Normreferenz/i, /BetrSichV-Konformität|ZÜS-Konformität/i, /Löschfrist|90 Tage/i, /documents@elevoniq\.de/]) {
+  for (const banned of [/Google Cloud|Frankfurt|eigene Infrastruktur/i, /80\s*%/, /20\s*%/, /wahrscheinlich zu viel/i, /48\s*(h|Stunden)/i, /Erfolgshonorar|Erfolgsbasis|Einsparung/i, /im ELEVATOR HUB.{0,40}abrufbar/i, /Normreferenz/i, /BetrSichV-Konformität|ZÜS-Konformität/i, /Löschfrist|90 Tage/i, /documents@elevoniq\.de/]) {
     assert.doesNotMatch(text, banned);
   }
 });
@@ -115,17 +115,18 @@ vm.runInNewContext(js, sandbox);
 const vc = sandbox.window.ElevonIQVertragscheck;
 const f = (name, size, type = "application/pdf", lastModified = 1) => ({ name, size, type, lastModified });
 
-test("Auswahl: mindestens eine Datei, nur PDF, hoechstens 5, zusammen hoechstens 4 MiB", () => {
+test("Auswahl: mindestens eine Datei, nur PDF, hoechstens 5, zusammen hoechstens 4 MB (4.000.000 Byte)", () => {
   assert.equal(vc.MAX_FILES, 5);
-  assert.equal(vc.MAX_TOTAL_BYTES, 4 * 1024 * 1024);
+  assert.equal(vc.MAX_TOTAL_BYTES, 4000000);
   assert.match(vc.selectionError([]), /mindestens/);
   assert.equal(vc.selectionError([f("a.pdf", 1000)]), "");
   assert.equal(vc.selectionError([f("a.PDF", 1000, "")]), "");
   assert.match(vc.selectionError([f("a.png", 1000, "image/png")]), /nur PDF/);
   assert.match(vc.selectionError([f("a.docx", 1000, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]), /nur PDF/);
   assert.match(vc.selectionError([1, 2, 3, 4, 5, 6].map((i) => f(`d${i}.pdf`, 10))), /höchstens 5/);
-  assert.equal(vc.selectionError([1, 2, 3, 4].map((i) => f(`d${i}.pdf`, 1024 * 1024))), "", "genau 4 MiB erlaubt");
-  assert.match(vc.selectionError([f("a.pdf", 4 * 1024 * 1024 + 1)]), /4,1 MB groß, erlaubt sind höchstens 4 MB/);
+  assert.equal(vc.selectionError([1, 2, 3, 4].map((i) => f(`d${i}.pdf`, 1000000))), "", "genau 4 MB erlaubt");
+  assert.match(vc.selectionError([f("a.pdf", 4000001)]), /4,1 MB groß, erlaubt sind höchstens 4 MB/);
+  assert.match(vc.selectionError([f("a.pdf", 4400000)]), /4,4 MB groß/);
 });
 
 test("Auswahl: Mehrfachauswahl ohne Doppelte", () => {
@@ -133,4 +134,32 @@ test("Auswahl: Mehrfachauswahl ohne Doppelte", () => {
   const b = f("b.pdf", 10, "application/pdf", 2);
   const merged = vc.mergeFiles([a], [a, b]);
   assert.deepEqual(merged.map((x) => x.name), ["a.pdf", "b.pdf"]);
+});
+
+test("Teaser auf Startseite und Einzelleistungen-Uebersicht: neues Leistungsversprechen, ohne 48 h, BetrSichV, Erfolgshonorar", () => {
+  const teaser = (file) => {
+    const s = read(file);
+    const i = s.search(/href="(\/einzelleistungen\/)?vertragscheck\/(index\.html)?" class="card card-link/);
+    assert.ok(i >= 0, file);
+    return s.slice(i, s.indexOf("</a>", i)).replace(/<[^>]+>/g, " ");
+  };
+  for (const file of ["index.html", "einzelleistungen/index.html"]) {
+    const t = teaser(file);
+    assert.match(t, /[Kk]ostenlos/);
+    assert.match(t, /unverbindlich/);
+    assert.match(t, /herstellerneutral/);
+    assert.match(t, /technisch/);
+    assert.match(t, /kaufmännisch/);
+    assert.match(t, /schriftliche[n]? Handlungsempfehlungen/);
+    assert.match(t, /zwei Arbeitstagen/);
+    assert.doesNotMatch(t, /48|BetrSichV|Erfolgshonorar|Einsparung|Befund|Klauselrisiken|Abrechnungsfehler/);
+  }
+});
+
+test("Skript: Anfrage-ID bleibt bei Wiederholung gleich, Dateianzahl wird mitgeschickt, 409 wird behandelt", () => {
+  assert.match(js, /var requestId = newRequestId\(\);/);
+  assert.match(js, /data\.set\('anfrage_id', requestId\)/);
+  assert.match(js, /data\.set\('dateien_anzahl', String\(files\.length\)\)/);
+  assert.match(js, /r\.status === 409/);
+  assert.equal((js.match(/= newRequestId\(\)/g) || []).length, 1, "keine neue ID pro Versuch");
 });

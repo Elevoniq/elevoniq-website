@@ -33,6 +33,14 @@ const VERTRAGSCHECK_FIELDS = {
   nachricht: [false, 5000],
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Gesamtgroesse aller Dateien, dezimal wie auf der Seite angegeben (4 MB = 4.000.000 Byte).
+// Vercel selbst nimmt pro Request hoechstens 4,5 MB (4.500.000 Byte) an.
+const VERTRAGSCHECK_MAX_TOTAL_BYTES = 4_000_000;
+// Anfrage-ID aus dem Browser (crypto.randomUUID), fuer Wiederholungen nach einem Fehler gleich
+const ANFRAGE_ID_RE = /^[A-Za-z0-9-]{16,64}$/;
+// Schutz gegen doppelte Weiterleitung: Sperre waehrend der Uebertragung, danach Erledigt-Marke
+const DEDUPE_PENDING_TTL_S = 120;
+const DEDUPE_DONE_TTL_S = 86_400;
 
 // Neutrale Meldung, wenn hub-backend den Upload ablehnt oder nicht erreichbar ist.
 // Die Antwort von hub-backend wird nicht an den Browser weitergereicht (kann interne Details enthalten).
@@ -78,6 +86,36 @@ async function describeUpstream(resp) {
     info.body = 'kein JSON';
   }
   return info;
+}
+
+// Fingerabdruck der Anfrage (Felder + Dateinamen/-groessen), nur als Hash im KV-Schluessel,
+// damit eine geaenderte Anfrage mit derselben Anfrage-ID nicht faelschlich verworfen wird.
+async function fingerprint(fields, files) {
+  const material = JSON.stringify([fields, files.map((f) => [f.name, f.size])]);
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(material));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+// Liefert 'new' (Sperre gesetzt), 'pending', 'done' oder 'unavailable' (KV nicht erreichbar).
+async function claimSubmission(key) {
+  try {
+    const claimed = await kv.set(key, 'pending', { nx: true, ex: DEDUPE_PENDING_TTL_S });
+    if (claimed) return 'new';
+    const state = await kv.get(key);
+    return state === 'done' ? 'done' : 'pending';
+  } catch {
+    console.warn('[upload] Duplikatschutz nicht verfuegbar (KV) — Weiterleitung ohne Sperre');
+    return 'unavailable';
+  }
+}
+
+async function finishSubmission(key, success) {
+  try {
+    if (success) await kv.set(key, 'done', { ex: DEDUPE_DONE_TTL_S });
+    else await kv.del(key);
+  } catch {
+    // KV nicht erreichbar: ohne Marke weiter (Sperre laeuft nach DEDUPE_PENDING_TTL_S ab)
+  }
 }
 
 function err(status, message) {
@@ -315,6 +353,20 @@ export default async function handler(request) {
     if (!EMAIL_RE.test(vertragscheckFields.email)) {
       return err(400, 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
     }
+    const anfrageId = formData.get('anfrage_id');
+    if (typeof anfrageId !== 'string' || !ANFRAGE_ID_RE.test(anfrageId)) {
+      return err(400, 'Anfrage konnte nicht zugeordnet werden. Bitte laden Sie die Seite neu.');
+    }
+    vertragscheckFields.anfrage_id = anfrageId;
+    // Vollstaendigkeit: Der Browser meldet, wie viele Dateien er schickt. Weicht die Zahl ab,
+    // wird nichts weitergeleitet, statt eine unvollstaendige Anfrage als erfolgreich zu werten.
+    if (formData.get('dateien_anzahl') !== String(files.length)) {
+      return err(400, 'Die Dateien wurden nicht vollständig übertragen. Bitte senden Sie die Anfrage erneut.');
+    }
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    if (totalBytes > VERTRAGSCHECK_MAX_TOTAL_BYTES) {
+      return err(400, 'Die Dateien sind zusammen größer als 4 MB. Bitte laden Sie zunächst den Vertrag und das Leistungsverzeichnis hoch.');
+    }
   }
 
   for (const file of files) {
@@ -357,6 +409,7 @@ export default async function handler(request) {
       anzahl_aufzuege: vertragscheckFields.anzahl_aufzuege,
       nachricht: vertragscheckFields.nachricht,
       dateien_anzahl: files.length,
+      anfrage_id: vertragscheckFields.anfrage_id,
     };
     upstreamData.set('userInfo', JSON.stringify(userInfo));
   } else if (!upstreamData.get('userInfo') && Object.keys(meta).length > 0) {
@@ -374,6 +427,25 @@ export default async function handler(request) {
     upstreamData.set('userInfo', JSON.stringify(userInfo));
   }
 
+  // Vertragscheck: dieselbe Anfrage (Anfrage-ID + gleiche Inhalte) nur einmal weiterleiten.
+  // Wiederholung nach einem Fehler, dessen Antwort verloren ging: Erfolg melden, nicht erneut senden.
+  let dedupeKey = null;
+  if (isVertragscheck) {
+    dedupeKey = `vc:submit:${vertragscheckFields.anfrage_id}:${await fingerprint(vertragscheckFields, files)}`;
+    const state = await claimSubmission(dedupeKey);
+    if (state === 'done') {
+      console.info('[upload] Vertragscheck bereits uebermittelt, keine erneute Weiterleitung');
+      return new Response(JSON.stringify({ ok: true, duplicate: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (state === 'pending') {
+      return err(409, 'Ihre Unterlagen werden bereits übermittelt.');
+    }
+    if (state === 'unavailable') dedupeKey = null;
+  }
+
   let upstream;
   try {
     upstream = await fetch(
@@ -386,9 +458,12 @@ export default async function handler(request) {
     );
   } catch (e) {
     // Netzwerkfehler oder Zeitueberschreitung: nur Fehlertyp loggen
+    if (dedupeKey) await finishSubmission(dedupeKey, false);
     console.error('[upload] Dokumenten-Service nicht erreichbar', JSON.stringify({ queue: queueType, ...(isVertragscheck ? { produkt: VERTRAGSCHECK } : {}), error: (e && e.name) || 'Error' }));
     return err(502, 'Weiterleitung an den Dokumenten-Service fehlgeschlagen.');
   }
+
+  if (dedupeKey) await finishSubmission(dedupeKey, upstream.ok);
 
   if (!upstream.ok) {
     console.error('[upload] Upload abgelehnt', JSON.stringify({ queue: queueType, ...(isVertragscheck ? { produkt: VERTRAGSCHECK } : {}), ...(await describeUpstream(upstream)) }));

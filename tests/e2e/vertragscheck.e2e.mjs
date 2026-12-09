@@ -167,6 +167,26 @@ test("Fehler vom Server: kein Event, keine Weiterleitung, Eingaben und Dateien b
   assert.equal(await s.page.inputValue("#vc-name"), "Erika Testfall");
   assert.equal(await s.page.locator("#vc-file-list li").count(), 1);
   assert.equal(await s.page.locator("#vertragscheck-form button[type=submit]").isDisabled(), false);
+  // Erneutes Absenden: dieselbe Anfrage-ID (Duplikatschutz serverseitig), vollstaendige Dateianzahl
+  await s.page.click("#vertragscheck-form button[type=submit]");
+  await s.page.waitForTimeout(400);
+  assert.equal(s.uploads.length, 2);
+  const id = (b) => (b.match(/name="anfrage_id"\r\n\r\n([^\r]+)/) || [])[1];
+  assert.ok(id(s.uploads[0]) && id(s.uploads[0]) === id(s.uploads[1]), "gleiche Anfrage-ID bei Wiederholung");
+  assert.match(s.uploads[1], /name="dateien_anzahl"\r\n\r\n1\r\n/);
+  assert.equal((await s.events()).length, 0);
+  await s.context.close();
+});
+
+test("Server meldet 409 (Uebertragung laeuft bereits): Hinweis, kein Event, keine Weiterleitung", async () => {
+  const s = await session({ apiStatus: 409, apiBody: { error: "Ihre Unterlagen werden bereits übermittelt." } });
+  await s.fill();
+  await s.page.setInputFiles("#vc-file-input", [pdf("vertrag.pdf")]);
+  await s.page.click("#vertragscheck-form button[type=submit]");
+  await s.page.waitForSelector("#vc-error", { state: "visible" });
+  assert.match(await s.page.textContent("#vc-error"), /bereits übermittelt/);
+  assert.equal(new URL(s.page.url()).pathname, PAGE);
+  assert.equal((await s.events()).length, 0);
   await s.context.close();
 });
 
@@ -179,7 +199,7 @@ test("Validierung im Browser: ohne Datei, falscher Typ, zu gross, Pflichtfelder 
   await submit();
   assert.match(await s.page.textContent("#vc-error"), /nur PDF/);
   await s.page.click("#vc-file-list button");
-  await s.page.setInputFiles("#vc-file-input", [pdf("gross.pdf", 4 * 1024 * 1024 + 10)]);
+  await s.page.setInputFiles("#vc-file-input", [pdf("gross.pdf", 4_000_010)]);
   await submit();
   assert.match(await s.page.textContent("#vc-error"), /erlaubt sind höchstens 4 MB/);
   await s.page.click("#vc-file-list button");

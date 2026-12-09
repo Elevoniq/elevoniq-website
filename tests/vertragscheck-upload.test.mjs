@@ -8,7 +8,14 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "@vercel/kv") {
       return {
-        url: "data:text/javascript,export const kv = { incr: async () => 1, expire: async () => 1 };",
+        // KV-Stub mit Speicher (Rate-Limit und Duplikatschutz); globalThis.__kvStore fuer Tests
+        url: "data:text/javascript," + encodeURIComponent(
+          "const m = globalThis.__kvStore = new Map();" +
+          "export const kv = {" +
+          " incr: async () => 1, expire: async () => 1," +
+          " get: async (k) => (globalThis.__kvDown ? Promise.reject(new Error('down')) : (m.has(k) ? m.get(k) : null))," +
+          " set: async (k, v, o) => { if (globalThis.__kvDown) throw new Error('down'); if (o && o.nx && m.has(k)) return null; m.set(k, v); return 'OK'; }," +
+          " del: async (k) => { m.delete(k); return 1; } };"),
         shortCircuit: true,
       };
     }
@@ -88,10 +95,16 @@ const FIELDS = {
   nachricht: "Synthetische Testanfrage",
 };
 
-function vcRequest({ files = [{ filename: "vertrag.pdf", content: PDF }], fields = {}, queueType = "other-documents", produkt = "vertragscheck" } = {}) {
+let idCounter = 0;
+const newId = () => `test-anfrage-${String(++idCounter).padStart(8, "0")}`;
+
+function vcRequest({ files = [{ filename: "vertrag.pdf", content: PDF }], fields = {}, queueType = "other-documents", produkt = "vertragscheck", anfrageId = newId(), anzahl } = {}) {
+  const realFiles = files.filter((f) => f.filename !== "");
   const parts = [
     { name: "queueType", value: queueType },
     { name: "produkt", value: produkt },
+    ...(anfrageId === null ? [] : [{ name: "anfrage_id", value: anfrageId }]),
+    { name: "dateien_anzahl", value: String(anzahl ?? realFiles.length) },
     ...Object.entries({ ...FIELDS, ...fields }).map(([name, value]) => ({ name, value })),
     { name: "cf-turnstile-response", value: "dummy-turnstile-token" },
     ...files.map((f) => ({ name: "vertrag_dateien", ...f })),
@@ -116,6 +129,7 @@ test(
     assert.equal(info.email, FIELDS.email);
     assert.equal(info.dateien_anzahl, 3);
     assert.ok(!("cf-turnstile-response" in info), "Turnstile-Token gehoert nicht in userInfo");
+    assert.match(info.anfrage_id, /^test-anfrage-/);
   }),
 );
 
@@ -125,6 +139,8 @@ test(
     const parts = [
       { name: "queueType", value: "other-documents" },
       { name: "produkt", value: "vertragscheck" },
+      { name: "anfrage_id", value: newId() },
+      { name: "dateien_anzahl", value: "1" },
       ...Object.entries(FIELDS).map(([name, value]) => ({ name, value })),
       { name: "userInfo", value: JSON.stringify({ produkt: "manipuliert", email: "x@y.z" }) },
       { name: "cf-turnstile-response", value: "t" },
@@ -252,4 +268,138 @@ test(
     },
     () => { throw new TypeError("fetch failed"); },
   ),
+);
+
+// --- Vollstaendigkeit (Punkt 6) ---------------------------------------------------------
+
+test(
+  "Teiluebertragung: weicht die gemeldete Dateianzahl ab, wird nichts weitergeleitet",
+  withMockedNetwork(async (calls) => {
+    const res = await handler(vcRequest({ files: [{ filename: "a.pdf", content: PDF }, { filename: "b.pdf", content: PDF }], anzahl: 3 }));
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /nicht vollständig/);
+    assert.equal(calls.length, 0);
+  }),
+);
+
+test(
+  "Eine ungueltige Datei unter mehreren: gesamte Anfrage abgelehnt, keine Datei weitergeleitet",
+  withMockedNetwork(async (calls) => {
+    const res = await handler(vcRequest({ files: [{ filename: "a.pdf", content: PDF }, { filename: "b.pdf", content: "kein pdf" }, { filename: "c.pdf", content: PDF }] }));
+    assert.equal(res.status, 400);
+    assert.equal(calls.length, 0);
+  }),
+);
+
+test(
+  "Gesamtgroesse ueber 4 MB (4.000.000 Byte) abgelehnt, genau 4.000.000 Byte erlaubt",
+  withMockedNetwork(async (calls) => {
+    const big = (n) => Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(n - 9, 0x20)]);
+    let res = await handler(vcRequest({ files: [{ filename: "a.pdf", content: big(2_000_000) }, { filename: "b.pdf", content: big(2_000_001) }] }));
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /größer als 4 MB/);
+    assert.equal(calls.length, 0);
+    res = await handler(vcRequest({ files: [{ filename: "a.pdf", content: big(2_000_000) }, { filename: "b.pdf", content: big(2_000_000) }] }));
+    assert.equal(res.status, 201);
+  }),
+);
+
+test(
+  "Ohne gueltige Anfrage-ID abgelehnt",
+  withMockedNetwork(async (calls) => {
+    let res = await handler(vcRequest({ anfrageId: null }));
+    assert.equal(res.status, 400);
+    res = await handler(vcRequest({ anfrageId: "kurz" }));
+    assert.equal(res.status, 400);
+    assert.equal(calls.length, 0);
+  }),
+);
+
+// --- Keine Duplikate bei erneutem Absenden (Punkt 7) -------------------------------------
+
+test(
+  "Wiederholung nach verlorener Antwort: gleiche Anfrage wird nicht erneut weitergeleitet",
+  withMockedNetwork(async (calls) => {
+    const id = newId();
+    const first = await handler(vcRequest({ anfrageId: id }));
+    assert.equal(first.status, 201);
+    const again = await handler(vcRequest({ anfrageId: id }));
+    assert.equal(again.status, 200);
+    assert.deepEqual(await again.json(), { ok: true, duplicate: true });
+    assert.equal(calls.length, 1, "nur eine Weiterleitung an hub-backend");
+  }),
+);
+
+test(
+  "Uebertragung laeuft noch: zweite identische Anfrage erhaelt 409, keine zweite Weiterleitung",
+  withMockedNetwork(async (calls) => {
+    const id = newId();
+    let release;
+    const gate = new Promise((r) => (release = r));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith(UPSTREAM_BASE)) await gate;
+      return originalFetch(url, init);
+    };
+    const firstPromise = handler(vcRequest({ anfrageId: id }));
+    await new Promise((r) => setTimeout(r, 20));
+    const second = await handler(vcRequest({ anfrageId: id }));
+    assert.equal(second.status, 409);
+    release();
+    assert.equal((await firstPromise).status, 201);
+    globalThis.fetch = originalFetch;
+    assert.equal(calls.length, 1);
+  }),
+);
+
+test(
+  "Nach Fehler von hub-backend: erneutes Absenden wird wieder weitergeleitet (Sperre geloest)",
+  async () => {
+    const id = newId();
+    let status = 500;
+    await withMockedNetwork(
+      async (calls) => {
+        const failed = await handler(vcRequest({ anfrageId: id }));
+        assert.equal(failed.status, 502);
+        status = 201;
+        const retry = await handler(vcRequest({ anfrageId: id }));
+        assert.equal(retry.status, 201);
+        assert.equal(calls.length, 2);
+        const again = await handler(vcRequest({ anfrageId: id }));
+        assert.equal(again.status, 200, "danach als erledigt markiert");
+        assert.equal(calls.length, 2);
+      },
+      () => new Response(JSON.stringify(status === 201 ? { ok: true } : { errorClass: "X" }), { status }),
+    )();
+  },
+);
+
+test(
+  "Gleiche Anfrage-ID mit geaenderten Inhalten wird weitergeleitet (keine verlorenen Aenderungen)",
+  withMockedNetwork(async (calls) => {
+    const id = newId();
+    assert.equal((await handler(vcRequest({ anfrageId: id }))).status, 201);
+    assert.equal((await handler(vcRequest({ anfrageId: id, files: [{ filename: "vertrag.pdf", content: PDF }, { filename: "anlage.pdf", content: PDF }] }))).status, 201);
+    assert.equal(calls.length, 2);
+    for (const c of calls) assert.equal(JSON.parse(c.body.get("userInfo")).anfrage_id, id, "gleiche Anfrage-ID fuer die interne Zuordnung");
+  }),
+);
+
+test(
+  "KV nicht erreichbar: Anfrage wird trotzdem angenommen (Duplikatschutz entfaellt, Warnung im Log)",
+  withMockedNetwork(async (calls) => {
+    const originalWarn = console.warn;
+    const warns = [];
+    console.warn = (...a) => warns.push(a.join(" "));
+    globalThis.__kvDown = true;
+    try {
+      const res = await handler(vcRequest());
+      assert.equal(res.status, 201);
+      assert.equal(calls.length, 1);
+      assert.ok(warns.some((w) => w.includes("Duplikatschutz nicht verfuegbar")));
+    } finally {
+      globalThis.__kvDown = false;
+      console.warn = originalWarn;
+    }
+  }),
 );

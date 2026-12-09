@@ -4,8 +4,13 @@
  * Mehrfach-Upload (Drag-and-drop oder Dateiauswahl) ueber die vorhandene Upload-Schnittstelle
  * /api/upload (Queue other-documents, Kennzeichnung produkt=vertragscheck).
  *
- * Grenzen: nur PDF, hoechstens 5 Dateien, zusammen hoechstens 4 MiB. Vercel nimmt pro Request
- * hoechstens 4,5 MB an; 4 MiB lassen Platz fuer Formularfelder und Multipart-Overhead.
+ * Grenzen: nur PDF, hoechstens 5 Dateien, zusammen hoechstens 4 MB (4.000.000 Byte, dezimal wie
+ * auf der Seite angegeben). Vercel nimmt pro Request hoechstens 4,5 MB (4.500.000 Byte) an,
+ * gemessen am 09.12.2026; der Rest bleibt fuer Formularfelder und Multipart-Overhead.
+ *
+ * Vollstaendigkeit und Duplikate: Alle Dateien gehen in EINER Anfrage (alles oder nichts) mit
+ * dateien_anzahl zum Abgleich. Eine Anfrage-ID (anfrage_id) bleibt fuer Wiederholungen nach
+ * einem Fehler gleich; /api/upload leitet dieselbe Anfrage mit denselben Inhalten nur einmal weiter.
  *
  * Tracking: form_submit_kontakt { produkt: 'vertragscheck' } genau einmal, erst nachdem
  * /api/upload die Annahme durch hub-backend bestaetigt hat (HTTP 2xx). Nur mit Analytics-Consent.
@@ -15,7 +20,7 @@
   'use strict';
 
   var MAX_FILES = 5;
-  var MAX_TOTAL_BYTES = 4 * 1024 * 1024;
+  var MAX_TOTAL_BYTES = 4000000; // 4 MB dezimal
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var PRODUKT = 'vertragscheck';
 
@@ -24,13 +29,14 @@
     notPdf: 'Bitte laden Sie nur PDF-Dateien hoch.',
     tooMany: 'Bitte wählen Sie höchstens 5 Dateien aus.',
     tooLarge: function (total) {
-      var mb = Math.max(Math.round(total / 1048576 * 10) / 10, 4.1).toFixed(1).replace('.', ',');
+      var mb = Math.max(Math.round(total / 100000) / 10, 4.1).toFixed(1).replace('.', ',');
       return 'Die Dateien sind zusammen ' + mb + ' MB groß, erlaubt sind höchstens 4 MB. Bitte laden Sie zunächst den Vertrag und das Leistungsverzeichnis hoch und vermerken Sie in der Nachricht, dass weitere Unterlagen folgen.';
     },
     required: 'Bitte füllen Sie alle Pflichtfelder aus: ',
     email: 'Bitte geben Sie eine gültige E-Mail-Adresse an.',
     payloadTooLarge: 'Die Dateien sind zu groß für den Upload. Bitte laden Sie zunächst den Vertrag und das Leistungsverzeichnis hoch und vermerken Sie in der Nachricht, dass weitere Unterlagen folgen.',
     rateLimit: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.',
+    inProgress: 'Ihre Unterlagen werden bereits übermittelt. Bitte warten Sie einen Moment und laden Sie die Seite nicht neu.',
     generic: 'Ihre Unterlagen konnten gerade nicht übermittelt werden. Ihre Eingaben bleiben erhalten. Bitte versuchen Sie es später erneut oder nehmen Sie über unsere Kontaktseite Kontakt mit uns auf.',
   };
 
@@ -68,9 +74,22 @@
     return out;
   }
 
+  // Groessenangaben dezimal (1 MB = 1.000.000 Byte), passend zur Grenze von 4 MB
   function formatSize(bytes) {
-    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
-    return (Math.round(bytes / 1048576 * 10) / 10).toFixed(1).replace('.', ',') + ' MB';
+    if (bytes < 1000000) return Math.max(1, Math.round(bytes / 1000)) + ' KB';
+    return (Math.round(bytes / 100000) / 10).toFixed(1).replace('.', ',') + ' MB';
+  }
+
+  /** Zufaellige Anfrage-ID fuer diese Seitenansicht (keine personenbezogenen Daten). */
+  function newRequestId() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+      var b = new Uint8Array(16);
+      window.crypto.getRandomValues(b);
+      return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    } catch (e) {
+      return String(Date.now()) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    }
   }
 
   /** GA4-Event mit Callback (nur mit Analytics-Consent), Muster wie assets/js/contact-form.js. */
@@ -113,6 +132,7 @@
     var submitBtn = form.querySelector('button[type="submit"]');
     var submitText = submitBtn.textContent;
     var files = [];
+    var requestId = newRequestId(); // bleibt fuer Wiederholungen nach einem Fehler gleich
     var sending = false;
     var sent = false;
 
@@ -255,6 +275,8 @@
       });
       var token = form.querySelector('[name="cf-turnstile-response"]');
       data.set('cf-turnstile-response', token ? token.value : '');
+      data.set('anfrage_id', requestId);
+      data.set('dateien_anzahl', String(files.length));
       files.forEach(function (f) { data.append('vertrag_dateien', f, f.name); });
 
       fetch('/api/upload', { method: 'POST', body: data })
@@ -268,6 +290,7 @@
           }
           if (r.status === 413) return fail(MSG.payloadTooLarge, false);
           if (r.status === 429) return fail(MSG.rateLimit, false);
+          if (r.status === 409) return fail(MSG.inProgress, false);
           if (r.status === 400) {
             return r.json().then(function (body) {
               fail(body && typeof body.error === 'string' && body.error ? body.error : MSG.generic, !(body && body.error));
