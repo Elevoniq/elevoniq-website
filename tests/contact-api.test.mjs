@@ -198,3 +198,72 @@ test("Leistungsmodell (Betriebskontrolle) steht in der Anfrage-Mail, unbekannte 
   r = await run(base);
   assert.doesNotMatch(r.mails[0].body.text, /Leistungsmodell/);
 });
+
+// Mailversand-Fehler: Diagnose im Log ohne personenbezogene Daten und ohne Secrets
+async function runWithMailResult(mailResult) {
+  const logs = [];
+  const origFetch = globalThis.fetch;
+  const origErr = console.error;
+  console.error = (...a) => logs.push(a.join(" "));
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true }));
+    if (String(url).includes("/emails/send")) return mailResult();
+    throw new Error("unerwarteter Netzaufruf: " + url);
+  };
+  try {
+    const res = await handler(req({ ...COMPLETE, produkt: "betriebskontrolle", telefon: "+49 30 1234567", nachricht: "Bitte um Rückruf" }));
+    return { status: res.status, body: await res.json(), logs };
+  } finally {
+    globalThis.fetch = origFetch;
+    console.error = origErr;
+  }
+}
+
+function assertNoSensitiveData(logs) {
+  const all = logs.join("\n");
+  for (const s of ["test@example.com", "Test Person", "Teststr", "WEG Teststraße", "1234567", "Rückruf",
+    "dummy-mail-key-for-tests", "dummy-turnstile-secret-for-tests", "anfragen@elevoniq.de", "token"]) {
+    assert.ok(!all.includes(s), `Log enthaelt sensible Angabe: ${s}`);
+  }
+}
+
+test("Mailversand abgelehnt (z. B. 403 Invalid API key): 502 an den Browser, Status und Fehlerklasse im Log, keine PII", async () => {
+  const r = await runWithMailResult(() => new Response(JSON.stringify({
+    message: "Invalid API key for test@example.com", status: 403, errorCode: "?", errorClass: "NotAuthorized",
+    stack: "NotAuthorized: Invalid API key\n at validateEmailSendRequest (/app/src/x.js:1:1)",
+  }), { status: 403, headers: { "Content-Type": "application/json" } }));
+  assert.equal(r.status, 502);
+  assert.equal(r.body.error, "Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es per E-Mail.");
+  assert.equal(r.logs.length, 1);
+  assert.match(r.logs[0], /\[contact\] Mailversand abgelehnt/);
+  assert.match(r.logs[0], /"status":403/);
+  assert.match(r.logs[0], /"errorClass":"NotAuthorized"/);
+  assert.match(r.logs[0], /"produkt":"betriebskontrolle"/);
+  assert.doesNotMatch(r.logs[0], /stack|validateEmailSendRequest|message/);
+  assertNoSensitiveData(r.logs);
+});
+
+test("Mailversand mit Serverfehler ohne JSON: 502, Status im Log", async () => {
+  const r = await runWithMailResult(() => new Response("<html>Bad Gateway</html>", { status: 502 }));
+  assert.equal(r.status, 502);
+  assert.match(r.logs[0], /"status":502/);
+  assert.match(r.logs[0], /"body":"kein JSON"/);
+  assertNoSensitiveData(r.logs);
+});
+
+test("Mailversand nicht erreichbar oder Zeitueberschreitung: 502, nur Fehlertyp im Log", async () => {
+  const r = await runWithMailResult(() => { const e = new Error("timeout"); e.name = "TimeoutError"; throw e; });
+  assert.equal(r.status, 502);
+  assert.match(r.logs[0], /\[contact\] Mailversand nicht erreichbar/);
+  assert.match(r.logs[0], /"error":"TimeoutError"/);
+  assertNoSensitiveData(r.logs);
+});
+
+test("Zeitlimits des Mailversands bleiben unter dem 25-s-Limit von Edge Functions", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../api/contact.js", import.meta.url), "utf8");
+  const send = Number(src.match(/SEND_TIMEOUT_MS = (\d+)/)[1]);
+  const auto = Number(src.match(/AUTOREPLY_TIMEOUT_MS = (\d+)/)[1]);
+  assert.ok(send + auto <= 20000, `${send} + ${auto} ms`);
+  assert.doesNotMatch(src, /AbortSignal\.timeout\(30000\)/);
+});
