@@ -43,6 +43,16 @@ for (const byte of [0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20, 0x28, 0x29, 0x3C, 0x3E, 
   PDF_NAME_TERMINATOR[byte] = 1;
 }
 
+// hub-backend verlangt die E-Mail des Einreichenden im Header x-upload-email (Vorgabe Sha, 10.12.2026).
+// Bis zur E-Mail-Verifizierung (P0) stammt sie aus dem Formular; nur ASCII, kein Zeilenumbruch.
+const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+function normalizeEmail(value) {
+  const email = typeof value === 'string' ? value.trim() : '';
+  if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) return null;
+  return email;
+}
+
 function err(status, message) {
   return new Response(JSON.stringify({ error: message }), {
     status,
@@ -271,18 +281,43 @@ export default async function handler(request) {
     }
   }
 
+  // E-Mail ermitteln: aus mitgeschicktem userInfo (Frequenzumrichter) oder aus den Formularfeldern
+  let clientUserInfo = null;
+  if (upstreamData.get('userInfo')) {
+    try {
+      clientUserInfo = JSON.parse(upstreamData.get('userInfo'));
+    } catch {
+      return err(400, 'Ungültige Formulardaten.');
+    }
+    if (!clientUserInfo || typeof clientUserInfo !== 'object' || Array.isArray(clientUserInfo)) {
+      return err(400, 'Ungültige Formulardaten.');
+    }
+  }
+  const uploadEmail = normalizeEmail(
+    (clientUserInfo && clientUserInfo.email) || meta['sf_email'] || meta['email'] || ''
+  );
+  if (!uploadEmail) {
+    return err(400, 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
+  }
+  if (clientUserInfo) {
+    clientUserInfo.email = uploadEmail;
+    upstreamData.set('userInfo', JSON.stringify(clientUserInfo));
+  }
+
   if (!upstreamData.get('userInfo') && Object.keys(meta).length > 0) {
     const name = [
       meta['sf_vorname'] || meta['vorname'] || '',
       meta['sf_nachname'] || meta['nachname'] || '',
     ].filter(Boolean).join(' ');
     const userInfo = {
-      email: meta['sf_email'] || meta['email'] || '',
+      email: uploadEmail,
       name,
       ...meta,
       // Bleibt ein String (kommagetrennt), damit sich fuer den Hub bei Einzeluploads nichts aendert.
       ...(filesByKey['sf_pruefbericht_datei'] ? { sf_pruefbericht_dateiname: filesByKey['sf_pruefbericht_datei'].join(', ') } : {}),
     };
+    // Geprüfte Adresse gewinnt gegen ein gleichnamiges Formularfeld aus ...meta
+    userInfo.email = uploadEmail;
     upstreamData.set('userInfo', JSON.stringify(userInfo));
   }
 
@@ -292,7 +327,7 @@ export default async function handler(request) {
       `https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/${encodeURIComponent(queueType)}`,
       {
         method: 'POST',
-        headers: { 'x-api-key': apiKey },
+        headers: { 'x-api-key': apiKey, 'x-upload-email': uploadEmail },
         body: upstreamData,
       }
     );

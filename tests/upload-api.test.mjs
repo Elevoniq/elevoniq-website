@@ -77,7 +77,7 @@ function withMockedNetwork(run) {
         return new Response(JSON.stringify({ success: true }), { status: 200 });
       }
       if (target.startsWith(UPSTREAM_BASE)) {
-        upstreamCalls.push({ url: target, body: init.body });
+        upstreamCalls.push({ url: target, body: init.body, headers: new Headers(init.headers) });
         return new Response(JSON.stringify({ ok: true }), { status: 201 });
       }
       throw new Error(`Unerwarteter Netzaufruf im Test: ${target}`);
@@ -239,6 +239,7 @@ function uploadPdf(content) {
       { name: "sf_angebot_datei", filename: "dokument.pdf", type: "application/pdf", content },
       TURNSTILE_PART,
       { name: "queueType", value: "quotation" },
+      { name: "sf_email", value: "test@example.com" },
     ]),
   );
 }
@@ -410,3 +411,50 @@ for (const otherName of ["/JavaScripts", "/JavaScrip", "/javascript", "/JAVASCRI
     }),
   );
 }
+
+
+// ---- x-upload-email (hub-backend verlangt den Header, 10.12.2026) ----
+
+const pdfFile = { name: "sf_pruefbericht_datei", filename: "a.pdf", type: "application/pdf", content: PDF_BYTES };
+const prParts = (extra) => [TURNSTILE_PART, { name: "queueType", value: "assessment-report" }, pdfFile, ...extra];
+
+test("x-upload-email: E-Mail aus dem Formular geht als Header und in userInfo.email an den Hub", withMockedNetwork(async (calls) => {
+  const r = await handler(browserRequest(prParts([{ name: "sf_email", value: "  kunde@example.com " }])));
+  assert.equal(r.status, 201, await r.clone().text());
+  assert.equal(calls[0].headers.get("x-upload-email"), "kunde@example.com");
+  assert.equal(calls[0].headers.get("x-api-key"), "dummy-hub-key-for-tests");
+  assert.equal(JSON.parse(calls[0].body.get("userInfo")).email, "kunde@example.com");
+}));
+
+test("x-upload-email: Frequenzumrichter mit eigenem userInfo", withMockedNetwork(async (calls) => {
+  const r = await handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "other-documents" },
+    { name: "userInfo", value: JSON.stringify({ name: "Test", email: "fu@example.com", company: "X" }) }]));
+  assert.equal(r.status, 201, await r.clone().text());
+  assert.equal(calls[0].headers.get("x-upload-email"), "fu@example.com");
+  assert.equal(JSON.parse(calls[0].body.get("userInfo")).company, "X");
+}));
+
+test("x-upload-email: Formularfeld 'email' ueberschreibt die gepruefte Adresse nicht", withMockedNetwork(async (calls) => {
+  const r = await handler(browserRequest(prParts([{ name: "email", value: " a@example.com" }])));
+  assert.equal(r.status, 201, await r.clone().text());
+  assert.equal(JSON.parse(calls[0].body.get("userInfo")).email, "a@example.com");
+}));
+
+test("x-upload-email: fehlende oder ungueltige E-Mail wird abgelehnt, ohne Hub-Aufruf", withMockedNetwork(async (calls) => {
+  for (const bad of [null, "", "kein-at", "a@b", "a b@example.com", "x@example.com\r\nx-api-key: y", "müller@example.com"]) {
+    const parts = bad === null ? prParts([]) : prParts([{ name: "sf_email", value: bad }]);
+    const r = await handler(browserRequest(parts));
+    assert.equal(r.status, 400, `fuer ${JSON.stringify(bad)}`);
+  }
+  const r = await handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "other-documents" }, { name: "userInfo", value: "kein json" }]));
+  assert.equal(r.status, 400);
+  assert.equal(calls.length, 0);
+}));
+
+test("x-upload-email: Client-Header x-upload-email wird ignoriert", withMockedNetwork(async (calls) => {
+  const req = browserRequest(prParts([{ name: "sf_email", value: "echt@example.com" }]));
+  const h = { ...Object.fromEntries(req.headers), "x-upload-email": "fremd@example.com" };
+  const r = await handler(new Request(req.url, { method: "POST", headers: h, body: await req.arrayBuffer() }));
+  assert.equal(r.status, 201);
+  assert.equal(calls[0].headers.get("x-upload-email"), "echt@example.com");
+}));
