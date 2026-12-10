@@ -17,6 +17,8 @@
     return PRODUCTION_HOSTS.indexOf(String(hostname || '').toLowerCase()) !== -1;
   }
 
+  // Doppelt eingebundenes Skript nicht zweimal initialisieren
+  if (typeof window !== 'undefined' && window.ElevonIQBeforeAfter) return;
   // Fuer Tests (node:test) ohne DOM
   if (typeof window !== 'undefined') window.ElevonIQBeforeAfter = { isProductionHost: isProductionHost };
   if (typeof document === 'undefined') return;

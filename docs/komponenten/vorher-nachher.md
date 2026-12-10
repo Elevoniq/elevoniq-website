@@ -1,6 +1,6 @@
 # Komponente: Vorher-Nachher-Produktdemonstration (`eiq-ba`)
 
-Zeigt, wie ein Kundendokument (Prüfbericht, Wartungsvertrag, Angebot) im ELEVATOR HUB® zu einer strukturierten Auswertung wird. Erster Einsatz: `/einzelleistungen/pruefbericht-check/` (`#beispielergebnis`).
+Zeigt, wie ein Kundendokument (Prüfbericht, Wartungsvertrag, Angebot) im ELEVATOR HUB® zu einer strukturierten Auswertung wird. Erster Einsatz: `/einzelleistungen/pruefbericht-check/`. Bis zur Lieferung der echten HUB-Bilder ist der Bereich **nicht** auf der Seite; das fertige Markup liegt in `docs/komponenten/vorlagen/pruefbericht-check-vorher-nachher.html` (wird nicht ausgeliefert).
 
 - Styles: `assets/css/style.css`, Abschnitt „Komponente: Vorher-Nachher-Produktdemonstration“
 - Skript: `assets/js/before-after.js` (Vergrößerung, Produktionsschutz für Platzhalter)
@@ -65,6 +65,14 @@ Bis echte Bilder vorliegen, zeigt die Komponente gekennzeichnete Platzhalter (`d
 
 1. `npm run check:release` bricht ab, solange Platzhalter im Repository stehen (vor jedem Merge ausführen).
 2. Zusätzlich blendet `before-after.js` auf `elevoniq.de` eine Komponente mit Platzhaltern aus (Absicherung, falls doch gemergt).
+
+## Wieder einbauen (Prüfbericht-Check)
+
+1. Vorlage vor `<!-- KUNDENNUTZEN -->` einfügen, Platzhalter durch die Bildvorlage oben ersetzen.
+2. `before-after.js` einbinden.
+3. Hero-Link „Was Sie erhalten“ (`#nutzen`) wieder auf `#beispielergebnis` / „So sieht das Ergebnis aus“ stellen.
+4. Kundennutzen-Abschnitt kürzen (überschneidet sich mit den drei Nutzenargumenten).
+5. `npm run check:release`, `npm test`, `npm run test:e2e`.
 
 ## Weitere Einsätze
 

@@ -36,7 +36,9 @@ export function checkBeforeAfter(html) {
 }
 
 function main() {
-  const files = execSync("git ls-files '*.html'", { encoding: "utf8" }).split("\n").filter(Boolean);
+  const files = execSync("git ls-files '*.html'", { encoding: "utf8" }).split("\n").filter(Boolean)
+    // docs/ wird nicht ausgeliefert (.vercelignore); dort liegen Vorlagen mit Platzhaltern
+    .filter((f) => !f.startsWith("docs/"));
   let total = 0;
   for (const file of files) {
     const problems = checkBeforeAfter(readFileSync(file, "utf8"));
