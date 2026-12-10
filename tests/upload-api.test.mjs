@@ -500,3 +500,54 @@ test("andere Queues bleiben unverändert (Prüfbericht-Check)", withMockedNetwor
   assert.equal(info.widerrufsverzicht, "on");
   assert.ok(!("verbindlicheBeauftragung" in info));
 }));
+
+// ---- Bestellschalter FU_ORDERS_ENABLED (Frequenzumrichter) ----
+
+const completeOrder = () => ({
+  email: "kunde@example.com", leistung: "vor-ort-check", sf_beauftragung: "ja", sf_agb: "on", widerrufsverzicht: "on",
+  sf_vorname: "Erika", sf_nachname: "Test", sf_auftraggeber: "WEG Musterstrasse 1", sf_rechnungsanschrift: "Musterstrasse 1, Berlin",
+  sf_anlagenstandort: "Musterstrasse 1, Berlin",
+});
+async function sendFu(info) {
+  return handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "other-documents" }, { name: "userInfo", value: JSON.stringify(info) }]));
+}
+async function withOrders(value, run) {
+  const prev = process.env.FU_ORDERS_ENABLED;
+  if (value === undefined) delete process.env.FU_ORDERS_ENABLED; else process.env.FU_ORDERS_ENABLED = value;
+  try { await run(); } finally { if (prev === undefined) delete process.env.FU_ORDERS_ENABLED; else process.env.FU_ORDERS_ENABLED = prev; }
+}
+
+test("Bestellschalter aus (Standard): vollständige Bestellung wird trotzdem unverbindlich", withMockedNetwork(async (calls) => {
+  for (const v of [undefined, "false", "1", "TRUE"]) {
+    await withOrders(v, async () => {
+      const r = await sendFu(completeOrder());
+      assert.equal(r.status, 201);
+    });
+  }
+  for (const c of calls) {
+    const info = JSON.parse(c.body.get("userInfo"));
+    assert.equal(info.verbindlicheBeauftragung, false);
+    assert.ok(!("sf_beauftragung" in info) && !("sf_rechnungsanschrift" in info));
+  }
+}));
+
+test("Bestellschalter an: nur vollständige Bestellung wird verbindlich", withMockedNetwork(async (calls) => {
+  await withOrders("true", async () => {
+    await sendFu(completeOrder());
+    const incomplete = completeOrder(); delete incomplete.sf_rechnungsanschrift;
+    await sendFu(incomplete);
+    const noConsent = completeOrder(); noConsent.sf_beauftragung = "nein";
+    await sendFu(noConsent);
+    const freeService = completeOrder(); freeService.leistung = "express-angebot";
+    await sendFu(freeService);
+    const noSite = completeOrder(); delete noSite.sf_anlagenstandort;
+    await sendFu(noSite);
+    const checkNoSite = completeOrder(); checkNoSite.leistung = "angebot-gegenpruefen"; delete checkNoSite.sf_anlagenstandort;
+    await sendFu(checkNoSite);
+  });
+  const results = calls.map((c) => JSON.parse(c.body.get("userInfo")).verbindlicheBeauftragung);
+  assert.deepEqual(results, [true, false, false, false, false, true]);
+  const first = JSON.parse(calls[0].body.get("userInfo"));
+  assert.equal(first.anfrageart, "verbindliche Beauftragung");
+  assert.equal(first.sf_rechnungsanschrift, "Musterstrasse 1, Berlin");
+}));

@@ -58,27 +58,32 @@ test("Preise unverändert, kostenlos und kostenpflichtig klar getrennt", () => {
   assert.match(text, /Unterschied: Das kostenlose Alternativangebot/);
 });
 
-test("Formular: nur E-Mail und Anliegen Pflicht, keine Bestellerklärungen, Upload mit Angebot/Prüfbericht/Typenschild", () => {
+test("Formular: Bestellfunktion erhalten, aber per Schalter aus; ohne sie nur E-Mail und Anliegen Pflicht", () => {
   const form = main.slice(main.indexOf('<form id="frequenzumrichter-form"'), main.indexOf("</form>"));
-  const required = [...form.matchAll(/<(input|select|textarea)[^>]*\bname="([^"]+)"[^>]*\srequired(?=[\s>])/g)].map((m) => m[2]);
-  assert.deepEqual([...new Set(required)].sort(), ["sf_email", "sf_service"]);
-  // Hotfix 10.12.2026: keine verbindliche Beauftragung, keine Rechnungsdaten, keine AGB/Widerrufsverzicht
-  for (const n of ["sf_beauftragung", "sf_rechnungsanschrift", "sf_auftraggeber", "sf_anlagenstandort", "sf_agb", "widerrufsverzicht", "sf_widerruf"]) {
-    assert.doesNotMatch(form, new RegExp(`name="${n}"`), n);
+  assert.match(form, /<form id="frequenzumrichter-form" data-fu-orders="off"/, "Schalter steht auf aus");
+  assert.match(form, /<fieldset class="fu-order" id="fu-order-fields" hidden disabled>/);
+  const order = form.match(/<fieldset class="fu-order"[\s\S]*?<\/fieldset>/)[0];
+  for (const n of ["sf_auftraggeber", "sf_rechnungsanschrift", "sf_anlagenstandort", "sf_agb", "widerrufsverzicht", "sf_beauftragung"]) {
+    assert.match(order, new RegExp(`name="${n}"`), `${n} im Bestellblock erhalten`);
   }
-  assert.doesNotMatch(html, /Kostenpflichtig beauftragen|fu-order|data-fu-paid/);
-  assert.match(form, /Mit dem Absenden geben Sie keine Bestellung ab\./);
+  const free = form.replace(order, "");
+  for (const n of ["sf_auftraggeber", "sf_rechnungsanschrift", "sf_agb", "widerrufsverzicht", "sf_beauftragung"]) assert.doesNotMatch(free, new RegExp(`name="${n}"`), `${n} nur im Bestellblock`);
+  const required = [...free.matchAll(/<(input|select|textarea)[^>]*\bname="([^"]+)"[^>]*\srequired(?=[\s>])/g)].map((m) => m[2]);
+  assert.deepEqual([...new Set(required)].sort(), ["sf_email", "sf_service"]);
+  assert.equal((form.match(/data-fu-paid-required/g) || []).length, 2);
+  assert.match(form, /id="sf_firma" name="sf_firma" data-fu-paid-business-required/);
+  assert.match(form, /data-fu-when="orders-off">Mit dem Absenden geben Sie keine Bestellung ab\./);
   assert.match(form, /name="sf_telefon"/);
   assert.match(form, /name="sf_anlagenstatus"/);
   assert.match(form, /type="file" id="files" name="files" accept="\.pdf,\.jpg,\.jpeg,\.png" multiple/);
-  assert.match(form, /Angebot, Prüfbericht, Störungsmeldung oder Typenschildfoto/);
   assert.match(form, /data-eiq-turnstile/);
-  // API-Vertrag: bestehende Feldnamen und Optionswerte unveraendert
   for (const n of ["sf_service", "sf_vorname", "sf_nachname", "sf_firma", "sf_email", "sf_typennummer", "sf_hersteller", "sf_besteller_typ"]) assert.match(form, new RegExp(`name="${n}"`), n);
-  // Bruttopreise fuer Privatpersonen korrekt aus den unveraenderten Nettopreisen (19 % USt.)
   assert.ok(html.includes("gross: '1.176,91 €'") && html.includes("gross: '296,31 €'"));
   assert.equal(Math.round(989 * 119) / 100, 1176.91);
   assert.equal(Math.round(249 * 119) / 100, 296.31);
+  // Interesse an den konkreten Leistungen direkt aus den Preiskarten
+  assert.match(main, /data-fu-service="vor-ort-check">Vor-Ort-Check anfragen<\/a>/);
+  assert.match(main, /data-fu-service="angebot-gegenpruefen">Angebotsprüfung anfragen<\/a>/);
 });
 
 test("Tracking: Conversion nur nach 2xx, mit produkt=frequenzumrichter, ohne personenbezogene Daten", () => {
