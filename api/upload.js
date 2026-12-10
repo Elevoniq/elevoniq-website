@@ -7,8 +7,18 @@ const ALLOWED_ORIGINS = [
   'https://www.elevoniq.de',
 ];
 
-const MAX_FILE_SIZE = 9 * 1024 * 1024;
+// P0 (Anforderung Sha, Punkt 5): 4.000.000 Byte je Datei, wie auf den Formularseiten angegeben.
+const MAX_FILE_SIZE = 4_000_000;
 const MAX_FILES = 5;
+// Gesamtgroesse vor dem Parsen begrenzen (Vercel lehnt Funktionsanfragen ueber 4,5 MB ohnehin ab).
+const MAX_REQUEST_BYTES = 4_500_000;
+// Textfelder: Groesse je Feld nach Anforderung Sha (16 KiB). Die Anzahl ist bewusst hoeher als
+// Shas Zielwert (10), weil die bestehenden Formulare mehr Felder senden; Reduktion erst mit der
+// neuen Upload-Architektur (docs/sicherheit/p0-upload-architektur.md).
+const MAX_TEXT_FIELD_BYTES = 16 * 1024;
+const MAX_TEXT_FIELDS = 40;
+// Turnstile: Token muss fuer die Produktions-Domain ausgestellt sein.
+const TURNSTILE_HOSTNAMES = ['elevoniq.de', 'www.elevoniq.de'];
 
 // S-02: Allowlist — kein angreiferkontrollierter Wert darf in die Backend-URL interpoliert werden.
 // Werte entsprechen den drei Upload-Formularen (pruefbericht-check, angebotspruefung, frequenzumrichter).
@@ -111,7 +121,7 @@ function containsPdfJavaScript(bytes) {
 
 async function validateFile(file) {
   if (file.size > MAX_FILE_SIZE) {
-    return `Datei "${file.name}" überschreitet das Limit von 9 MB.`;
+    return `Datei "${file.name}" überschreitet das Limit von 4 MB.`;
   }
 
   const buffer = await file.arrayBuffer();
@@ -181,6 +191,15 @@ export default async function handler(request) {
     return err(429, 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.');
   }
 
+  // Gesamtgroesse pruefen, bevor der Body gelesen wird
+  const contentLength = Number(request.headers.get('content-length'));
+  if (!Number.isFinite(contentLength) || contentLength <= 0) {
+    return err(411, 'Anfrage konnte nicht verarbeitet werden.');
+  }
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return err(413, 'Die Dateien sind insgesamt zu groß.');
+  }
+
   const apiKey = process.env.HUB_API_KEY;
   if (!apiKey) {
     return err(500, 'Serverkonfiguration unvollständig.');
@@ -208,10 +227,12 @@ export default async function handler(request) {
     const tv = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret: turnstileSecret, response: turnstileToken }),
+      body: JSON.stringify({ secret: turnstileSecret, response: turnstileToken, remoteip: clientIp }),
     });
     const tvData = await tv.json();
-    turnstileOk = tvData.success === true;
+    // Abgelaufene oder bereits verwendete Tokens meldet Cloudflare mit success=false
+    // (timeout-or-duplicate). Zusaetzlich muss der Token fuer unsere Domain ausgestellt sein.
+    turnstileOk = tvData.success === true && TURNSTILE_HOSTNAMES.includes(tvData.hostname);
   } catch {
     return err(502, 'Sicherheitsverifikation konnte nicht geprüft werden. Bitte erneut versuchen.');
   }
@@ -230,9 +251,12 @@ export default async function handler(request) {
   const queueType = rawQueueType;
 
   const files = [];
+  let textFields = 0;
   for (const [, value] of formData.entries()) {
-    if (value instanceof File && !isEmptyFileEntry(value)) {
-      files.push(value);
+    if (value instanceof File) {
+      if (!isEmptyFileEntry(value)) files.push(value);
+    } else if (++textFields > MAX_TEXT_FIELDS || new TextEncoder().encode(value).length > MAX_TEXT_FIELD_BYTES) {
+      return err(400, 'Ungültige Formulardaten.');
     }
   }
 
@@ -300,9 +324,15 @@ export default async function handler(request) {
     return err(502, 'Weiterleitung an den Dokumenten-Service fehlgeschlagen.');
   }
 
-  const result = await upstream.text();
-  return new Response(result, {
-    status: upstream.status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  // Antwort des Backends nicht ungefiltert weitergeben (keine internen Fehlertexte im Browser).
+  if (upstream.ok) {
+    return new Response(JSON.stringify({ ok: true }), {
+      status: upstream.status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  console.error('[upload] Backend lehnt ab', JSON.stringify({ queueType, status: upstream.status }));
+  if (upstream.status === 413) return err(413, 'Die Dateien sind insgesamt zu groß.');
+  if (upstream.status === 429) return err(429, 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.');
+  return err(502, 'Der Dokumenten-Service hat die Anfrage nicht angenommen. Bitte später erneut versuchen.');
 }
