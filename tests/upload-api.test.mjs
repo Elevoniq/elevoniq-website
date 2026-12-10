@@ -58,6 +58,7 @@ function browserRequest(parts) {
       origin: "https://www.elevoniq.de",
       "x-forwarded-for": "203.0.113.10",
       "content-type": `multipart/form-data; boundary=${boundary}`,
+      "content-length": String(body.length),
     },
     body,
   });
@@ -74,11 +75,14 @@ function withMockedNetwork(run) {
     globalThis.fetch = async (url, init) => {
       const target = String(url);
       if (target === TURNSTILE_URL) {
-        return new Response(JSON.stringify({ success: true }), { status: 200 });
+        const sent = JSON.parse(init.body);
+        withMockedNetwork.lastTurnstile = sent;
+        return new Response(JSON.stringify(withMockedNetwork.turnstileReply || { success: true, hostname: "www.elevoniq.de" }), { status: 200 });
       }
       if (target.startsWith(UPSTREAM_BASE)) {
         upstreamCalls.push({ url: target, body: init.body });
-        return new Response(JSON.stringify({ ok: true }), { status: 201 });
+        const u = withMockedNetwork.upstreamReply;
+        return u ? new Response(u.body, { status: u.status }) : new Response(JSON.stringify({ ok: true }), { status: 201 });
       }
       throw new Error(`Unerwarteter Netzaufruf im Test: ${target}`);
     };
@@ -86,6 +90,8 @@ function withMockedNetwork(run) {
       await run(upstreamCalls);
     } finally {
       globalThis.fetch = originalFetch;
+      withMockedNetwork.turnstileReply = undefined;
+      withMockedNetwork.upstreamReply = undefined;
       if (originalEnv.hub === undefined) delete process.env.HUB_API_KEY;
       else process.env.HUB_API_KEY = originalEnv.hub;
       if (originalEnv.ts === undefined) delete process.env.TURNSTILE_SECRET_KEY;
@@ -378,7 +384,7 @@ test(
 test(
   "PDF-Filter: 4 MB Zufallsbytes mit %PDF-Header (fester Seed) gehen durch",
   withMockedNetwork(async (upstreamCalls) => {
-    const size = 4 * 1024 * 1024;
+    const size = 4_000_000; // genau am Limit je Datei
     const pdf = seededBytes(size, 20260929);
     pdf.set(Buffer.from("%PDF-1.7\n", "latin1"), 0);
     await assertAccepted(await uploadPdf(pdf), upstreamCalls);
@@ -410,3 +416,71 @@ for (const otherName of ["/JavaScripts", "/JavaScrip", "/javascript", "/JAVASCRI
     }),
   );
 }
+
+// ---- P0-Haertung (docs/sicherheit/p0-upload-architektur.md) ----
+
+const pdfPart = (n = "a.pdf", content = PDF_BYTES) => ({ name: "sf_pruefbericht_datei", filename: n, type: "application/pdf", content });
+const baseParts = () => [TURNSTILE_PART, { name: "queueType", value: "assessment-report" }, { name: "sf_email", value: "test@example.com" }];
+
+test("P0: Datei ueber 4.000.000 Byte wird abgelehnt", withMockedNetwork(async (calls) => {
+  const big = new Uint8Array(4_000_001); big.set([0x25, 0x50, 0x44, 0x46]);
+  const r = await handler(browserRequest([...baseParts(), pdfPart("gross.pdf", big)]));
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /4 MB/);
+  assert.equal(calls.length, 0);
+}));
+
+test("P0: Gesamtgroesse wird vor dem Parsen begrenzt (413), fehlende Laenge 411", withMockedNetwork(async (calls) => {
+  const req = browserRequest([...baseParts(), pdfPart()]);
+  const tooBig = new Request(req.url, { method: "POST", headers: { ...Object.fromEntries(req.headers), "content-length": "4500001" }, body: await req.arrayBuffer() });
+  assert.equal((await handler(tooBig)).status, 413);
+  const h = Object.fromEntries(req.headers); delete h["content-length"];
+  const noLen = new Request(req.url, { method: "POST", headers: h, body: PDF_BYTES });
+  assert.equal((await handler(noLen)).status, 411);
+  assert.equal(calls.length, 0);
+}));
+
+test("P0: zu grosses Textfeld wird abgelehnt", withMockedNetwork(async (calls) => {
+  const r = await handler(browserRequest([...baseParts(), { name: "sf_nachricht", value: "x".repeat(16 * 1024 + 1) }, pdfPart()]));
+  assert.equal(r.status, 400);
+  assert.equal(calls.length, 0);
+}));
+
+test("P0: zu viele Textfelder werden abgelehnt", withMockedNetwork(async (calls) => {
+  const many = Array.from({ length: 41 }, (_, i) => ({ name: `f${i}`, value: "x" }));
+  const r = await handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "assessment-report" }, ...many, pdfPart()]));
+  assert.equal(r.status, 400);
+  assert.equal(calls.length, 0);
+}));
+
+test("P0: Turnstile-Token fuer fremden Hostnamen oder wiederverwendet wird abgelehnt; remoteip wird mitgeschickt", withMockedNetwork(async (calls) => {
+  withMockedNetwork.turnstileReply = { success: true, hostname: "evil.example" };
+  assert.equal((await handler(browserRequest([...baseParts(), pdfPart()]))).status, 403);
+  assert.equal(withMockedNetwork.lastTurnstile.remoteip, "203.0.113.10");
+  withMockedNetwork.turnstileReply = { success: false, "error-codes": ["timeout-or-duplicate"] };
+  assert.equal((await handler(browserRequest([...baseParts(), pdfPart()]))).status, 403);
+  assert.equal(calls.length, 0);
+}));
+
+test("P0: Client-Header (x-api-key, Authorization, x-upload-email) werden nicht weitergegeben", withMockedNetwork(async () => {
+  const seen = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).startsWith(UPSTREAM_BASE)) seen.push(new Headers(init.headers)); return orig(url, init); };
+  const req = browserRequest([...baseParts(), pdfPart()]);
+  const h = { ...Object.fromEntries(req.headers), "x-api-key": "client-key", authorization: "Bearer x", "x-upload-email": "a@b.de" };
+  const r = await handler(new Request(req.url, { method: "POST", headers: h, body: await req.arrayBuffer() }));
+  globalThis.fetch = orig;
+  assert.equal(r.status, 201);
+  assert.equal(seen[0].get("x-api-key"), "dummy-hub-key-for-tests");
+  assert.equal(seen[0].get("authorization"), null);
+  assert.equal(seen[0].get("x-upload-email"), null);
+}));
+
+test("P0: Backend-Fehlertexte gelangen nicht in den Browser", withMockedNetwork(async () => {
+  withMockedNetwork.upstreamReply = { status: 500, body: JSON.stringify({ message: "TypeError at /srv/app.js:12 secret=abc" }) };
+  const r = await handler(browserRequest([...baseParts(), pdfPart()]));
+  assert.equal(r.status, 502);
+  assert.doesNotMatch(await r.text(), /TypeError|srv|secret/);
+  withMockedNetwork.upstreamReply = { status: 429, body: "{}" };
+  assert.equal((await handler(browserRequest([...baseParts(), pdfPart()]))).status, 429);
+}));
