@@ -151,7 +151,7 @@ test("Angebotspruefung and Frequenzumrichter state the real upload size limit", 
     "Expected the Angebotspruefung checklist and step copy to state max. 4 MB",
   );
   assert.ok(
-    fu.includes('<div class="form-hint">PDF, JPG oder PNG &middot; max. 4 MB gesamt &middot;'),
+    /<div class="form-hint"[^>]*>PDF, JPG oder PNG &middot; max\. 4 MB gesamt &middot;/.test(fu),
     "Expected the Frequenzumrichter attachment hint to state the shared 4 MB limit",
   );
 });

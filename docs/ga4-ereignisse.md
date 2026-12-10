@@ -11,6 +11,7 @@ Alle Ereignisse werden nur mit Analytics-Consent gesendet. Es werden keine perso
 |---|---|---|
 | `form_submit_kontakt` | Alle Seiten mit Anfrageformular (`assets/js/contact-form.js`); nur nach erfolgreicher Server-Antwort von `/api/contact`, genau einmal je Anfrage | `produkt` |
 | `form_submit_kontakt` | `/einzelleistungen/pruefbericht-check/`; erst nachdem `/api/upload` die Annahme durch hub-backend bestätigt hat (HTTP 2xx), genau einmal je Anfrage, danach `/danke/?produkt=pruefbericht-check` | `produkt` = `pruefbericht-check` |
+| `form_submit_kontakt` | `/einzelleistungen/frequenzumrichter/`; erst nachdem `/api/upload` die Annahme durch hub-backend bestätigt hat (HTTP 2xx), genau einmal je Anfrage, danach `/danke/?produkt=frequenzumrichter`. Leistungsauswahl und Dateien werden nicht übertragen | `produkt` = `frequenzumrichter` |
 | `pruefbericht_cta_click` | `/einzelleistungen/pruefbericht-check/`: Klick auf einen CTA mit `data-pb-cta` (Hero, Sticky-Leiste, Ablauf, Abschluss, Folgeleistungen) | `cta_position` |
 | `pruefbericht_upload_start` | `/einzelleistungen/pruefbericht-check/`: erste Dateiauswahl im Upload-Feld, höchstens einmal je Seitenaufruf | keine |
 | `smart_flap_lead_submit` | `/laufende-betreuung/smart-flap/`; zusätzlich zu `form_submit_kontakt`, nur nach erfolgreicher Übermittlung | `quelle`, `entry_point` (nur wenn `quelle = quick_check`) |
@@ -30,7 +31,7 @@ Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_
 
 | Parameter | Ereignisse | Werte |
 |---|---|---|
-| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `gefaehrdungsbeurteilung`, `modernisierung`, `pruefbericht-check`, `smart-flap`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
+| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `frequenzumrichter`, `gefaehrdungsbeurteilung`, `modernisierung`, `pruefbericht-check`, `smart-flap`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
 | `cta_position` | `pruefbericht_cta_click` | `hero`, `sticky`, `ablauf`, `abschluss`, `angebotspruefung`, `aufzugsmanagement`, `elevator-hub` |
 | `quelle` | `smart_flap_lead_submit` | `quick_check`, `formular` |
 | `entry_point` | `smart_flap_*` | `hero`, `calculator` |

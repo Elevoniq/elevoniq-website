@@ -2536,3 +2536,18 @@ button.eiq-ba__media:focus-visible { outline: 3px solid var(--color-teal-dark); 
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Frequenzumrichter-Seite */
+.fu-hero-kicker { font-size: 1.25rem; font-weight: 700; color: #FFFFFF; margin: -0.25rem 0 1rem; }
+.fu-sources { list-style: none; counter-reset: fu; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 2rem 0 1.5rem; padding: 0; }
+.fu-sources li { counter-increment: fu; background: #FFFFFF; border: 1px solid rgba(0,0,0,0.07); border-radius: 8px; padding: 20px; }
+.fu-sources li::before { content: counter(fu); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--color-navy); color: #FFFFFF; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+.fu-sources strong { display: block; color: var(--color-navy); margin-bottom: 4px; }
+.fu-sources span { font-size: 14px; color: var(--color-gray); }
+.fu-note { max-width: 760px; margin: 0 auto; }
+.fu-safety { max-width: 760px; margin: 1rem auto 0; font-size: 14px; color: var(--color-gray); }
+.fu-factors { margin: 1.5rem 0; padding-left: 1.2rem; line-height: 1.7; }
+.fu-factors li { margin-bottom: 0.5rem; }
+.fu-price-diff { max-width: 760px; margin: 1rem auto 0; font-size: 14px; color: var(--color-gray); text-align: center; }
+@media (max-width: 900px) { .fu-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .fu-sources { grid-template-columns: 1fr; } }
