@@ -2,7 +2,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"tests/**/*.test.mjs\"",
-    "test:e2e": "node --test --test-timeout=30000 \"tests/e2e/**/*.e2e.mjs\""
+    "test:e2e": "node --test --test-timeout=30000 \"tests/e2e/**/*.e2e.mjs\"",
+    "check:release": "node scripts/check-release.mjs"
   },
   "dependencies": {
     "@vercel/kv": "^1.0.0"

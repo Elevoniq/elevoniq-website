@@ -1,0 +1,63 @@
+<!-- Vorlage: Vorher-Nachher-Bereich fuer /einzelleistungen/pruefbericht-check/
+     Vor dem Kundennutzen-Abschnitt (<!-- KUNDENNUTZEN -->) einfuegen, sobald die echten HUB-Bilder vorliegen.
+     Platzhalter durch die Bildvorlage aus docs/komponenten/vorher-nachher.md ersetzen und
+     <script src="../../assets/js/before-after.js" defer></script> vor dem Sticky-Bar-Skript einbinden.
+     Danach `npm run check:release` ausfuehren. -->
+<!-- VORHER / NACHHER: Komponente eiq-ba (docs/komponenten/vorher-nachher.md) -->
+<section class="eiq-ba" id="beispielergebnis" aria-labelledby="hub-heading">
+  <div class="container">
+    <div class="eiq-ba__head">
+      <span class="section-eyebrow">Vom Dokument zur Auswertung</span>
+      <h2 class="section-title eiq-ba__title" id="hub-heading">Aus Ihrem Prüfbericht wird ein konkreter Maßnahmenplan.</h2>
+      <p class="eiq-ba__lead">Wir machen komplexe Prüfberichte verständlich und zeigen Ihnen im ELEVATOR HUB<sup>®</sup>, welche nächsten Schritte erforderlich sind.</p>
+    </div>
+    <div class="eiq-ba__stage">
+      <figure class="eiq-ba__panel eiq-ba__panel--before">
+        <span class="eiq-ba__label eiq-ba__label--before">Vorher</span>
+        <!-- Platzhalter bis zur Lieferung durch das HUB-Team; ersetzen durch <button class="eiq-ba__media" data-eiq-ba-full="…"><picture>…</picture></button> -->
+        <div class="eiq-ba__placeholder" data-eiq-ba-placeholder role="img" aria-label="Platzhalter: Original-Prüfbericht eines Demo-Aufzugs mit markierten Mängeln und Fristen">
+          <span class="eiq-ba__placeholder-tag">Platzhalter</span>
+          <span class="eiq-ba__placeholder-text">Original-Prüfbericht eines Demo-Aufzugs, relevante Mängel und Fristen markiert</span>
+        </div>
+        <figcaption class="eiq-ba__caption"><strong>Original-Prüfbericht</strong>Mängel, Einstufungen und Fristen in der Sprache der Prüfstelle, verteilt über mehrere Seiten.</figcaption>
+      </figure>
+      <div class="eiq-ba__bridge" aria-hidden="true">
+        <svg viewBox="0 0 120 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="10" width="30" height="40" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M11 20h16M11 27h16M11 34h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="eiq-ba__flow" d="M40 30h36" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M72 24l7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="84" y="12" width="32" height="24" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M94 44h12M100 36v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M90 20h12M90 26h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="eiq-ba__bridge-text">Auswertung im ELEVATOR HUB<sup>®</sup></span>
+      </div>
+      <figure class="eiq-ba__panel eiq-ba__panel--after">
+        <span class="eiq-ba__label eiq-ba__label--after">Nachher</span>
+        <div class="eiq-ba__placeholder" data-eiq-ba-placeholder role="img" aria-label="Platzhalter: Auswertung desselben Prüfberichts im ELEVATOR HUB">
+          <span class="eiq-ba__placeholder-tag">Platzhalter</span>
+          <span class="eiq-ba__placeholder-text">Echte Auswertung desselben Prüfberichts im ELEVATOR HUB<sup>®</sup>: Mängel, Fristen und verfügbare nächste Schritte</span>
+        </div>
+        <figcaption class="eiq-ba__caption"><strong>Auswertung im ELEVATOR HUB<sup>®</sup></strong>Derselbe Prüfbericht, strukturiert nach Mängeln, Fristen und nächsten Schritten.</figcaption>
+      </figure>
+    </div>
+    <ul class="eiq-ba__benefits">
+      <li class="eiq-ba__benefit">
+        <h3>Mängel verstehen</h3>
+        <p>Jeder dokumentierte Mangel in verständlicher Sprache, mit der Einstufung der Prüfstelle.</p>
+      </li>
+      <li class="eiq-ba__benefit">
+        <h3>Fristen erkennen</h3>
+        <p>Die Fristen aus dem Prüfbericht übersichtlich zusammengestellt, statt verteilt über das Dokument.</p>
+      </li>
+      <li class="eiq-ba__benefit">
+        <h3>Maßnahmen planen</h3>
+        <p>Empfohlene nächste Schritte und die passenden Leistungen von ELEVONIQ, direkt im ELEVATOR HUB<sup>®</sup>.</p>
+      </li>
+    </ul>
+    <div class="eiq-ba__cta">
+      <a href="#pruefbericht-formular" class="btn-primary" data-pb-cta="vorher-nachher">Eigenen Prüfbericht kostenlos auswerten</a>
+    </div>
+  </div>
+</section>

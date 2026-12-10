@@ -10,6 +10,9 @@ Alle Ereignisse werden nur mit Analytics-Consent gesendet. Es werden keine perso
 | Ereignis | Seite / Auslöser | Parameter |
 |---|---|---|
 | `form_submit_kontakt` | Alle Seiten mit Anfrageformular (`assets/js/contact-form.js`); nur nach erfolgreicher Server-Antwort von `/api/contact`, genau einmal je Anfrage | `produkt` |
+| `form_submit_kontakt` | `/einzelleistungen/pruefbericht-check/`; erst nachdem `/api/upload` die Annahme durch hub-backend bestätigt hat (HTTP 2xx), genau einmal je Anfrage, danach `/danke/?produkt=pruefbericht-check` | `produkt` = `pruefbericht-check` |
+| `pruefbericht_cta_click` | `/einzelleistungen/pruefbericht-check/`: Klick auf einen CTA mit `data-pb-cta` (Hero, Sticky-Leiste, Ablauf, Abschluss, Folgeleistungen) | `cta_position` |
+| `pruefbericht_upload_start` | `/einzelleistungen/pruefbericht-check/`: erste Dateiauswahl im Upload-Feld, höchstens einmal je Seitenaufruf | keine |
 | `smart_flap_lead_submit` | `/laufende-betreuung/smart-flap/`; zusätzlich zu `form_submit_kontakt`, nur nach erfolgreicher Übermittlung | `quelle`, `entry_point` (nur wenn `quelle = quick_check`) |
 | `smart_flap_check_start` | SMART FLAP Quick Check gestartet (höchstens einmal je Seitenaufruf) | `entry_point` |
 | `smart_flap_check_complete` | Quick Check abgeschlossen | `gebaeudetyp`, `nutzung`, `aufzuege`, `entry_point` |
@@ -27,7 +30,8 @@ Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_
 
 | Parameter | Ereignisse | Werte |
 |---|---|---|
-| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `gefaehrdungsbeurteilung`, `modernisierung`, `smart-flap`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
+| `produkt` | `form_submit_kontakt` | `all-inclusive`, `betriebskontrolle`, `gefaehrdungsbeurteilung`, `modernisierung`, `pruefbericht-check`, `smart-flap`, `wartungsvertrag-ausschreiben`, `zustandsbericht` |
+| `cta_position` | `pruefbericht_cta_click` | `hero`, `sticky`, `ablauf`, `abschluss`, `angebotspruefung`, `aufzugsmanagement`, `elevator-hub` |
 | `quelle` | `smart_flap_lead_submit` | `quick_check`, `formular` |
 | `entry_point` | `smart_flap_*` | `hero`, `calculator` |
 | `gebaeudetyp` | `smart_flap_check_complete`, `smart_flap_result_cta_click` | `wohnen`, `buero`, `hotel`, `klinik`, `handel`, `sonstige`, `k_a` |
@@ -47,3 +51,13 @@ Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_
 4. **Datenstream:** Domain `elevoniq.de` und `www.elevoniq.de` gelten als eigene Domain (Einstellungen für Tag → Domains konfigurieren), falls beide erreichbar sind; unerwünschte Verweise (`challenges.cloudflare.com`, `outlook.office.com`) prüfen.
 5. **Datenaufbewahrung:** auf 14 Monate stellen, falls gewünscht (Standard 2 Monate).
 6. Die bisherige Property `G-RPSDHVCT33` bleibt bestehen; sie erhält nach dem Deployment keine Daten mehr von der Website.
+
+## Künftige systemübergreifende Messpunkte (Prüfbericht-Check)
+
+Noch nicht umgesetzt, abhängig von ELEVATOR HUB und Salesforce:
+
+- HUB-Aktivierung: erste Anmeldung im ELEVATOR HUB nach einem Website-Upload
+- Abruf der Auswertung im HUB (Ansicht oder PDF-Download)
+- Beauftragung einer Folgeleistung aus dem HUB (Abgleich 148 €, Angebote einholen 249 €)
+
+Voraussetzung ist eine serverseitig erzeugte Anfrage-ID, die Website (GA4, ohne personenbezogene Daten), HUB und Salesforce gemeinsam nutzen.
