@@ -1,0 +1,52 @@
+<!-- Vorlage: Vorher-Nachher-Bereich fuer /einzelleistungen/frequenzumrichter/
+     Komponente eiq-ba (docs/komponenten/vorher-nachher.md). Noch NICHT auf der Seite.
+     Grundlage: interner Angebotsvergleich vom 21.05.2026 (vertraulich). Tatsaechliche Betraege und
+     Inhalte erst nach ausdruecklicher Freigabe einsetzen, anonymisiert. Keine fiktiven oder
+     unbelegten Einsparungen.
+     Einfuegen vor <!-- 3-SCHRITTE-PROZESS -->, before-after.js einbinden, Platzhalter durch Bilder
+     ersetzen, `npm run check:release` ausfuehren. -->
+<section class="eiq-ba" id="beispielvergleich" aria-labelledby="ba-fu-heading">
+  <div class="container">
+    <div class="eiq-ba__head">
+      <span class="section-eyebrow">Praxisbeispiel</span>
+      <h2 class="eiq-ba__title" id="ba-fu-heading">Aus einem teuren Reparaturangebot werden konkrete Alternativen.</h2>
+      <p class="eiq-ba__lead">Ein anonymisierter Fall aus der Praxis: das ursprüngliche Angebot und der unabhängige Vergleich aus Sicht des Betreibers, mit den technischen und kaufmännischen Punkten, die vor einer Entscheidung zu klären waren.</p>
+    </div>
+    <div class="eiq-ba__stage">
+      <figure class="eiq-ba__panel eiq-ba__panel--before">
+        <span class="eiq-ba__label eiq-ba__label--before">Vorher</span>
+        <div class="eiq-ba__placeholder" data-eiq-ba-placeholder role="img" aria-label="Platzhalter: bestehendes Angebot der Wartungsfirma mit Preis, Lieferzeit und Leistungsumfang, anonymisiert">
+          <span class="eiq-ba__placeholder-tag">Platzhalter</span>
+          <span class="eiq-ba__placeholder-text">Bestehendes Angebot: Preis, Lieferzeit, Leistungsumfang (anonymisiert)</span>
+        </div>
+        <figcaption class="eiq-ba__caption"><strong>Bestehendes Angebot</strong>Preis, Lieferzeit und Leistungsumfang aus dem Angebot der Wartungsfirma.</figcaption>
+      </figure>
+      <div class="eiq-ba__bridge" aria-hidden="true">
+        <svg viewBox="0 0 120 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="10" width="30" height="40" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M11 20h16M11 27h16M11 34h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="eiq-ba__flow" d="M40 30h36" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M72 24l7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="86" y="12" width="30" height="36" rx="3" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <span class="eiq-ba__bridge-text">Unabhängiger Vergleich</span>
+      </div>
+      <figure class="eiq-ba__panel eiq-ba__panel--after">
+        <span class="eiq-ba__label eiq-ba__label--after">Nachher</span>
+        <div class="eiq-ba__placeholder" data-eiq-ba-placeholder role="img" aria-label="Platzhalter: Vergleich zweier Angebote mit Gesamtpreis, Lieferzeit, Leistungsumfang, technischer Eignung sowie Vertrags- und Zahlungsbedingungen und den offenen Klärungspunkten">
+          <span class="eiq-ba__placeholder-tag">Platzhalter</span>
+          <span class="eiq-ba__placeholder-text">Vergleich: zweites Angebot, Gesamtpreis, Lieferzeit, Umfang, technische Eignung, Konditionen, Klärungspunkte (Inhalte nach Freigabe)</span>
+        </div>
+        <figcaption class="eiq-ba__caption"><strong>Unabhängiger Vergleich aus Betreibersicht</strong>Beide Angebote nebeneinander, mit technischen und kaufmännischen Klärungspunkten.</figcaption>
+      </figure>
+    </div>
+    <ul class="eiq-ba__benefits">
+      <li class="eiq-ba__benefit"><h3>Gesamtpreis und Lieferzeit</h3><p>Was die Lösung insgesamt kostet und wann sie verfügbar ist.</p></li>
+      <li class="eiq-ba__benefit"><h3>Umfang und technische Eignung</h3><p>Was enthalten ist und ob es zu Ihrer Anlage passt.</p></li>
+      <li class="eiq-ba__benefit"><h3>Vertrags- und Zahlungsbedingungen</h3><p>Garantie, Anzahlung und weitere Konditionen im Vergleich.</p></li>
+    </ul>
+    <div class="eiq-ba__cta">
+      <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
+    </div>
+  </div>
+</section>

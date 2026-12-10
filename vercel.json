@@ -79,6 +79,11 @@
       "source": "/datenschutzerklaerung{/}?",
       "destination": "/datenschutz/",
       "permanent": true
+    },
+    {
+      "source": "/wissen/frequenzumrichter{/}?",
+      "destination": "/einzelleistungen/frequenzumrichter/",
+      "permanent": true
     }
   ],
   "rewrites": [
