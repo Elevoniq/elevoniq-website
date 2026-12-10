@@ -204,3 +204,90 @@ test("mobil (375 px): kein seitliches Scrollen", async () => {
   assert.ok(overflow <= 0, `seitlicher Ueberlauf ${overflow}px`);
   await context.close();
 });
+
+// ---- Vorher-Nachher-Komponente (eiq-ba) ----
+
+// Kleines synthetisches Bild (SVG als data-URI), keine Datei im Repository
+const DEMO_IMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect width="1600" height="1200" fill="#F4F7F6"/><text x="80" y="160" font-size="96">Synthetisches Testbild</text></svg>');
+const REAL_MEDIA = `<button type="button" class="eiq-ba__media" data-eiq-ba-full="${DEMO_IMG}" data-eiq-ba-title="Testbild Nachher"><img src="${DEMO_IMG}" width="1600" height="1200" alt="Synthetisches Testbild" loading="lazy" decoding="async"><span class="eiq-ba__zoom-hint" aria-hidden="true">Vergrößern</span></button>`;
+
+// Seite mit ersetzten Platzhaltern (simuliert den Zustand nach Lieferung der echten Bilder)
+async function pageWithImages(context) {
+  const raw = fs.readFileSync(path.join(root, "einzelleistungen/pruefbericht-check/index.html"), "utf8");
+  const html = raw.replace(/<div class="eiq-ba__placeholder"[^>]*>[\s\S]*?<\/div>/g, REAL_MEDIA);
+  await context.route(baseUrl + PAGE, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+}
+
+async function panelBoxes(width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  await context.route("**/*", (route) => (["127.0.0.1", ""].includes(new URL(route.request().url()).hostname) || route.request().url().startsWith("data:") ? route.continue() : route.abort()));
+  const page = await context.newPage();
+  await page.goto(baseUrl + PAGE, { waitUntil: "load" });
+  const b = await page.locator(".eiq-ba__panel--before").boundingBox();
+  const a = await page.locator(".eiq-ba__panel--after").boundingBox();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await context.close();
+  return { b, a, overflow };
+}
+
+test("Vorher/Nachher: Desktop nebeneinander, mobil untereinander, ohne Ueberlauf", async () => {
+  const d = await panelBoxes(1280);
+  assert.ok(Math.abs(d.b.y - d.a.y) < 4, "Desktop: gleiche Hoehe");
+  assert.ok(d.a.x > d.b.x + d.b.width, "Desktop: Nachher rechts von Vorher");
+  const m = await panelBoxes(375);
+  assert.ok(m.a.y >= m.b.y + m.b.height, "mobil: Nachher unter Vorher");
+  assert.ok(m.overflow <= 0, `mobil: seitlicher Ueberlauf ${m.overflow}px`);
+});
+
+test("Vorher/Nachher: CTA fuehrt zum Upload-Formular und meldet cta_position", async () => {
+  const s = await session();
+  await s.page.click('.eiq-ba [data-pb-cta="vorher-nachher"]');
+  await s.page.waitForTimeout(400);
+  assert.match(s.page.url(), /#pruefbericht-formular$/);
+  const ev = (await s.all()).filter((e) => e.name === "pruefbericht_cta_click");
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].params.cta_position, "vorher-nachher");
+  assert.equal(s.uploads.length, 0, "kein Upload durch den CTA");
+  await s.context.close();
+});
+
+test("Vorher/Nachher: Bild vergroessern, mit Esc und Schliessen-Knopf schliessen", async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+  await context.route("**/*", (route) => (new URL(route.request().url()).host === new URL(baseUrl).host || route.request().url().startsWith("data:") ? route.continue() : route.abort()));
+  await pageWithImages(context);
+  const page = await context.newPage();
+  await page.goto(baseUrl + PAGE, { waitUntil: "load" });
+  assert.equal(await page.locator("[data-eiq-ba-placeholder]").count(), 0);
+  const trigger = page.locator(".eiq-ba__panel--after .eiq-ba__media");
+  await trigger.click();
+  const dlg = page.locator("dialog.eiq-ba-dialog");
+  assert.equal(await dlg.evaluate((d) => d.open), true);
+  assert.equal(await dlg.locator(".eiq-ba-dialog__title").textContent(), "Testbild Nachher");
+  await page.keyboard.press("Escape");
+  assert.equal(await dlg.evaluate((d) => d.open), false);
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains("eiq-ba__media")), true, "Fokus zurueck am Bild");
+  await page.locator(".eiq-ba__panel--before .eiq-ba__media").click();
+  await page.click(".eiq-ba-dialog__close");
+  assert.equal(await dlg.evaluate((d) => d.open), false);
+  await context.close();
+});
+
+test("Vorher/Nachher: auf elevoniq.de werden Platzhalter nicht angezeigt", async () => {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  await context.route("**/*", (route) => {
+    const u = new URL(route.request().url());
+    if (u.hostname === "elevoniq.de") {
+      let file = path.join(root, decodeURIComponent(u.pathname));
+      try {
+        if (fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+        return route.fulfill({ status: 200, contentType: MIME[path.extname(file)] || "application/octet-stream", body: fs.readFileSync(file) });
+      } catch { return route.fulfill({ status: 404, body: "" }); }
+    }
+    return route.abort();
+  });
+  const page = await context.newPage();
+  await page.goto("https://elevoniq.de" + PAGE, { waitUntil: "load" });
+  assert.equal(await page.locator("#beispielergebnis").isVisible(), false);
+  assert.equal(await page.locator("#pruefbericht-formular").isVisible(), true, "Formular bleibt sichtbar");
+  await context.close();
+});

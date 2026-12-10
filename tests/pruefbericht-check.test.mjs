@@ -34,7 +34,17 @@ test("Aufbau: Hero, Vorher/Nachher, Nutzen, Ablauf, Formular, Folgeleistungen, F
 });
 
 test("Vorher/Nachher: klar gekennzeichnete Platzhalter, keine nachgebaute HUB-Ansicht", () => {
-  assert.equal((main.match(/class="pb-shot__tag">Platzhalter</g) || []).length, 2);
+  const ba = main.slice(main.indexOf('<section class="eiq-ba"'), main.indexOf("</section>", main.indexOf('<section class="eiq-ba"')));
+  assert.ok(ba.length > 100, "Komponente eiq-ba vorhanden");
+  assert.equal((ba.match(/data-eiq-ba-placeholder/g) || []).length, 2);
+  assert.equal((ba.match(/class="eiq-ba__placeholder-tag">Platzhalter</g) || []).length, 2);
+  assert.match(ba, /Aus Ihrem Prüfbericht wird ein konkreter Maßnahmenplan\./);
+  assert.match(ba, /Wir machen komplexe Prüfberichte verständlich und zeigen Ihnen im ELEVATOR HUB/);
+  assert.match(ba, />Vorher</);
+  assert.match(ba, />Nachher</);
+  for (const b of ["Mängel verstehen", "Fristen erkennen", "Maßnahmen planen"]) assert.ok(ba.includes(b), b);
+  assert.match(ba, /<a href="#pruefbericht-formular" class="btn-primary" data-pb-cta="vorher-nachher">Eigenen Prüfbericht kostenlos auswerten<\/a>/);
+  assert.ok(html.includes('<script src="../../assets/js/before-after.js" defer></script>'));
   assert.ok(!main.includes("hub-action"), "keine nachgebauten HUB-Funktionen");
   assert.ok(!main.includes("Musterstraße"), "keine Beispielansicht mit erfundenen Daten");
 });

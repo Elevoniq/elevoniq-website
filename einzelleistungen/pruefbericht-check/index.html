@@ -208,17 +208,6 @@
     .pb-hero-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;}
     .pb-hero-list li{position:relative;padding-left:24px;font-size:.95rem;line-height:1.5;color:var(--color-dark);}
     .pb-hero-list li::before{content:"";position:absolute;left:0;top:6px;width:13px;height:10px;background:url("data:image/svg+xml,%3Csvg width='13' height='10' viewBox='0 0 13 10' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 5L4.5 8.5L12 1' stroke='%233D7E79' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center;}
-    .pb-compare{display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:start;margin-top:40px;}
-    .pb-compare__item{margin:0;display:flex;flex-direction:column;gap:14px;}
-    .pb-compare__item figcaption{font-size:.92rem;line-height:1.6;color:var(--color-gray);}
-    .pb-compare__item figcaption strong{display:block;color:var(--color-dark);font-size:1rem;margin-bottom:2px;}
-    .pb-compare__arrow{font-size:2rem;color:var(--color-teal-dark);font-weight:700;align-self:start;margin-top:clamp(80px,14vw,160px);}
-    .pb-shot{position:relative;aspect-ratio:16/10;border-radius:16px;border:2px dashed #B9C7C5;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;}
-    .pb-shot--doc{background:#fff;}
-    .pb-shot--hub{background:#EAF4F3;border-color:#8FC3BF;}
-    .pb-shot__tag{position:absolute;top:12px;left:12px;font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;background:#1E2761;color:#fff;padding:4px 10px;border-radius:999px;}
-    .pb-shot__label{font-size:.95rem;font-weight:600;color:var(--color-gray);max-width:300px;}
-    @media(max-width:860px){.pb-compare{grid-template-columns:1fr;}.pb-compare__arrow{transform:rotate(90deg);justify-self:center;margin-top:0;}}
     .steps-grid--4{grid-template-columns:repeat(4,1fr);}
     @media(max-width:980px){.steps-grid--4{grid-template-columns:repeat(2,1fr);row-gap:28px;}.steps-grid--4::before{display:none;}}
     @media(max-width:720px){.steps-grid--4{grid-template-columns:1fr;}}
@@ -417,30 +406,61 @@
   </div>
 </section>
 
-<!-- VORHER / NACHHER -->
-<section class="section" style="background:var(--color-bg-subtle);" id="beispielergebnis" aria-labelledby="hub-heading">
+<!-- VORHER / NACHHER: Komponente eiq-ba (docs/komponenten/vorher-nachher.md) -->
+<section class="eiq-ba" id="beispielergebnis" aria-labelledby="hub-heading">
   <div class="container">
-    <div style="text-align:center;max-width:760px;margin:0 auto;">
-      <span class="section-eyebrow">Vom Dokument zur Übersicht</span>
-      <h2 class="section-title" id="hub-heading">Aus dem Prüfbericht wird eine strukturierte Auswertung</h2>
-      <p style="font-size:1.05rem;line-height:1.74;color:var(--color-gray);margin-top:14px;">Links der Prüfbericht, wie er von der Prüfstelle kommt. Rechts die Auswertung im ELEVATOR HUB<sup>®</sup>, Ihrem persönlichen Online-Bereich bei ELEVONIQ.</p>
+    <div class="eiq-ba__head">
+      <span class="section-eyebrow">Vom Dokument zur Auswertung</span>
+      <h2 class="section-title eiq-ba__title" id="hub-heading">Aus Ihrem Prüfbericht wird ein konkreter Maßnahmenplan.</h2>
+      <p class="eiq-ba__lead">Wir machen komplexe Prüfberichte verständlich und zeigen Ihnen im ELEVATOR HUB<sup>®</sup>, welche nächsten Schritte erforderlich sind.</p>
     </div>
-    <div class="pb-compare">
-      <figure class="pb-compare__item">
-        <div class="pb-shot pb-shot--doc" role="img" aria-label="Platzhalter: anonymisierte Seite eines Original-Prüfberichts">
-          <span class="pb-shot__tag">Platzhalter</span>
-          <span class="pb-shot__label">Anonymisierte Seite eines Original-Prüfberichts</span>
+    <div class="eiq-ba__stage">
+      <figure class="eiq-ba__panel eiq-ba__panel--before">
+        <span class="eiq-ba__label eiq-ba__label--before">Vorher</span>
+        <!-- Platzhalter bis zur Lieferung durch das HUB-Team; ersetzen durch <button class="eiq-ba__media" data-eiq-ba-full="…"><picture>…</picture></button> -->
+        <div class="eiq-ba__placeholder" data-eiq-ba-placeholder role="img" aria-label="Platzhalter: Original-Prüfbericht eines Demo-Aufzugs mit markierten Mängeln und Fristen">
+          <span class="eiq-ba__placeholder-tag">Platzhalter</span>
+          <span class="eiq-ba__placeholder-text">Original-Prüfbericht eines Demo-Aufzugs, relevante Mängel und Fristen markiert</span>
         </div>
-        <figcaption><strong>Original-Prüfbericht</strong>Mängel, Einstufungen und Fristen in der Sprache der Prüfstelle.</figcaption>
+        <figcaption class="eiq-ba__caption"><strong>Original-Prüfbericht</strong>Mängel, Einstufungen und Fristen in der Sprache der Prüfstelle, verteilt über mehrere Seiten.</figcaption>
       </figure>
-      <div class="pb-compare__arrow" aria-hidden="true">→</div>
-      <figure class="pb-compare__item">
-        <div class="pb-shot pb-shot--hub" role="img" aria-label="Platzhalter: anonymisierter Screenshot der Auswertung im ELEVATOR HUB">
-          <span class="pb-shot__tag">Platzhalter</span>
-          <span class="pb-shot__label">Anonymisierter Screenshot der Auswertung im ELEVATOR HUB<sup>®</sup></span>
+      <div class="eiq-ba__bridge" aria-hidden="true">
+        <svg viewBox="0 0 120 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="4" y="10" width="30" height="40" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M11 20h16M11 27h16M11 34h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path class="eiq-ba__flow" d="M40 30h36" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M72 24l7 6-7 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="84" y="12" width="32" height="24" rx="3" stroke="currentColor" stroke-width="2"/>
+          <path d="M94 44h12M100 36v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M90 20h12M90 26h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="eiq-ba__bridge-text">Auswertung im ELEVATOR HUB<sup>®</sup></span>
+      </div>
+      <figure class="eiq-ba__panel eiq-ba__panel--after">
+        <span class="eiq-ba__label eiq-ba__label--after">Nachher</span>
+        <div class="eiq-ba__placeholder" data-eiq-ba-placeholder role="img" aria-label="Platzhalter: Auswertung desselben Prüfberichts im ELEVATOR HUB">
+          <span class="eiq-ba__placeholder-tag">Platzhalter</span>
+          <span class="eiq-ba__placeholder-text">Echte Auswertung desselben Prüfberichts im ELEVATOR HUB<sup>®</sup>: Mängel, Fristen und verfügbare nächste Schritte</span>
         </div>
-        <figcaption><strong>Auswertung im ELEVATOR HUB<sup>®</sup></strong>Dieselben Inhalte strukturiert und verständlich aufbereitet, online und als PDF.</figcaption>
+        <figcaption class="eiq-ba__caption"><strong>Auswertung im ELEVATOR HUB<sup>®</sup></strong>Derselbe Prüfbericht, strukturiert nach Mängeln, Fristen und nächsten Schritten.</figcaption>
       </figure>
+    </div>
+    <ul class="eiq-ba__benefits">
+      <li class="eiq-ba__benefit">
+        <h3>Mängel verstehen</h3>
+        <p>Jeder dokumentierte Mangel in verständlicher Sprache, mit der Einstufung der Prüfstelle.</p>
+      </li>
+      <li class="eiq-ba__benefit">
+        <h3>Fristen erkennen</h3>
+        <p>Die Fristen aus dem Prüfbericht übersichtlich zusammengestellt, statt verteilt über das Dokument.</p>
+      </li>
+      <li class="eiq-ba__benefit">
+        <h3>Maßnahmen planen</h3>
+        <p>Empfohlene nächste Schritte und die passenden Leistungen von ELEVONIQ, direkt im ELEVATOR HUB<sup>®</sup>.</p>
+      </li>
+    </ul>
+    <div class="eiq-ba__cta">
+      <a href="#pruefbericht-formular" class="btn-primary" data-pb-cta="vorher-nachher">Eigenen Prüfbericht kostenlos auswerten</a>
     </div>
   </div>
 </section>
@@ -748,6 +768,7 @@
   </div>
 </section>
 
+<script src="../../assets/js/before-after.js" defer></script>
 <script>
 /* Sticky bar */
 (function(){
