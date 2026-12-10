@@ -52,7 +52,7 @@ test("Frequenzumrichter: userInfo enthÃ¤lt alle Formularangaben, bisherige SchlÃ
   await page.goto(baseUrl + "/einzelleistungen/frequenzumrichter/", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(200);
   await page.evaluate(() => document.getElementById("cookie-decline")?.click());
-  await page.selectOption("#sf_service", { index: 1 });
+  await page.selectOption("#sf_service", "express-angebot");
   await page.fill("#sf_vorname", "Max");
   await page.fill("#sf_nachname", "Test");
   await page.fill("#sf_firma", "Test GmbH");

@@ -33,21 +33,15 @@ CTR-Hebel bei Top-3-Positionen: Title und Meta sprechen jetzt das Problem (defek
 
 Erhalten: Canonical, Breadcrumb, Herstellerbegriffe (Danfoss, Yaskawa, Siemens, Vacon), Modellbeispiele (CIMR-G7A, FC302), interne Links. Neu: FAQPage-Schema aus den sichtbaren FAQ, 301 statt Meta-Refresh für `/wissen/frequenzumrichter/`.
 
-## 3. Wettbewerbsanalyse
+## 3. Wettbewerbsanalyse und Positionierung
 
-**Nicht durchgeführt:** Für eine belastbare Analyse sind Live-Recherchen nötig; Websuche ist in dieser Umgebung nicht freigeschaltet. Um keine erfundenen Ergebnisse zu liefern, hier die Prüfliste für eine manuelle oder spätere Analyse (je Anbieter: Aussage, Beleg, Quelle, Datum):
+Grundlage: Wettbewerbsrecherche von ElevonIQ (Rückmeldung 10.12.2026). Eine eigene Live-Recherche war hier nicht möglich (keine Websuche).
 
-| Aspekt | Leitfrage |
-|---|---|
-| Express-Reparatur | Welche Reparaturzeiten werden genannt, mit welchen Bedingungen? |
-| Austauschgeräte | Eigene Aufbereitung oder Handel? Welche Hersteller? |
-| Lagerverfügbarkeit | Wird Bestand angezeigt oder nur behauptet? |
-| Lieferzeit | Konkrete Zusagen oder „in der Regel“? |
-| Garantie | Dauer, Bedingungen, Einbau durch wen? |
-| Geräteidentifikation | Typenschild Pflicht? Alternativen (Angebot, Prüfbericht)? |
-| Preis und Angebotsprozess | Preise online? Kostenloses Angebot? Formular oder Telefon? |
+- Anbieter wie **FLP** und **RDS** bieten bereits schnelle Reparaturen, Generalüberholungen und Austauschgeräte an. Schnelligkeit und Generalüberholung allein differenzieren deshalb nicht.
+- **Differenzierung ElevonIQ:** unabhängiger Vergleich aus Betreibersicht nach Gesamtpreis, Lieferzeit, Leistungsumfang, technischer Eignung sowie Vertrags- und Zahlungsbedingungen.
+- Lieferzeiten und Garantien anderer Anbieter werden **nicht** als eigene Leistungsversprechen übernommen. Wettbewerber werden auf der Seite nicht genannt.
 
-Positionierung auf der Seite: herstellerneutraler Ansprechpartner für Betreiber und Verwalter, der Alternativen vergleicht („ElevonIQ ist kein Ersatzteilshop“), nicht Teilehändler.
+Offene Prüfliste für eine Vertiefung (je Anbieter: Aussage, Beleg, Quelle, Datum): Express-Reparatur, Austauschgeräte, Lagerverfügbarkeit, Lieferzeit, Garantie, Geräteidentifikation, Preis und Angebotsprozess.
 
 ## 4. Konkrete Änderungen
 
@@ -61,30 +55,35 @@ Positionierung auf der Seite: herstellerneutraler Ansprechpartner für Betreiber
 - Fehler: Servermeldung bei 400, Verweis auf documents@, neues Turnstile-Token auch nach Verbindungsfehler.
 - FAQ überarbeitet (9 Fragen) + FAQPage-Schema; Widerspruch „alles kostenlos“ behoben.
 - Nachhaltigkeitsnachweis-iframe mit relativem Pfad.
-- Vorher-Nachher: Vorlage `docs/komponenten/vorlagen/frequenzumrichter-vorher-nachher.html` (nicht auf der Seite, keine Preise).
+- Kostenlose Anfrage vs. kostenpflichtige Beauftragung: Button „Kostenlos anfragen“ bzw. „Kostenpflichtig beauftragen“; bei 989 €/249 € werden Vorname, Nachname, Firma, Rechnungsanschrift (Vor-Ort-Check zusätzlich Anlagenstandort) Pflicht und die Beauftragung muss ausdrücklich bestätigt werden (`sf_beauftragung`). Bei kostenloser Anfrage bleiben Name und Firma optional, der Bestellblock wird nicht gesendet.
+- Unterlagen: Angebot und Prüfbericht als „Bevorzugt“, Typenschildfoto und Modellbezeichnung als „Alternativ“; JPG/PNG unverändert erlaubt.
+- Vergleichskriterien aus Betreibersicht (Gesamtpreis, Lieferzeit, Leistungsumfang, technische Eignung, Vertrags- und Zahlungsbedingungen).
+- Generalüberholung: Ablauf neutral beschrieben; TÜV-Hinweis, „2 Jahre Garantie“, Nachhaltigkeitsbonus und eingebetteter Nachhaltigkeitsnachweis (zeigt 250 € Bonus) entfernt; Vor-Ort-Check „Termin nach Verfügbarkeit“ statt „max. 5 Werktage“.
+- Vorher-Nachher: Vorlage `docs/komponenten/vorlagen/frequenzumrichter-vorher-nachher.html` für den Angebotsvergleich vom 21.05.2026, nur Platzhalter, keine Beträge; nicht auf der Seite.
 - `/wissen/frequenzumrichter/` → 301; Podcast-Link direkt auf die Leistungsseite.
 - Nicht geändert: `api/upload.js`, `api/_turnstile.js`, `assets/js/turnstile.js`.
 
 ## 5. Leistungsversprechen
 
-| Aussage | Status auf der Seite | Grundlage |
+| Aussage | Status auf der Seite | Voraussetzung für Wiederaufnahme |
 |---|---|---|
-| TÜV Süd-zertifizierter Prozess | beibehalten, auf generalüberholte Austauschgeräte bezogen | Zertifikat liegt im Repository nicht vor → **Nachweis bestätigen** |
-| 2 Jahre Garantie | nur noch im Abschnitt Aufbereitung | Garantiebedingungen/Partnervertrag **bestätigen** |
-| Konkrete Lieferzeiten (1 Woche, 48 Std., 6–8 Wochen) | entfernt | kein Beleg |
-| Einsparung „bis zu 50 %“ | entfernt; „kann Kosten senken“ | kein Beleg |
-| Nachhaltigkeitsbonus 250 € | aus H1/Kennzahlen entfernt, bedingt im Abschnitt Aufbereitung und FAQ | Bedingungen **festlegen und veröffentlichen** |
-| Vor-Ort-Check: Termin max. 5 Werktage, Ausbau inbegriffen | unverändert (Preis 989 €) | **bestätigen** |
-| Kostenlos vs. 249 € | jetzt klar getrennt | Preis 249 € unverändert |
-| Kundenstimme | entfernt | Einwilligung/Echtheit nicht dokumentiert |
+| TÜV Süd-zertifizierter Prozess | entfernt | eindeutiger Nachweis und korrekte Zuordnung zum Leistungserbringer |
+| 2 Jahre Garantie | entfernt; „Garantie laut Angebot“ als Vergleichskriterium | bestätigte Garantiebedingungen |
+| Lieferzeiten (1 Woche, 48 Std., 6–8 Wochen) | entfernt | – |
+| Einsparung „bis zu 50 %“ | entfernt | belegter, freigegebener Praxisfall |
+| Nachhaltigkeitsbonus 250 € | nicht mehr beworben (Hero, Kennzahlen, Preisblock, FAQ, Nachweis-iframe) | festgelegte und veröffentlichte Bedingungen |
+| Vor-Ort-Check in max. 5 Werktagen | ersetzt durch „Termin nach Verfügbarkeit“ | bestätigte Verfügbarkeit |
+| Ausbau beim Vor-Ort-Check inbegriffen | unverändert | bestätigen |
+| Preise 0 € / 989 € / 249 € | unverändert | – |
+| Kundenstimme | entfernt | dokumentierte Einwilligung |
 
 ## 6. Offene fachliche Freigabepunkte
 
-1. **Preis der Angebotsprüfung:** hier 249 € netto pro Gerät, auf dem Prüfbericht-Check „Angebot prüfen: 148 €“ (249 € dort = „Angebote einholen“). Einheitliche Preislogik festlegen; nicht eigenmächtig geändert.
-2. Nachweise für TÜV Süd-Zertifizierung, 2 Jahre Garantie, Vor-Ort-Termin in 5 Werktagen.
-3. Bedingungen des Nachhaltigkeitsbonus.
-4. Name/Firma optional auch bei kostenpflichtigen Leistungen (989 €, 249 €)? Für die Rechnung später nachfragen oder bei Auswahl einer kostenpflichtigen Leistung wieder Pflicht?
-5. Praxisfall Mai 2026 für den Vorher-Nachher-Vergleich: Anonymisierung und Freigabe.
-6. Kundenstimme: nur mit dokumentierter Einwilligung wieder aufnehmen.
-7. Mit Sha: JPG/PNG für Typenschildfotos in der P0-Architektur (PR #64; Sha nennt dort „nur PDF“); Bereitstellung der Ergebnisse im ELEVATOR HUB; neue Felder `sf_telefon`, `sf_anlagenstatus` in `userInfo` (P0 sieht künftig max. 10 Textfelder vor).
-8. Wettbewerbsanalyse mit Recherchezugang nachholen.
+1. **Keyword-Planner-Auswertung** fehlt noch (Suchvolumen für Preis, Kosten, Reparatur, Austausch, Lieferzeit, defekt, generalüberholt, Ersatzgerät). Danach Title/Meta und Abschnitt „Kosten und Lieferzeit“ nachschärfen.
+2. **Preis der Angebotsprüfung:** hier 249 € netto pro Gerät, auf dem Prüfbericht-Check „Angebot prüfen: 148 €“ (249 € dort = „Angebote einholen“). Einheitliche Preislogik festlegen; nicht geändert.
+3. Nachweise TÜV Süd, Garantiebedingungen, Verfügbarkeit Vor-Ort-Check, „Ausbau inbegriffen“.
+4. Bedingungen des Nachhaltigkeitsbonus.
+5. Praxisfall 21.05.2026: anonymisierte Beträge und Inhalte nach ausdrücklicher Freigabe; Bilder gemäß `docs/komponenten/vorher-nachher.md`.
+6. Kundenstimme nur mit dokumentierter Einwilligung.
+7. Mit Sha (PR #64): JPG/PNG für Typenschildfotos (P0 sieht „nur PDF“ vor); Felder `sf_telefon`, `sf_anlagenstatus`, `sf_rechnungsanschrift`, `sf_anlagenstandort`, `sf_beauftragung` in `userInfo` (P0 sieht max. 10 Textfelder vor); Bereitstellung der Ergebnisse im ELEVATOR HUB; Kennzeichnung kostenpflichtiger Beauftragungen im Backend.
+8. Rechtlich prüfen: Bestelltext und Button bei kostenpflichtiger Beauftragung; Angebot richtet sich laut Preisblock nur an Unternehmer, das Formular bietet weiterhin „Verbraucher“ an.

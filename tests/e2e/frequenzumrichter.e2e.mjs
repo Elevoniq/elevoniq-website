@@ -173,14 +173,61 @@ test("Serverfehler 5xx: keine Conversion, keine Weiterleitung", async () => {
   await s.context.close();
 });
 
-test("Leistungsauswahl: kostenlos vorausgewählt, Hinweis wechselt bei kostenpflichtiger Leistung", async () => {
+test("Kostenlose Anfrage: Button und Hinweis eindeutig, Bestellblock verborgen und nicht gesendet", async () => {
   const s = await session({ consent: "decline" });
   assert.equal(await s.page.inputValue("#sf_service"), "express-angebot");
   assert.match(await s.page.textContent("#fu-submit-note"), /kostenlos und unverbindlich/);
+  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Kostenlos anfragen");
+  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
+  await s.fill();
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
+  const info = userInfoOf(s.uploads[0]);
+  for (const k of ["sf_rechnungsanschrift", "sf_anlagenstandort", "sf_beauftragung"]) assert.ok(!(k in info), k);
+  await s.context.close();
+});
+
+test("Kostenpflichtige Beauftragung: Rechnungsdaten und Bestätigung Pflicht, Button benennt die Beauftragung", async () => {
+  const s = await session({ consent: "decline" });
+  await s.page.selectOption("#sf_service", "vor-ort-check");
+  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Kostenpflichtig beauftragen");
+  assert.match(await s.page.textContent("#fu-submit-note"), /Verbindliche Beauftragung: Vor-Ort-Check 989 €/);
+  assert.equal(await s.page.isVisible("#fu-order-fields"), true);
+  assert.equal(await s.page.isVisible("#sf_anlagenstandort"), true);
+  assert.match(await s.page.textContent("#fu-beauftragung-text"), /verbindlich[\s\S]*989 € netto/);
+  // Nur E-Mail und Pflichtangaben reichen jetzt nicht
+  await s.fill();
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForTimeout(300);
+  assert.equal(s.uploads.length, 0, "ohne Rechnungsdaten keine Übermittlung");
+  for (const id of ["#sf_vorname", "#sf_nachname", "#sf_firma", "#sf_rechnungsanschrift", "#sf_anlagenstandort"]) {
+    assert.equal(await s.page.$eval(id, (el) => el.required), true, id);
+  }
+  await s.page.fill("#sf_vorname", "Erika");
+  await s.page.fill("#sf_nachname", "Test");
+  await s.page.fill("#sf_firma", "Test Verwaltung GmbH");
+  await s.page.fill("#sf_rechnungsanschrift", "Teststrasse 1, 10115 Berlin");
+  await s.page.fill("#sf_anlagenstandort", "Beispielweg 2, 10115 Berlin");
+  await s.page.check("#sf_beauftragung");
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
+  const info = userInfoOf(s.uploads[0]);
+  assert.equal(info.leistung, "vor-ort-check");
+  assert.equal(info.sf_rechnungsanschrift, "Teststrasse 1, 10115 Berlin");
+  assert.equal(info.sf_anlagenstandort, "Beispielweg 2, 10115 Berlin");
+  assert.equal(info.sf_beauftragung, "ja");
+  await s.context.close();
+});
+
+test("Vertiefte Angebotsprüfung: kein Anlagenstandort nötig; zurück zu kostenlos macht Name/Firma wieder optional", async () => {
+  const s = await session({ consent: "decline" });
   await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
-  assert.match(await s.page.textContent("#fu-submit-note"), /Kostenpflichtig: vertiefte Angebotsprüfung 249 €/);
+  assert.equal(await s.page.isVisible("#sf_anlagenstandort"), false);
+  assert.match(await s.page.textContent("#fu-beauftragung-text"), /249 € netto/);
   await s.page.click('.page-hero [data-fu-service="express-angebot"]');
   assert.equal(await s.page.inputValue("#sf_service"), "express-angebot");
+  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false);
+  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
   await s.context.close();
 });
 

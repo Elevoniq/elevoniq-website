@@ -26,7 +26,8 @@ test("SEO: rankende Begriffe und Suchintentionen bleiben bzw. kommen vor", () =>
 
 test("Hero: CTA kostenloses Alternativangebot, keine Pauschalversprechen", () => {
   assert.match(main, /class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen<\/a>/);
-  for (const banned of [/In 1 Woche/, /50 ?%/, /48 Std/, /6–8 Wochen/, /Mit hoher Wahrscheinlichkeit/, /unter 3 Minuten/, /Klaus Mueller/, /Was unsere Kunden sagen/, /sowohl Prüfung als auch Angebot sind kostenlos/]) {
+  for (const banned of [/In 1 Woche/, /50 ?%/, /48 Std/, /6–8 Wochen/, /Mit hoher Wahrscheinlichkeit/, /unter 3 Minuten/, /Klaus Mueller/, /Was unsere Kunden sagen/, /sowohl Prüfung als auch Angebot sind kostenlos/,
+    /TÜV/, /2 Jahre Garantie/, /5 Werktag/, /Nachhaltigkeitsbonus/, /250 ?€/]) {
     assert.doesNotMatch(text, banned, String(banned));
   }
 });
@@ -36,6 +37,16 @@ test("Lösungswege und Unterlagen: vier Wege, vier Quellen, Typenschild nicht ve
   for (const q of ["Vorhandenes Angebot der Wartungsfirma", "Prüfbericht oder Störungsmeldung", "Foto des Typenschilds", "Hersteller und Modellbezeichnung"]) assert.ok(text.includes(q), q);
   assert.ok(text.includes("Kein Zugang zum Typenschild? Kein Problem. Laden Sie einfach Ihr vorhandenes Angebot oder Ihren Prüfbericht hoch. Falls weitere technische Angaben benötigt werden, stimmen wir diese mit Ihnen beziehungsweise Ihrem Aufzugsunternehmen ab."));
   assert.match(text, /keine Aufzugsschächte und öffnen Sie keine Schaltschränke/);
+  // Angebot/Pruefbericht bevorzugt, Typenschild/Modell alternativ
+  assert.match(main, /fu-sources__preferred"><em>Bevorzugt<\/em><strong>Vorhandenes Angebot/);
+  assert.match(main, /fu-sources__preferred"><em>Bevorzugt<\/em><strong>Prüfbericht/);
+  assert.match(main, /<li><em>Alternativ<\/em><strong>Foto des Typenschilds/);
+  assert.ok(!main.includes("nachhaltigkeitsnachweis.html"), "Nachweis mit Bonus nicht eingebunden");
+});
+
+test("Positionierung: Vergleich aus Betreibersicht mit fünf Kriterien, keine Wettbewerbernamen", () => {
+  for (const k of ["Gesamtpreis", "Lieferzeit", "Leistungsumfang", "Technische Eignung", "Vertrags- und Zahlungsbedingungen"]) assert.ok(text.includes(k), k);
+  assert.doesNotMatch(text, /\bFLP\b|\bRDS\b/);
 });
 
 test("Preise unverändert, kostenlos und kostenpflichtig klar getrennt", () => {
@@ -48,8 +59,13 @@ test("Preise unverändert, kostenlos und kostenpflichtig klar getrennt", () => {
 
 test("Formular: nur E-Mail Pflicht, Telefon und Zustand optional, Upload mit Angebot/Prüfbericht/Typenschild", () => {
   const form = main.slice(main.indexOf('<form id="frequenzumrichter-form"'), main.indexOf("</form>"));
-  const required = [...form.matchAll(/<(input|select)[^>]*\bname="([^"]+)"[^>]*\brequired\b/g)].map((m) => m[2]);
+  // Ausserhalb des Bestellblocks (der nur bei kostenpflichtiger Auswahl aktiv ist)
+  const free = form.replace(/<fieldset class="fu-order"[\s\S]*?<\/fieldset>/, "");
+  const required = [...free.matchAll(/<(input|select|textarea)[^>]*\bname="([^"]+)"[^>]*\srequired(?=[\s>])/g)].map((m) => m[2]);
   assert.deepEqual([...new Set(required)].sort(), ["sf_agb", "sf_besteller_typ", "sf_email", "sf_service", "widerrufsverzicht"]);
+  assert.match(form, /<fieldset class="fu-order" id="fu-order-fields" hidden disabled>/);
+  for (const n of ["sf_rechnungsanschrift", "sf_anlagenstandort", "sf_beauftragung"]) assert.match(form, new RegExp(`name="${n}"[^>]*\\srequired(?=[\\s>])`), n);
+  assert.equal((form.match(/data-fu-paid-required/g) || []).length, 3, "Vorname, Nachname, Firma bei Beauftragung Pflicht");
   assert.match(form, /name="sf_telefon"/);
   assert.match(form, /name="sf_anlagenstatus"/);
   assert.match(form, /type="file" id="files" name="files" accept="\.pdf,\.jpg,\.jpeg,\.png" multiple/);

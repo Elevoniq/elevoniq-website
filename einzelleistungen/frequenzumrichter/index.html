@@ -24,7 +24,15 @@
       "name": "Was kostet die Anfrage?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. und nur, wenn Sie diese ausdrücklich auswählen."
+        "text": "Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. und nur, wenn Sie diese im Formular ausdrücklich kostenpflichtig beauftragen."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Was ist der Unterschied zwischen kostenloser Anfrage und Beauftragung?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Mit der kostenlosen Anfrage erhalten Sie ein unverbindliches Alternativangebot. Eine kostenpflichtige Leistung beauftragen Sie nur, wenn Sie im Formular Vor-Ort-Check oder vertiefte Angebotsprüfung auswählen, Ihre Rechnungsdaten angeben und die Beauftragung ausdrücklich bestätigen."
       }
     },
     {
@@ -40,7 +48,7 @@
       "name": "Wie lange dauert die Lieferung?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Die Lieferzeit hängt vom Gerät und vom Lösungsweg ab. Reparatur oder ein Austauschgerät können je nach Verfügbarkeit schneller sein als ein Neugerät über den Hersteller. Die konkrete Lieferzeit nennen wir Ihnen im Angebot."
+        "text": "Die Lieferzeit hängt vom Gerät und vom Lösungsweg ab. Reparatur oder ein Austauschgerät können je nach Verfügbarkeit schneller sein als ein Neugerät über den Hersteller. Die konkrete Lieferzeit steht im jeweiligen Angebot."
       }
     },
     {
@@ -64,7 +72,7 @@
       "name": "Reparatur, Austauschgerät oder Neugerät: Was ist besser?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Das entscheidet sich am konkreten Gerät. Wir vergleichen die verfügbaren Wege nach Preis, Lieferzeit, technischer Kompatibilität, Montage, Garantie und Leistungsumfang und zeigen Ihnen die Unterschiede."
+        "text": "Das entscheidet sich am konkreten Gerät. Wir vergleichen die verfügbaren Wege nach Gesamtpreis, Lieferzeit, Leistungsumfang, technischer Eignung sowie Vertrags- und Zahlungsbedingungen und zeigen Ihnen die Unterschiede."
       }
     },
     {
@@ -81,14 +89,6 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Der Einbau eines Frequenzumrichters erfolgt durch ein Aufzugsunternehmen. Auf Wunsch koordinieren wir ihn mit Ihrem Aufzugsunternehmen."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Bekomme ich den Nachhaltigkeitsbonus auch bei nur einem Gerät?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Der Nachhaltigkeitsbonus kann auch bei einzelnen Geräten berücksichtigt werden, sofern die jeweiligen Bedingungen erfüllt sind."
       }
     }
   ]
@@ -738,7 +738,7 @@
     </div>
     <div class="kpi-item">
       <div class="kpi-value">1 Upload</div>
-      <div class="kpi-label">Angebot, Prüfbericht oder Typenschild</div>
+      <div class="kpi-label">Angebot oder Prüfbericht genügt</div>
     </div>
   </div>
 </div>
@@ -774,7 +774,7 @@
     <div class="section-header centered" style="max-width:680px;margin-left:auto;margin-right:auto;text-align:center;">
       <span class="section-eyebrow">Herstellerneutral</span>
       <h2 class="section-title" id="features-heading">Vier Wege, die wir für Sie prüfen</h2>
-      <p class="section-lead">ElevonIQ ist kein Ersatzteilshop. Wir bewerten Ihren Fall unabhängig und vergleichen, welcher Weg für Ihren Aufzug technisch passt und wirtschaftlich sinnvoll ist.</p>
+      <p class="section-lead">ElevonIQ ist kein Ersatzteilshop. Wir vergleichen die verfügbaren Wege unabhängig und aus Sicht des Betreibers, nicht aus Sicht eines einzelnen Anbieters.</p>
     </div>
     <div class="feature-grid-2">
       <div class="feature-box">
@@ -814,7 +814,17 @@
         </div>
       </div>
     </div>
-    <p style="text-align:center;margin-top:1.5rem;font-size:14px;color:var(--color-gray);max-width:680px;margin-left:auto;margin-right:auto;">Preis, Lieferzeit und technische Kompatibilität prüfen wir im Einzelfall. Pauschale Zusagen zu Einsparung, Lieferzeit oder Kompatibilität machen wir nicht.</p>
+    <div class="fu-criteria" aria-labelledby="kriterien-heading">
+      <h3 id="kriterien-heading">Worauf wir beim Vergleich achten</h3>
+      <ul>
+        <li><strong>Gesamtpreis</strong> inklusive Aus- und Einbau, Inbetriebnahme und Nebenkosten</li>
+        <li><strong>Lieferzeit</strong> laut Angebot und tatsächlicher Verfügbarkeit</li>
+        <li><strong>Leistungsumfang:</strong> was im Angebot enthalten ist und was nicht</li>
+        <li><strong>Technische Eignung</strong> für Ihre Anlage</li>
+        <li><strong>Vertrags- und Zahlungsbedingungen</strong>, etwa Garantie, Anzahlung und Rückgabe</li>
+      </ul>
+    </div>
+    <p style="text-align:center;margin-top:1.5rem;font-size:14px;color:var(--color-gray);max-width:680px;margin-left:auto;margin-right:auto;">Preis, Lieferzeit und technische Eignung prüfen wir im Einzelfall. Pauschale Zusagen zu Einsparung, Lieferzeit oder Kompatibilität machen wir nicht.</p>
   </div>
 </section>
 
@@ -824,13 +834,13 @@
     <div class="section-header centered" style="max-width:700px;margin-left:auto;margin-right:auto;text-align:center;">
       <span class="section-eyebrow">Benötigte Unterlagen</span>
       <h2 class="section-title" id="unterlagen-heading">Was Sie hochladen können</h2>
-      <p class="section-lead">Sie müssen keine technischen Daten zusammentragen. Laden Sie einfach hoch, was Sie bereits haben. Mehrere Unterlagen lassen sich kombinieren.</p>
+      <p class="section-lead">Sie müssen keine technischen Daten zusammentragen. Am einfachsten starten Sie mit Unterlagen, die Ihnen ohnehin vorliegen. Mehrere Unterlagen lassen sich kombinieren.</p>
     </div>
     <ol class="fu-sources">
-      <li><strong>Vorhandenes Angebot der Wartungsfirma</strong><span>Enthält meist Gerätetyp, Preis und Lieferzeit.</span></li>
-      <li><strong>Prüfbericht oder Störungsmeldung</strong><span>Hilft, den Fehler einzuordnen.</span></li>
-      <li><strong>Foto des Typenschilds</strong><span>Enthält in der Regel die wesentlichen Angaben zur Geräteidentifikation.</span></li>
-      <li><strong>Hersteller und Modellbezeichnung</strong><span>Falls bekannt, im Formular eintragen.</span></li>
+      <li class="fu-sources__preferred"><em>Bevorzugt</em><strong>Vorhandenes Angebot der Wartungsfirma</strong><span>Enthält meist Gerätetyp, Preis und Lieferzeit.</span></li>
+      <li class="fu-sources__preferred"><em>Bevorzugt</em><strong>Prüfbericht oder Störungsmeldung</strong><span>Hilft, den Fehler einzuordnen.</span></li>
+      <li><em>Alternativ</em><strong>Foto des Typenschilds</strong><span>Enthält in der Regel die wesentlichen Angaben zur Geräteidentifikation.</span></li>
+      <li><em>Alternativ</em><strong>Hersteller und Modellbezeichnung</strong><span>Falls bekannt, im Formular eintragen.</span></li>
     </ol>
     <div class="note-box fu-note">
       <strong>Kein Zugang zum Typenschild? Kein Problem.</strong> Laden Sie einfach Ihr vorhandenes Angebot oder Ihren Prüfbericht hoch. Falls weitere technische Angaben benötigt werden, stimmen wir diese mit Ihnen beziehungsweise Ihrem Aufzugsunternehmen ab.
@@ -850,12 +860,12 @@
       <div class="step-item">
         <div class="step-num">1</div>
         <h3>Unterlagen hochladen</h3>
-        <p>Angebot, Prüfbericht, Störungsmeldung oder Typenschildfoto und Ihre E-Mail-Adresse. Mehr braucht es für den Start nicht.</p>
+        <p>Am besten Ihr vorhandenes Angebot oder Ihren Prüfbericht, alternativ ein Typenschildfoto, und Ihre E-Mail-Adresse. Mehr braucht es für den Start nicht.</p>
       </div>
       <div class="step-item">
         <div class="step-num">2</div>
         <h3>Alternativen prüfen</h3>
-        <p>Wir prüfen Reparatur, Austauschgerät und alternatives Neugerät mit Preis, Lieferzeit und technischer Kompatibilität.</p>
+        <p>Wir vergleichen Reparatur, Austauschgerät und alternatives Neugerät nach Gesamtpreis, Lieferzeit, Leistungsumfang, technischer Eignung sowie Vertrags- und Zahlungsbedingungen.</p>
       </div>
       <div class="step-item">
         <div class="step-num">3</div>
@@ -887,54 +897,14 @@
   </div>
 </section>
 
-<!-- ZERTIFIKAT / NACHHALTIGKEIT -->
+<!-- GENERALUEBERHOLUNG -->
 <section class="section" aria-labelledby="zertifikat-heading">
-  <div class="container">
-    <div class="section-header centered" style="max-width:680px;margin-left:auto;margin-right:auto;text-align:center;">
+  <div class="container" style="max-width:900px;">
+    <div class="section-header centered" style="text-align:center;">
       <span class="section-eyebrow">Generalüberholte Austauschgeräte</span>
-      <h2 class="section-title" id="zertifikat-heading">Aufbereitung nach zertifiziertem Prozess</h2>
-      <p class="section-lead">Kommt ein generalüberholtes Austauschgerät in Frage, wird es nach einem vom TÜV Süd zertifizierten Prozess aufbereitet, geprüft und dokumentiert.</p>
+      <h2 class="section-title" id="zertifikat-heading">So läuft eine Generalüberholung ab</h2>
+      <p class="section-lead">Kommt ein generalüberholtes Austauschgerät in Frage, durchläuft es typischerweise diese Schritte. Welche Prüfungen, Nachweise und Garantien der jeweilige Anbieter gewährt, steht im Angebot und ist Teil unseres Vergleichs.</p>
     </div>
-    <div class="cert-grid">
-      <!-- Links: Nachhaltigkeitsnachweis -->
-      <div style="position:relative;">
-        <p style="font-size:13px;color:var(--color-gray);margin-bottom:0.75rem;font-weight:500;">Ihr Nachhaltigkeitsnachweis nach Abschluss:</p>
-        <div style="
-          width: 100%;
-          padding-top: 141.4%;
-          position: relative;
-          border-radius: 8px;
-          overflow: hidden;
-          box-shadow: 0 8px 40px rgba(0,0,0,0.18);
-        ">
-          <iframe
-            src="/einzelleistungen/frequenzumrichter/nachhaltigkeitsnachweis.html"
-            style="
-              position: absolute;
-              top: 0; left: 0;
-              width: 793px;
-              height: 1122px;
-              border: none;
-              transform-origin: top left;
-              pointer-events: none;
-            "
-            id="nachweis-iframe"
-            scrolling="no"
-            title="ElevonIQ Nachhaltigkeitsnachweis"
-          ></iframe>
-        </div>
-        <div style="text-align:center;margin-top:0.75rem;">
-          <a href="/einzelleistungen/frequenzumrichter/nachhaltigkeitsnachweis.html" target="_blank" style="font-size:12px;color:var(--color-teal-dark);text-decoration:underline;">Vollansicht öffnen →</a>
-        </div>
-      </div>
-
-      <!-- Rechts: cert-content -->
-      <div class="cert-content">
-        <div class="note-box" style="margin-top:0;">
-          <strong>TÜV Süd-zertifizierter Prozess:</strong> Jedes überholte Bauteil wird eingangsgeprüft, aufbereitet, technisch geprüft und dokumentiert.
-        </div>
-
-        <h3 style="margin-top:24px;font-size:1.1rem;">So läuft der zertifizierte Aufbereitungsprozess ab</h3>
         <div class="cert-process">
           <div class="cert-step"><div class="cert-step-num">1</div><strong>Eingangsprüfung</strong><p>Technische Erstprüfung und Bewertung des Bauteils.</p></div>
           <div class="cert-step"><div class="cert-step-num">2</div><strong>Reinigung</strong><p>Fachgerechte Reinigung als Basis für die weitere Aufbereitung.</p></div>
@@ -943,32 +913,9 @@
           <div class="cert-step"><div class="cert-step-num">5</div><strong>Wiederzusammenbau</strong><p>Fachgerechter Zusammenbau nach definiertem Prozess.</p></div>
           <div class="cert-step"><div class="cert-step-num">6</div><strong>Prüfstand &amp; Dokumentation</strong><p>Abschließende Prüfung und dokumentierte Freigabe.</p></div>
         </div>
-
-        <h3 style="margin-top:24px;font-size:1.05rem;">Ihre Vorteile auf einen Blick</h3>
-        <ul class="feature-list" style="margin-top:12px;">
-          <li class="feature-item">
-            <span class="feature-check" style="color:var(--color-teal);font-weight:800;">&#x2713;</span>
-            <span class="feature-item-text" style="font-size:14px;color:var(--color-gray);">2 Jahre Garantie wie bei einem Neugerät</span>
-          </li>
-          <li class="feature-item">
-            <span class="feature-check" style="color:var(--color-teal);font-weight:800;">&#x2713;</span>
-            <span class="feature-item-text" style="font-size:14px;color:var(--color-gray);">Kurze Reaktionszeiten bei dringendem Reparaturbedarf</span>
-          </li>
-          <li class="feature-item">
-            <span class="feature-check" style="color:var(--color-teal);font-weight:800;">&#x2713;</span>
-            <span class="feature-item-text" style="font-size:14px;color:var(--color-gray);">Generalüberholung statt Neugerät spart Ressourcen und kann Kosten senken</span>
-          </li>
-          <li class="feature-item">
-            <span class="feature-check" style="color:var(--color-teal);font-weight:800;">&#x2713;</span>
-            <span class="feature-item-text" style="font-size:14px;color:var(--color-gray);">Bei erfolgreicher Empfehlung oder Beauftragung kann ein Nachhaltigkeitsbonus von 250 € berücksichtigt werden</span>
-          </li>
-        </ul>
-
-        <div class="hero-cta-row" style="margin-top:24px;">
-          <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
-          <a href="#preise" class="btn-secondary">Leistungen und Preise</a>
-        </div>
-      </div>
+    <div class="hero-cta-row" style="margin-top:24px;justify-content:center;">
+      <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
+      <a href="#preise" class="btn-secondary">Leistungen und Preise</a>
     </div>
   </div>
 </section>
@@ -989,8 +936,8 @@
         <ul class="pricing-list">
           <li>Prüfung Ihrer Unterlagen</li>
           <li>Reparatur, generalüberholtes Austauschgerät oder alternatives Neugerät</li>
-          <li>Preis, Lieferzeit und Leistungsumfang im Angebot</li>
-          <li>Hinweis auf möglichen Nachhaltigkeitsbonus bei geeigneten Fällen</li>
+          <li>Vergleich nach Gesamtpreis, Lieferzeit, Leistungsumfang, technischer Eignung und Konditionen</li>
+          <li>Unverbindlich, keine Beauftragung</li>
         </ul>
       </div>
       <div class="pricing-card pricing-card-paid">
@@ -1003,7 +950,7 @@
           <li>Prüfung Reparierbarkeit / Austausch sinnvoll</li>
           <li>Empfehlung für nächsten Schritt mit schriftlicher Dokumentation</li>
           <li>Ausbau des defekten Umrichters inbegriffen</li>
-          <li>Termin innerhalb von max. 5 Werktagen</li>
+          <li>Termin nach Verfügbarkeit</li>
         </ul>
       </div>
       <div class="pricing-card pricing-card-paid">
@@ -1046,7 +993,7 @@
             <option value="vor-ort-check">Vor-Ort-Check: 989 € netto</option>
             <option value="angebot-gegenpruefen">Vertiefte Angebotsprüfung: 249 € netto</option>
           </select>
-          <div class="form-hint" id="fu-service-hint">Vor-Ort-Check und vertiefte Angebotsprüfung sind kostenpflichtig, zzgl. MwSt.</div>
+          <div class="form-hint" id="fu-service-hint">Die Anfrage ist kostenlos. Vor-Ort-Check und vertiefte Angebotsprüfung sind verbindliche, kostenpflichtige Beauftragungen zzgl. MwSt.</div>
         </div>
 
         <div class="form-group">
@@ -1058,18 +1005,18 @@
 
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="sf_vorname">Vorname <span class="opt">(optional)</span></label>
-            <input class="form-input" type="text" id="sf_vorname" name="sf_vorname" placeholder="Max" autocomplete="given-name">
+            <label class="form-label" for="sf_vorname">Vorname <span class="opt" data-fu-marker>(optional)</span></label>
+            <input class="form-input" type="text" id="sf_vorname" name="sf_vorname" data-fu-paid-required placeholder="Max" autocomplete="given-name">
           </div>
           <div class="form-group">
-            <label class="form-label" for="sf_nachname">Nachname <span class="opt">(optional)</span></label>
-            <input class="form-input" type="text" id="sf_nachname" name="sf_nachname" placeholder="Mustermann" autocomplete="family-name">
+            <label class="form-label" for="sf_nachname">Nachname <span class="opt" data-fu-marker>(optional)</span></label>
+            <input class="form-input" type="text" id="sf_nachname" name="sf_nachname" data-fu-paid-required placeholder="Mustermann" autocomplete="family-name">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt">(optional)</span></label>
-          <input class="form-input" type="text" id="sf_firma" name="sf_firma" placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
+          <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt" data-fu-marker>(optional)</span></label>
+          <input class="form-input" type="text" id="sf_firma" name="sf_firma" data-fu-paid-required placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
         </div>
 
         <div class="form-group">
@@ -1092,6 +1039,23 @@
             </select>
           </div>
         </div>
+
+        <fieldset class="fu-order" id="fu-order-fields" hidden disabled>
+          <legend>Angaben für die kostenpflichtige Beauftragung</legend>
+          <p class="form-hint" style="margin-top:0;">Für Rechnung und Auftragsbestätigung benötigen wir zusätzlich Name, Firma und Rechnungsanschrift.</p>
+          <div class="form-group">
+            <label class="form-label" for="sf_rechnungsanschrift">Rechnungsanschrift <span class="req">*</span></label>
+            <textarea class="form-input" id="sf_rechnungsanschrift" name="sf_rechnungsanschrift" rows="3" maxlength="400" placeholder="Firma, Straße und Hausnummer, PLZ und Ort" required autocomplete="street-address"></textarea>
+          </div>
+          <div class="form-group" id="fu-standort-group" hidden>
+            <label class="form-label" for="sf_anlagenstandort">Standort der Aufzugsanlage <span class="req">*</span></label>
+            <input class="form-input" type="text" id="sf_anlagenstandort" name="sf_anlagenstandort" maxlength="200" placeholder="Straße und Hausnummer, PLZ und Ort" required>
+          </div>
+          <label class="form-checkbox-label" style="display:flex;align-items:flex-start;gap:10px;">
+            <input type="checkbox" name="sf_beauftragung" id="sf_beauftragung" value="ja" required style="margin-top:4px;flex-shrink:0;">
+            <span style="font-size:14px;line-height:1.5;" id="fu-beauftragung-text">Ich beauftrage ElevonIQ verbindlich mit der ausgewählten Leistung zum angegebenen Preis zzgl. MwSt.</span>
+          </label>
+        </fieldset>
 
         <div class="form-group">
           <label class="form-label" for="sf_typennummer">Typennummer / Modell <span class="opt">(optional)</span></label>
@@ -1133,7 +1097,7 @@
         <div style="margin-top:28px;">
           <div class="cf-turnstile" data-eiq-turnstile style="margin-bottom:12px;"></div>
           <button type="submit" class="btn-primary" style="width:100%;font-size:16px;padding:16px 28px;text-align:center;border:none;cursor:pointer;">
-            Anfrage absenden
+            Kostenlos anfragen
           </button>
           <p class="form-hint" id="fu-submit-note" style="text-align:center;margin-top:8px;">Das Alternativangebot ist kostenlos und unverbindlich.</p>
           <div class="fu-form-msg fu-form-msg--error" id="fu-error" role="alert"></div>
@@ -1154,7 +1118,11 @@
     <div class="faq-list">
       <details class="faq-item">
         <summary>Was kostet die Anfrage?</summary>
-        <div class="faq-answer">Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. und nur, wenn Sie diese ausdrücklich auswählen.</div>
+        <div class="faq-answer">Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. und nur, wenn Sie diese im Formular ausdrücklich kostenpflichtig beauftragen.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Was ist der Unterschied zwischen kostenloser Anfrage und Beauftragung?</summary>
+        <div class="faq-answer">Mit der kostenlosen Anfrage erhalten Sie ein unverbindliches Alternativangebot. Eine kostenpflichtige Leistung beauftragen Sie nur, wenn Sie im Formular Vor-Ort-Check oder vertiefte Angebotsprüfung auswählen, Ihre Rechnungsdaten angeben und die Beauftragung ausdrücklich bestätigen.</div>
       </details>
       <details class="faq-item">
         <summary>Was kostet ein Frequenzumrichter für den Aufzug?</summary>
@@ -1162,7 +1130,7 @@
       </details>
       <details class="faq-item">
         <summary>Wie lange dauert die Lieferung?</summary>
-        <div class="faq-answer">Die Lieferzeit hängt vom Gerät und vom Lösungsweg ab. Reparatur oder ein Austauschgerät können je nach Verfügbarkeit schneller sein als ein Neugerät über den Hersteller. Die konkrete Lieferzeit nennen wir Ihnen im Angebot.</div>
+        <div class="faq-answer">Die Lieferzeit hängt vom Gerät und vom Lösungsweg ab. Reparatur oder ein Austauschgerät können je nach Verfügbarkeit schneller sein als ein Neugerät über den Hersteller. Die konkrete Lieferzeit steht im jeweiligen Angebot.</div>
       </details>
       <details class="faq-item">
         <summary>Ich habe keinen Zugang zum Typenschild. Was nun?</summary>
@@ -1174,7 +1142,7 @@
       </details>
       <details class="faq-item">
         <summary>Reparatur, Austauschgerät oder Neugerät: Was ist besser?</summary>
-        <div class="faq-answer">Das entscheidet sich am konkreten Gerät. Wir vergleichen die verfügbaren Wege nach Preis, Lieferzeit, technischer Kompatibilität, Montage, Garantie und Leistungsumfang und zeigen Ihnen die Unterschiede.</div>
+        <div class="faq-answer">Das entscheidet sich am konkreten Gerät. Wir vergleichen die verfügbaren Wege nach Gesamtpreis, Lieferzeit, Leistungsumfang, technischer Eignung sowie Vertrags- und Zahlungsbedingungen und zeigen Ihnen die Unterschiede.</div>
       </details>
       <details class="faq-item">
         <summary>Kann ich ein bestehendes Angebot prüfen lassen?</summary>
@@ -1183,10 +1151,6 @@
       <details class="faq-item">
         <summary>Muss mein Aufzugsunternehmen mitziehen?</summary>
         <div class="faq-answer">Der Einbau eines Frequenzumrichters erfolgt durch ein Aufzugsunternehmen. Auf Wunsch koordinieren wir ihn mit Ihrem Aufzugsunternehmen.</div>
-      </details>
-      <details class="faq-item">
-        <summary>Bekomme ich den Nachhaltigkeitsbonus auch bei nur einem Gerät?</summary>
-        <div class="faq-answer">Der Nachhaltigkeitsbonus kann auch bei einzelnen Geräten berücksichtigt werden, sofern die jeweiligen Bedingungen erfüllt sind.</div>
       </details>
     </div>
   </div>
@@ -1330,21 +1294,6 @@
 })();
 </script>
 <script>
-(function() {
-  function scaleIframe() {
-    var iframe = document.getElementById('nachweis-iframe');
-    if (!iframe) return;
-    var container = iframe.closest('[style*="padding-top"]');
-    if (!container) return;
-    var containerWidth = container.offsetWidth;
-    var scale = containerWidth / 793;
-    iframe.style.transform = 'scale(' + scale + ')';
-  }
-  window.addEventListener('load', scaleIframe);
-  window.addEventListener('resize', scaleIframe);
-})();
-</script>
-<script>
 /* GA4-Ereignis nur mit Analytics-Einwilligung; keine personenbezogenen Daten, keine Dokumentinhalte.
    done() laeuft immer (auch ohne Einwilligung), spaetestens nach 2 s. */
 function fuTrack(name, params, done) {
@@ -1361,21 +1310,44 @@ function fuTrack(name, params, done) {
   } catch (e) { finish(); }
 }
 
-/* Leistungsauswahl: Buttons waehlen die passende Leistung vor; Hinweis unter dem Absende-Button */
+/* Leistungsauswahl: kostenlose Anfrage vs. verbindliche kostenpflichtige Beauftragung.
+   Bei kostenpflichtiger Auswahl werden Name, Firma, Rechnungsanschrift (und beim Vor-Ort-Check der
+   Anlagenstandort) Pflicht, die Beauftragung muss ausdruecklich bestaetigt werden, der Button benennt sie. */
 (function () {
   var select = document.getElementById('sf_service');
   var note = document.getElementById('fu-submit-note');
-  var NOTES = {
-    'express-angebot': 'Das Alternativangebot ist kostenlos und unverbindlich.',
-    'vor-ort-check': 'Kostenpflichtig: Vor-Ort-Check 989 € netto zzgl. MwSt.',
-    'angebot-gegenpruefen': 'Kostenpflichtig: vertiefte Angebotsprüfung 249 € netto zzgl. MwSt. pro Gerät.'
+  var order = document.getElementById('fu-order-fields');
+  var standort = document.getElementById('fu-standort-group');
+  var orderText = document.getElementById('fu-beauftragung-text');
+  var btn = document.querySelector('#frequenzumrichter-form button[type="submit"]');
+  var SERVICES = {
+    'express-angebot': { paid: false, note: 'Das Alternativangebot ist kostenlos und unverbindlich.', button: 'Kostenlos anfragen' },
+    'vor-ort-check': { paid: true, note: 'Verbindliche Beauftragung: Vor-Ort-Check 989 € netto zzgl. MwSt.', button: 'Kostenpflichtig beauftragen', label: 'Vor-Ort-Check inkl. Umrichter-Check zum Preis von 989 € netto zzgl. MwSt.' },
+    'angebot-gegenpruefen': { paid: true, note: 'Verbindliche Beauftragung: vertiefte Angebotsprüfung 249 € netto zzgl. MwSt. pro Gerät.', button: 'Kostenpflichtig beauftragen', label: 'vertiefte Angebotsprüfung zum Preis von 249 € netto zzgl. MwSt. pro Gerät' }
   };
-  function update() { if (select && note) note.textContent = NOTES[select.value] || ''; }
+  function update() {
+    var svc = SERVICES[select && select.value] || SERVICES['express-angebot'];
+    if (note) note.textContent = svc.note;
+    if (btn) btn.textContent = svc.button;
+    if (order) { order.hidden = !svc.paid; order.disabled = !svc.paid; }
+    var onsite = select && select.value === 'vor-ort-check';
+    if (standort) {
+      standort.hidden = !onsite;
+      var f = document.getElementById('sf_anlagenstandort');
+      if (f) f.disabled = !onsite;
+    }
+    if (orderText && svc.label) orderText.textContent = 'Ich beauftrage ElevonIQ verbindlich mit der Leistung „' + svc.label + '“ gemäß den AGB.';
+    document.querySelectorAll('[data-fu-paid-required]').forEach(function (f) {
+      f.required = svc.paid;
+      var label = document.querySelector('label[for="' + f.id + '"] [data-fu-marker]');
+      if (label) { label.textContent = svc.paid ? '*' : '(optional)'; label.className = svc.paid ? 'req' : 'opt'; }
+    });
+  }
   if (select) select.addEventListener('change', update);
   document.querySelectorAll('[data-fu-service]').forEach(function (el) {
     el.addEventListener('click', function () {
       var v = el.getAttribute('data-fu-service');
-      if (select && NOTES[v]) { select.value = v; update(); }
+      if (select && SERVICES[v]) { select.value = v; update(); }
     });
   });
   update();
