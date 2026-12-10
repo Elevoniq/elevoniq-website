@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+// SEO-Arbeitspaket 5: Ueberarbeitung /einzelleistungen/pruefbericht-check/ (statische Pruefung)
+const read = (f) => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+const html = read("einzelleistungen/pruefbericht-check/index.html");
+const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
+const text = main.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ");
+
+test("SEO: Title, H1, Meta-Description, Canonical", () => {
+  assert.match(html, /<title>Aufzug-Prüfbericht kostenlos auswerten \| ElevonIQ<\/title>/);
+  assert.ok(html.includes('<meta name="description" content="TÜV- oder ZÜS-Prüfbericht für Ihren Aufzug hochladen und kostenlos auswerten lassen. Mängel, Fristen und Handlungsempfehlungen im ELEVATOR HUB.">'));
+  assert.match(main, /<h1[^>]*>Aufzugsprüfbericht kostenlos auswerten lassen<\/h1>/);
+  assert.equal((main.match(/<h1[\s>]/g) || []).length, 1);
+  assert.ok(html.includes('<link rel="canonical" href="https://elevoniq.de/einzelleistungen/pruefbericht-check/">'));
+  assert.match(text, /Prüfbericht erhalten\? Jetzt wissen, was zu tun ist\./);
+});
+
+test("SEO: Suchbegriffe kommen natürlich vor", () => {
+  for (const kw of [/Prüfbericht/, /TÜV/, /ZÜS/, /Mängelbeseitigung/, /Hauptprüfung/, /Zwischenprüfung/, /auswerten/, /Reparaturangebot|Reparatur/]) {
+    assert.match(text, kw);
+  }
+});
+
+test("Aufbau: Hero, Vorher/Nachher, Nutzen, Ablauf, Formular, Folgeleistungen, FAQ, Abschluss-CTA", () => {
+  const ids = ["hub-heading", "nutzen-heading", "ablauf-heading", "formular-heading", "weiter-heading", "faq-heading", "cta-heading"];
+  let last = main.indexOf("<h1");
+  for (const id of ids) {
+    const pos = main.indexOf(`id="${id}"`);
+    assert.ok(pos > last, `${id} fehlt oder steht falsch`);
+    last = pos;
+  }
+});
+
+test("Vorher/Nachher: klar gekennzeichnete Platzhalter, keine nachgebaute HUB-Ansicht", () => {
+  assert.equal((main.match(/class="pb-shot__tag">Platzhalter</g) || []).length, 2);
+  assert.ok(!main.includes("hub-action"), "keine nachgebauten HUB-Funktionen");
+  assert.ok(!main.includes("Musterstraße"), "keine Beispielansicht mit erfundenen Daten");
+});
+
+test("Inhalte: unbelegte Aussagen, Garantien und Kundenstimmen entfernt", () => {
+  for (const banned of [/oder keine Kosten/, /4 Millionen/, /Kein anderer Anbieter/, /8\.000/, /100\.000/, /40\+? Jahre/, /KI/, /Kundenstimmen|WEG-Verwalterin|Property Manager/, /Haftungsrisiko/, /Wer ist verantwortlich/, /24 Stunden/]) {
+    assert.doesNotMatch(text, banned);
+  }
+});
+
+test("Fachlich: keine ZÜS, keine Betriebsfreigabe, Einstufung und Fristen der Prüfstelle maßgeblich, gefährliche Mängel", () => {
+  assert.match(text, /keine zugelassene Überwachungsstelle/);
+  assert.match(text, /keine Betriebsfreigabe/);
+  assert.match(text, /Einstufungen und Fristen der Prüfstelle übernehmen wir unverändert/);
+  assert.match(text, /gefährliche Mängel oder eine Betriebsuntersagung/);
+  assert.match(text, /[Hh]erstellerneutral/);
+});
+
+test("Formular: bestehender Upload bleibt, nur E-Mail Pflicht, Optionswerte und Rechtliches unverändert", () => {
+  const form = main.slice(main.indexOf('<form id="pruefbericht-form"'), main.indexOf("</form>"));
+  assert.match(form, /<input type="file" id="pb-file-input" name="sf_pruefbericht_datei"[^>]*multiple[^>]*required/);
+  assert.match(form, /<input type="email" name="sf_email"[^>]*required/);
+  for (const n of ["sf_vorname", "sf_nachname", "sf_firma"]) {
+    const tag = form.match(new RegExp(`<input[^>]*name="${n}"[^>]*>`))[0];
+    assert.ok(!/\brequired\b/.test(tag), `${n} soll optional sein`);
+  }
+  assert.ok(!/<select[^>]*name="sf_anliegen"[^>]*required/.test(form), "Anliegen optional");
+  for (const v of ["einordnen", "angebot_pruefen", "angebote_einholen"]) assert.ok(form.includes(`value="${v}"`), v);
+  for (const n of ["sf_besteller_typ", "sf_agb", "widerrufsverzicht", "sf_widerruf"]) assert.ok(form.includes(`name="${n}"`), `${n} bleibt bis zur rechtlichen Freigabe`);
+  assert.match(form, /class="cf-turnstile"/);
+  assert.ok(!/name="sf_(hersteller|baujahr|pruefart|maengel|frist)/.test(form), "keine Anlagen- oder Mängelabfrage");
+});
+
+test("Folgeleistungen: Preise unverändert, Verlinkung auf Angebotsprüfung, Essentials, HUB, Betreiberpflichten, Ausschreibung", () => {
+  assert.match(text, /148 €/);
+  assert.match(text, /249 €/);
+  assert.match(text, /ab 69 €/);
+  for (const href of ["/einzelleistungen/angebotspruefung/", "/laufende-betreuung/all-inclusive/", "/laufende-betreuung/elevator-hub/", "/betreiberpflichten/", "/einzelleistungen/wartungsvertrag-ausschreiben/"]) {
+    assert.ok(main.includes(`href="${href}"`), href);
+  }
+});
+
+test("FAQ-Schema entspricht genau den sichtbaren Fragen", () => {
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const faq = blocks.find((b) => b["@type"] === "FAQPage");
+  const visible = [...main.matchAll(/<summary>(.*?)<\/summary>/g)].map((m) => m[1]);
+  assert.deepEqual(faq.mainEntity.map((q) => q.name), visible);
+  assert.ok(visible.includes("Ersetzt die Auswertung eine ZÜS-Prüfung?"));
+});
+
+test("Tracking: Conversion nur nach erfolgreicher Antwort, mit produkt=pruefbericht-check, ohne PII", () => {
+  assert.match(html, /if\(r\.ok\)\{[\s\S]{0,200}pbTrack\('form_submit_kontakt',\{produkt:'pruefbericht-check'\}/);
+  assert.match(html, /window\.location\.href='\/danke\/\?produkt=pruefbericht-check'/);
+  assert.match(html, /pbTrack\('pruefbericht_cta_click',\{cta_position:el\.getAttribute\('data-pb-cta'\)\}\)/);
+  assert.match(html, /pbTrack\('pruefbericht_upload_start',\{\}\)/);
+  assert.match(html, /hasAnalytics\(\)/);
+  assert.ok(!/pbTrack\('[^']+',\{[^}]*(email|vorname|nachname|firma|datei|files)/.test(html));
+});
+
+test("Danke-Seite: eigener Text für den Prüfbericht-Check ohne 24-Stunden-Zusage", () => {
+  const danke = read("danke/index.html");
+  assert.match(danke, /'pruefbericht-check': 'Wir haben Ihren Prüfbericht erhalten\. Die Auswertung stellen wir Ihnen im ELEVATOR HUB® bereit\./);
+});

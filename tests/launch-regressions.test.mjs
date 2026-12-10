@@ -182,9 +182,10 @@ test("Pruefbericht upload fallbacks point to documents@elevoniq.de", () => {
 test("Pruefbericht Anliegen dropdown shows prices without changing option values", () => {
   const html = read("einzelleistungen/pruefbericht-check/index.html");
 
-  assert.ok(
-    html.includes('<option value="einordnen">Prüfbericht einordnen: kostenlos</option>'),
-    "Expected the free option to state that it is free",
+  assert.match(
+    html,
+    /<option value="einordnen" selected>[^<]*kostenlos<\/option>/,
+    "Expected the free option to be preselected and to state that it is free",
   );
   assert.ok(
     html.includes('<option value="angebot_pruefen">Angebot prüfen: 148 €</option>'),
@@ -196,7 +197,7 @@ test("Pruefbericht Anliegen dropdown shows prices without changing option values
   );
   assert.ok(
     html.includes('aria-describedby="pb-anliegen-hint"') &&
-      html.includes('<p id="pb-anliegen-hint" class="ev-field-hint">Preis je Aufzug, zzgl. MwSt.</p>'),
+      /<p id="pb-anliegen-hint" class="ev-field-hint">[^<]*je Aufzug zzgl\. MwSt\./.test(html),
     "Expected the per-elevator and VAT note to be linked to the dropdown",
   );
 });
@@ -205,11 +206,11 @@ test("Pruefbericht FAQ names the correct price for Angebote einholen", () => {
   const html = read("einzelleistungen/pruefbericht-check/index.html");
 
   assert.ok(
-    !html.includes('"Angebote einholen für 148 € zzgl. MwSt."'),
-    "Angebote einholen costs 249 €, 148 € belongs to Angebot pruefen lassen",
+    !/Angebote einholen[^<]{0,40}148 €/.test(html),
+    "Angebote einholen costs 249 €, 148 € belongs to the Abgleich mit dem Reparaturangebot",
   );
   assert.ok(
-    html.includes('"Angebote einholen für 249 € zzgl. MwSt."'),
+    html.includes("<summary>Was ist in „Angebote einholen“ für 249 € enthalten?</summary>"),
     "Expected the FAQ to match the 249 € price shown everywhere else on the page",
   );
 });

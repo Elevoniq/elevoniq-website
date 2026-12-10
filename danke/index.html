@@ -187,9 +187,16 @@
         'smart-flap': 'SMART FLAP®',
         'all-inclusive': 'Essentials Aufzugsmanagement',
       };
+      // Leistungen mit eigener Bestaetigung (Ergebnis im ELEVATOR HUB statt Rueckmeldung in 24 Stunden)
+      var CUSTOM = {
+        'pruefbericht-check': 'Wir haben Ihren Prüfbericht erhalten. Die Auswertung stellen wir Ihnen im ELEVATOR HUB® bereit. Melden Sie sich dort mit der E-Mail-Adresse an, die Sie beim Upload angegeben haben.',
+      };
       var params = new URLSearchParams(window.location.search);
       var p = params.get('produkt');
-      if (p && LABELS[p]) {
+      if (p && CUSTOM[p]) {
+        var custom = document.getElementById('danke-subline');
+        if (custom) custom.textContent = CUSTOM[p];
+      } else if (p && LABELS[p]) {
         var el = document.getElementById('danke-subline');
         if (el) {
           el.textContent =
