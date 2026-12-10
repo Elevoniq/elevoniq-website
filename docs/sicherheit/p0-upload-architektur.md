@@ -141,7 +141,7 @@ Turnstile(action=              POST /api/upload/finalize
 
 ## 5. Offene Backend-Abhängigkeiten (Sha)
 
-1. Geltungsbereich des neuen API-Keys; Ablösung von `HUB_API_KEY` / `EMAIL_SEND_API_KEY`
+1. ~~Geltungsbereich des neuen API-Keys~~ geklärt 10.12.2026: ersetzt nur `HUB_API_KEY` (Upload). Offen: Test-Key für Preview
 2. Ursache der 403 beim Mailversand und ob der neue Key sie behebt
 3. Versand des Verifizierungscodes: über `emails/send` oder eigener Endpoint/Magic Link
 4. Submission-Modell: anlegen, Einzeldatei mit Rolle, finalisieren, TTL/Cleanup, Idempotenz
@@ -172,7 +172,7 @@ Turnstile(action=              POST /api/upload/finalize
 Den Key setzt eine berechtigte Person direkt in Vercel; er gehört nicht in Chat, Git, Tickets oder Screenshots.
 
 1. Vercel → Projekt `elevoniq-website` → Settings → Environment Variables.
-2. Name nach Klärung von Punkt 5.1 festlegen (Vorschlag: bestehenden Namen `HUB_API_KEY` weiterverwenden, wenn der Key ihn ersetzt; sonst z. B. `HUB_UPLOAD_API_KEY`).
+2. Bestehende Variable `HUB_API_KEY` bearbeiten (⋯ → Edit), keine neue anlegen; der Code bleibt unverändert.
 3. Wert einfügen, als **Sensitive** markieren (danach nicht mehr auslesbar).
 4. Umgebung: nur **Production**. Für Preview einen separaten Test-Key des Backends verwenden, nie den Produktions-Key. Nicht für Development.
 5. Neu deployen; Env-Änderungen gelten erst für neue Deployments.
