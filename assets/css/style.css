@@ -2561,3 +2561,5 @@ button.eiq-ba__media:focus-visible { outline: 3px solid var(--color-teal-dark); 
 .fu-sources__preferred { border-color: var(--color-teal-dark) !important; }
 .fu-sources__preferred em { color: var(--color-teal-dark); }
 .fu-order[hidden], #fu-standort-group[hidden] { display: none !important; }
+.fu-pricing-cta { display: block; margin-top: 16px; text-align: center; }
+#widerruf-label[hidden] { display: none !important; }

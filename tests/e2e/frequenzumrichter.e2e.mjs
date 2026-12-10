@@ -80,7 +80,7 @@ const FAKE_GTAG = `(function(){var dl=window.dataLayer=window.dataLayer||[];
 function h(a){if(a&&a[0]==='event'&&a[2]&&typeof a[2].event_callback==='function'){setTimeout(a[2].event_callback,20);}}
 for(var i=0;i<dl.length;i++)h(dl[i]);var p=dl.push;dl.push=function(){for(var j=0;j<arguments.length;j++)h(arguments[j]);return p.apply(this,arguments);};})();`;
 
-async function session({ consent = "accept", apiStatus = 201, apiBody, component = false } = {}) {
+async function session({ consent = "accept", apiStatus = 201, apiBody, component = false, orders = false } = {}) {
   const context = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce" });
   const local = new URL(baseUrl).host;
   const s = { uploads: [], foreign: [] };
@@ -103,6 +103,12 @@ async function session({ consent = "accept", apiStatus = 201, apiBody, component
     return route.abort();
   });
   if (component) await withComponent(context);
+  if (orders) {
+    // Bestellschalter fuer den Test einschalten (Seite bleibt sonst unveraendert)
+    const html = fs.readFileSync(path.join(root, "einzelleistungen/frequenzumrichter/index.html"), "utf8")
+      .replace('data-fu-orders="off"', 'data-fu-orders="on"');
+    await context.route(baseUrl + PAGE, (route) => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html }));
+  }
   s.context = context;
   s.page = await context.newPage();
   await s.page.goto(baseUrl + PAGE, { waitUntil: "domcontentloaded" });
@@ -214,3 +220,61 @@ for (const width of [375, 1280]) {
     await context.close();
   });
 }
+
+
+// ---- Bestellschalter ----
+
+test("Schalter aus: Preiskarten-Buttons melden Interesse an der konkreten Leistung an, ohne Bestellung", async () => {
+  const s = await session({ consent: "decline" });
+  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
+  await s.page.click('.fu-pricing-cta[data-fu-service="angebot-gegenpruefen"]');
+  assert.equal(await s.page.inputValue("#sf_service"), "angebot-gegenpruefen");
+  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Unverbindlich anfragen");
+  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
+  await s.page.fill('input[name="sf_email"]', "test@example.com");
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
+  const info = userInfoOf(s.uploads[0]);
+  assert.equal(info.leistung, "angebot-gegenpruefen");
+  for (const k of ["sf_agb", "widerrufsverzicht", "sf_beauftragung", "sf_rechnungsanschrift"]) assert.ok(!(k in info), k);
+  await s.context.close();
+});
+
+test("Schalter an: verbindliche Beauftragung mit Rechnungsdaten, AGB und Bestätigung (Unternehmen)", async () => {
+  const s = await session({ consent: "decline", orders: true });
+  await s.page.selectOption("#sf_service", "vor-ort-check");
+  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Kostenpflichtig beauftragen");
+  assert.equal(await s.page.isVisible("#fu-order-fields"), true);
+  assert.equal(await s.page.isVisible("#sf_anlagenstandort"), true);
+  await s.page.fill('input[name="sf_email"]', "test@example.com");
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForTimeout(300);
+  assert.equal(s.uploads.length, 0, "ohne Bestelldaten keine Übermittlung");
+  await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
+  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), true);
+  for (const [id, v] of [["#sf_vorname", "Erika"], ["#sf_nachname", "Test"], ["#sf_firma", "Test GmbH"], ["#sf_auftraggeber", "Test GmbH"], ["#sf_rechnungsanschrift", "Teststrasse 1, Berlin"], ["#sf_anlagenstandort", "Beispielweg 2, Berlin"]]) await s.page.fill(id, v);
+  await s.page.check('input[name="sf_agb"]');
+  await s.page.check('input[name="widerrufsverzicht"]');
+  await s.page.check("#sf_beauftragung");
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
+  const info = userInfoOf(s.uploads[0]);
+  assert.equal(info.sf_beauftragung, "ja");
+  assert.equal(info.sf_rechnungsanschrift, "Teststrasse 1, Berlin");
+  assert.equal(info.sf_agb, "on");
+  await s.context.close();
+});
+
+test("Schalter an: Privatperson/WEG ohne Firma, Gesamtpreis inkl. USt., Widerrufs-Checkbox sichtbar", async () => {
+  const s = await session({ consent: "decline", orders: true });
+  await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
+  await s.page.check('input[name="sf_besteller_typ"][value="verbraucher"]');
+  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false);
+  assert.equal(await s.page.isVisible("#widerruf-label"), true);
+  assert.match(await s.page.textContent("#fu-beauftragung-text"), /296,31 € inkl\. 19 % USt\./);
+  assert.equal(await s.page.isVisible("#sf_anlagenstandort"), false);
+  await s.page.selectOption("#sf_service", "express-angebot");
+  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
+  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Kostenlos anfragen");
+  await s.context.close();
+});

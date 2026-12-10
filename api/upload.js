@@ -54,12 +54,30 @@ function normalizeEmail(value) {
   return email;
 }
 
-// Queues, ueber die die Website nur unverbindliche Anfragen annimmt (Hotfix 10.12.2026):
-// other-documents = Frequenzumrichter. Verbindliche kostenpflichtige Beauftragungen sind dort
-// voruebergehend deaktiviert und sollen kuenftig im ELEVATOR HUB erfolgen. Felder, die eine
-// Bestellung oder Bestellerklaerung darstellen koennten, werden auch bei manipulierten Anfragen
-// entfernt; das Backend erhaelt ausdruecklich verbindlicheBeauftragung=false.
+// Frequenzumrichter (Queue other-documents): verbindliche Beauftragung ueber die Website ist technisch
+// vorhanden, aber nur aktiv, wenn FU_ORDERS_ENABLED=true gesetzt ist (Vercel-Env, nach rechtlicher
+// Freigabe; siehe docs/sicherheit/fu-bestellschalter.md). Ohne den Schalter werden Felder, die eine
+// Bestellung oder Bestellerklaerung darstellen koennten, auch bei manipulierten Anfragen entfernt,
+// und das Backend erhaelt ausdruecklich verbindlicheBeauftragung=false.
 const NON_BINDING_QUEUES = ['other-documents'];
+const PAID_SERVICES = ['vor-ort-check', 'angebot-gegenpruefen'];
+
+function ordersEnabled() {
+  return process.env.FU_ORDERS_ENABLED === 'true';
+}
+
+// Verbindlich nur bei aktivem Schalter, kostenpflichtiger Leistung, ausdruecklicher Bestaetigung,
+// AGB, Widerrufsverzicht, Name, Auftraggeber und Rechnungsanschrift. Sonst unverbindliche Anfrage.
+function isCompleteOrder(info) {
+  const filled = (k) => typeof info[k] === 'string' && info[k].trim() !== '';
+  return ordersEnabled()
+    && PAID_SERVICES.includes(info.leistung)
+    && info.sf_beauftragung === 'ja'
+    && filled('sf_agb') && filled('widerrufsverzicht')
+    && filled('sf_vorname') && filled('sf_nachname')
+    && filled('sf_auftraggeber') && filled('sf_rechnungsanschrift')
+    && (info.leistung !== 'vor-ort-check' || filled('sf_anlagenstandort'));
+}
 const ORDER_FIELD_PATTERN = /beauftrag|bestell|widerruf|agb|rechnungsanschrift|auftraggeber|anlagenstandort/i;
 
 function markNonBinding(info) {
@@ -334,7 +352,13 @@ export default async function handler(request) {
 
   if (NON_BINDING_QUEUES.includes(queueType)) {
     const info = upstreamData.get('userInfo') ? JSON.parse(upstreamData.get('userInfo')) : { email: uploadEmail };
-    upstreamData.set('userInfo', JSON.stringify(markNonBinding(info)));
+    if (isCompleteOrder(info)) {
+      info.anfrageart = 'verbindliche Beauftragung';
+      info.verbindlicheBeauftragung = true;
+    } else {
+      markNonBinding(info);
+    }
+    upstreamData.set('userInfo', JSON.stringify(info));
   }
 
   let upstream;

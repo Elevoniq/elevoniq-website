@@ -952,6 +952,7 @@
           <li>Ausbau des defekten Umrichters inbegriffen</li>
           <li>Termin nach Verfügbarkeit</li>
         </ul>
+        <a href="#umrichter-formular" class="btn-secondary fu-pricing-cta" data-fu-service="vor-ort-check">Vor-Ort-Check anfragen</a>
       </div>
       <div class="pricing-card pricing-card-paid">
         <span class="pricing-badge pricing-badge-paid">Optional</span>
@@ -965,10 +966,11 @@
           <li>Empfehlung: freigeben / nachverhandeln</li>
           <li>Ergebnis digital und als PDF</li>
         </ul>
+        <a href="#umrichter-formular" class="btn-secondary fu-pricing-cta" data-fu-service="angebot-gegenpruefen">Angebotsprüfung anfragen</a>
       </div>
     </div>
     <p style="text-align:center;margin-top:16px;font-size:14px;color:var(--color-gray);">Sammelprüfung möglich &middot; Abrechnung pro Gerät</p>
-    <p class="fu-price-diff"><strong>Derzeit auf Anfrage:</strong> Vor-Ort-Check und vertiefte Angebotsprüfung können Sie über das Formular unverbindlich anfragen. Sie erhalten zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</p>
+    <p class="fu-price-diff" data-fu-when="orders-off"><strong>Derzeit auf Anfrage:</strong> Vor-Ort-Check und vertiefte Angebotsprüfung können Sie über das Formular unverbindlich anfragen. Sie erhalten zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</p>
     <p class="fu-price-diff"><strong>Unterschied:</strong> Das kostenlose Alternativangebot zeigt Ihnen, welche anderen Lösungen verfügbar sind. Die vertiefte Angebotsprüfung bewertet zusätzlich Ihr vorliegendes Angebot im Detail und endet mit einer Empfehlung: freigeben oder nachverhandeln.</p>
     <p class="price-legal-notice">Alle Preise in Euro, zzgl. gesetzlicher Umsatzsteuer. Dieses Angebot richtet sich ausschließlich an Unternehmer im Sinne von § 14 BGB. Eine Nutzung durch Verbraucher ist ausgeschlossen.</p>
     <div style="text-align:center;margin-top:28px;">
@@ -985,7 +987,7 @@
       <h2 class="section-title" id="formular-heading">Kostenloses Alternativangebot anfragen</h2>
       <p style="font-size:15px;color:var(--color-gray);margin-bottom:2rem;">Laden Sie hoch, was Sie haben, und nennen Sie uns Ihre E-Mail-Adresse. Alles Weitere entnehmen wir Ihren Unterlagen oder stimmen es mit Ihnen ab.</p>
 
-      <form id="frequenzumrichter-form" action="#" method="post" enctype="multipart/form-data" style="background:#fff;border-radius:8px;padding:40px;border:1px solid rgba(0,0,0,0.07);">
+      <form id="frequenzumrichter-form" data-fu-orders="off" action="#" method="post" enctype="multipart/form-data" style="background:#fff;border-radius:8px;padding:40px;border:1px solid rgba(0,0,0,0.07);">
 
         <div class="form-group">
           <label class="form-label" for="sf_service">Ihr Anliegen <span class="req">*</span></label>
@@ -994,7 +996,8 @@
             <option value="vor-ort-check">Anfrage Vor-Ort-Check: 989 € netto</option>
             <option value="angebot-gegenpruefen">Anfrage vertiefte Angebotsprüfung: 249 € netto</option>
           </select>
-          <div class="form-hint" id="fu-service-hint">Alle Anfragen über dieses Formular sind kostenlos und unverbindlich. Für Vor-Ort-Check und vertiefte Angebotsprüfung erhalten Sie zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</div>
+          <div class="form-hint" id="fu-service-hint" data-fu-when="orders-off">Alle Anfragen über dieses Formular sind kostenlos und unverbindlich. Für Vor-Ort-Check und vertiefte Angebotsprüfung erhalten Sie zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</div>
+          <div class="form-hint" data-fu-when="orders-on" hidden>Die Anfrage ist kostenlos. Vor-Ort-Check und vertiefte Angebotsprüfung können Sie hier verbindlich beauftragen (Unternehmen: netto zzgl. MwSt., Privatpersonen: Gesamtpreis inkl. USt.).</div>
         </div>
 
         <div class="form-group">
@@ -1006,18 +1009,18 @@
 
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="sf_vorname">Vorname <span class="opt">(optional)</span></label>
-            <input class="form-input" type="text" id="sf_vorname" name="sf_vorname" placeholder="Max" autocomplete="given-name">
+            <label class="form-label" for="sf_vorname">Vorname <span class="opt" data-fu-marker>(optional)</span></label>
+            <input class="form-input" type="text" id="sf_vorname" name="sf_vorname" data-fu-paid-required placeholder="Max" autocomplete="given-name">
           </div>
           <div class="form-group">
-            <label class="form-label" for="sf_nachname">Nachname <span class="opt">(optional)</span></label>
-            <input class="form-input" type="text" id="sf_nachname" name="sf_nachname" placeholder="Mustermann" autocomplete="family-name">
+            <label class="form-label" for="sf_nachname">Nachname <span class="opt" data-fu-marker>(optional)</span></label>
+            <input class="form-input" type="text" id="sf_nachname" name="sf_nachname" data-fu-paid-required placeholder="Mustermann" autocomplete="family-name">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt">(optional)</span></label>
-          <input class="form-input" type="text" id="sf_firma" name="sf_firma" placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
+          <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt" data-fu-marker>(optional)</span></label>
+          <input class="form-input" type="text" id="sf_firma" name="sf_firma" data-fu-paid-business-required placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
         </div>
 
         <div class="form-group">
@@ -1041,6 +1044,45 @@
           </div>
         </div>
 
+        <!-- Verbindliche Beauftragung: technisch erhalten, voruebergehend deaktiviert (data-fu-orders="off",
+             Server: FU_ORDERS_ENABLED). Einschalten erst nach rechtlicher Freigabe, siehe docs/sicherheit/fu-bestellschalter.md -->
+        <fieldset class="fu-order" id="fu-order-fields" hidden disabled>
+          <legend>Angaben für die kostenpflichtige Beauftragung</legend>
+          <p class="form-hint" style="margin-top:0;">Für Rechnung und Auftragsbestätigung benötigen wir zusätzlich Ihren Namen, den Auftraggeber und die Rechnungsanschrift. Die Firmenangabe ist nur bei Unternehmern Pflicht.</p>
+          <div class="form-group">
+            <label class="form-label" for="sf_auftraggeber">Auftraggeber <span class="req">*</span></label>
+            <input class="form-input" type="text" id="sf_auftraggeber" name="sf_auftraggeber" maxlength="200" placeholder="z. B. Muster GmbH oder WEG Musterstraße 1" required aria-describedby="fu-auftraggeber-hint">
+            <div class="form-hint" id="fu-auftraggeber-hint">Wer die Leistung beauftragt und die Rechnung erhält. Bei einer Wohnungseigentümergemeinschaft bitte die WEG angeben, z. B. „WEG Musterstraße 1, vertreten durch Verwaltung Muster GmbH“. Bei Privatpersonen Ihren Namen.</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sf_rechnungsanschrift">Rechnungsanschrift <span class="req">*</span></label>
+            <textarea class="form-input" id="sf_rechnungsanschrift" name="sf_rechnungsanschrift" rows="3" maxlength="400" placeholder="Firma, Straße und Hausnummer, PLZ und Ort" required autocomplete="street-address"></textarea>
+          </div>
+          <div class="form-group" id="fu-standort-group" hidden>
+            <label class="form-label" for="sf_anlagenstandort">Standort der Aufzugsanlage <span class="req">*</span></label>
+            <input class="form-input" type="text" id="sf_anlagenstandort" name="sf_anlagenstandort" maxlength="200" placeholder="Straße und Hausnummer, PLZ und Ort" required>
+          </div>
+          <label class="ev-checkbox-label">
+            <input type="checkbox" name="sf_agb" required>
+            Ich akzeptiere die <a href="/agb/">AGB der ElevonIQ GmbH</a> *
+          </label>
+          <label class="ev-checkbox-label" id="widerruf-label" hidden style="background:#fff3e0;border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;">
+            <input type="checkbox" name="sf_widerruf" id="sf_widerruf">
+            Ich möchte, dass ElevonIQ sofort mit der Leistungserbringung beginnt. Mir ist bekannt, dass ich mit vollständiger Leistungserbringung mein Widerrufsrecht verliere.
+          </label>
+          <label class="form-checkbox-label" style="display:flex;align-items:flex-start;gap:10px;">
+            <input type="checkbox" name="widerrufsverzicht" required style="margin-top:4px;flex-shrink:0;">
+            <span style="font-size:14px;color:#6B7280;line-height:1.5;">
+              Ich stimme zu, dass ElevonIQ vor Ablauf der Widerrufsfrist mit der Ausführung der beauftragten Dienstleistung beginnt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald die Dienstleistung vollständig erbracht ist.
+              (<a href="/widerrufsrecht/" style="color:var(--color-teal-dark);text-decoration:underline;">Widerrufsrecht</a>)
+            </span>
+          </label>
+          <label class="form-checkbox-label" style="display:flex;align-items:flex-start;gap:10px;">
+            <input type="checkbox" name="sf_beauftragung" id="sf_beauftragung" value="ja" required style="margin-top:4px;flex-shrink:0;">
+            <span style="font-size:14px;line-height:1.5;" id="fu-beauftragung-text">Ich beauftrage ElevonIQ verbindlich mit der ausgewählten Leistung zum angegebenen Preis.</span>
+          </label>
+        </fieldset>
+
         <div class="form-group">
           <label class="form-label" for="sf_typennummer">Typennummer / Modell <span class="opt">(optional)</span></label>
           <input class="form-input" type="text" id="sf_typennummer" name="sf_typennummer" placeholder="z. B. Yaskawa CIMR-G7A, Danfoss FC302">
@@ -1062,7 +1104,7 @@
             <input type="radio" name="sf_besteller_typ" value="verbraucher"> Privatperson (Preise inkl. USt.)
           </label>
         </fieldset>
-        <p class="form-hint" style="margin:12px 0 0;">Ihre Angaben und Unterlagen verwenden wir zur Bearbeitung Ihrer Anfrage, siehe <a href="/datenschutz/">Datenschutzhinweise</a>. Mit dem Absenden geben Sie keine Bestellung ab.</p>
+        <p class="form-hint" style="margin:12px 0 0;">Ihre Angaben und Unterlagen verwenden wir zur Bearbeitung Ihrer Anfrage, siehe <a href="/datenschutz/">Datenschutzhinweise</a>. <span data-fu-when="orders-off">Mit dem Absenden geben Sie keine Bestellung ab.</span></p>
 
         <div style="margin-top:28px;">
           <div class="cf-turnstile" data-eiq-turnstile style="margin-bottom:12px;"></div>
@@ -1261,19 +1303,31 @@ function fuTrack(name, params, done) {
   } catch (e) { finish(); }
 }
 
-/* Anliegen: Ueber dieses Formular gehen nur kostenlose, unverbindliche Anfragen (Hotfix 10.12.2026).
-   Verbindliche kostenpflichtige Beauftragungen sind voruebergehend deaktiviert und sollen kuenftig
-   im ELEVATOR HUB erfolgen. Preise: netto zzgl. MwSt.; Verbraucher: Gesamtpreis inkl. 19 % USt. */
+/* Anliegen und Beauftragung (Frequenzumrichter).
+   Schalter data-fu-orders am Formular ("off" | "on"), serverseitig zusaetzlich FU_ORDERS_ENABLED.
+   off (Standard bis zur rechtlichen Freigabe): nur kostenlose bzw. unverbindliche Anfragen; fuer 989 €/249 €
+     melden Kunden ausdruecklich Interesse an der konkreten Leistung an, ohne Bestellerklaerung.
+   on: verbindliche Beauftragung mit Name, Auftraggeber, Rechnungsanschrift (Vor-Ort-Check: Anlagenstandort),
+     Firma nur bei Unternehmen, AGB, Widerrufsverzicht und ausdruecklicher Bestaetigung.
+   Preise: netto zzgl. MwSt.; Privatpersonen: Gesamtpreis inkl. 19 % USt. */
 (function () {
   var form = document.getElementById('frequenzumrichter-form');
+  var ordersOn = form.getAttribute('data-fu-orders') === 'on';
   var select = document.getElementById('sf_service');
   var note = document.getElementById('fu-submit-note');
+  var order = document.getElementById('fu-order-fields');
+  var standort = document.getElementById('fu-standort-group');
+  var orderText = document.getElementById('fu-beauftragung-text');
+  var widerruf = document.getElementById('widerruf-label');
   var btn = form.querySelector('button[type="submit"]');
   var SERVICES = {
     'express-angebot': { paid: false },
-    'vor-ort-check': { paid: true, name: 'Vor-Ort-Check', net: '989 €', gross: '1.176,91 €', unit: '' },
-    'angebot-gegenpruefen': { paid: true, name: 'vertiefte Angebotsprüfung', net: '249 €', gross: '296,31 €', unit: ' pro Gerät' }
+    'vor-ort-check': { paid: true, name: 'Vor-Ort-Check', label: 'Vor-Ort-Check inkl. Umrichter-Check', net: '989 €', gross: '1.176,91 €', unit: '' },
+    'angebot-gegenpruefen': { paid: true, name: 'vertiefte Angebotsprüfung', label: 'vertiefte Angebotsprüfung', net: '249 €', gross: '296,31 €', unit: ' pro Gerät' }
   };
+  document.querySelectorAll('[data-fu-when]').forEach(function (el) {
+    el.hidden = el.getAttribute('data-fu-when') !== (ordersOn ? 'orders-on' : 'orders-off');
+  });
   function isConsumer() {
     var r = form.querySelector('input[name="sf_besteller_typ"]:checked');
     return !!(r && r.value === 'verbraucher');
@@ -1281,20 +1335,38 @@ function fuTrack(name, params, done) {
   function price(svc) {
     return isConsumer() ? svc.gross + ' inkl. 19 % USt.' + svc.unit : svc.net + ' netto zzgl. MwSt.' + svc.unit;
   }
+  function setRequired(f, req) {
+    f.required = req;
+    var m = document.querySelector('label[for="' + f.id + '"] [data-fu-marker]');
+    if (m) { m.textContent = req ? '*' : '(optional)'; m.className = req ? 'req' : 'opt'; }
+  }
   function update() {
     var key = select && SERVICES[select.value] ? select.value : 'express-angebot';
     var svc = SERVICES[key];
     var consumer = isConsumer();
+    var ordering = ordersOn && svc.paid;
     Array.prototype.forEach.call(select.options, function (o) {
       var sv = SERVICES[o.value];
-      if (sv && sv.paid) o.textContent = 'Anfrage ' + sv.name + ': ' + (consumer ? sv.gross + ' inkl. USt.' : sv.net + ' netto');
+      if (sv && sv.paid) o.textContent = (ordersOn ? sv.name.charAt(0).toUpperCase() + sv.name.slice(1) : 'Anfrage ' + sv.name) + ': ' + (consumer ? sv.gross + ' inkl. USt.' : sv.net + ' netto');
     });
     if (note) {
-      note.textContent = svc.paid
-        ? 'Unverbindliche Anfrage, keine Beauftragung: Sie erhalten ein Angebot für ' + svc.name + ' (' + price(svc) + '). Mit dem Absenden entstehen keine Kosten.'
-        : 'Das Alternativangebot ist kostenlos und unverbindlich.';
+      if (!svc.paid) note.textContent = 'Das Alternativangebot ist kostenlos und unverbindlich.';
+      else if (ordering) note.textContent = ('Verbindliche Beauftragung: ' + svc.name + ' ' + price(svc)).replace(/\.?$/, '.');
+      else note.textContent = 'Unverbindliche Anfrage, keine Beauftragung: Sie erhalten ein Angebot für ' + svc.name + ' (' + price(svc) + '). Mit dem Absenden entstehen keine Kosten.';
     }
-    if (btn) btn.textContent = svc.paid ? 'Unverbindlich anfragen' : 'Kostenlos anfragen';
+    if (btn) btn.textContent = !svc.paid ? 'Kostenlos anfragen' : (ordering ? 'Kostenpflichtig beauftragen' : 'Unverbindlich anfragen');
+    if (order) { order.hidden = !ordering; order.disabled = !ordering; }
+    var onsite = ordering && key === 'vor-ort-check';
+    if (standort) {
+      standort.hidden = !onsite;
+      var f = document.getElementById('sf_anlagenstandort');
+      if (f) f.disabled = !onsite;
+    }
+    if (widerruf) widerruf.hidden = !(ordering && consumer);
+    if (orderText && ordering) orderText.textContent = 'Ich beauftrage ElevonIQ verbindlich mit der Leistung „' + svc.label + '“ zum Preis von ' + price(svc) + ' gemäß den AGB.';
+    document.querySelectorAll('[data-fu-paid-required]').forEach(function (f) { setRequired(f, ordering); });
+    document.querySelectorAll('[data-fu-paid-business-required]').forEach(function (f) { setRequired(f, ordering && !consumer); });
+    form.querySelectorAll('input[name="sf_besteller_typ"]').forEach(function (r) { r.required = ordering; });
   }
   if (select) select.addEventListener('change', update);
   form.querySelectorAll('input[name="sf_besteller_typ"]').forEach(function (r) { r.addEventListener('change', update); });
