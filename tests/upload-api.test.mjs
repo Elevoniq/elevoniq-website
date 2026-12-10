@@ -458,3 +458,45 @@ test("x-upload-email: Client-Header x-upload-email wird ignoriert", withMockedNe
   assert.equal(r.status, 201);
   assert.equal(calls[0].headers.get("x-upload-email"), "echt@example.com");
 }));
+
+// ---- Frequenzumrichter (other-documents): nur unverbindliche Anfragen (Hotfix 10.12.2026) ----
+
+test("other-documents: manipulierte Bestellfelder werden entfernt, verbindlicheBeauftragung=false", withMockedNetwork(async (calls) => {
+  const manipulated = {
+    email: "kunde@example.com", leistung: "vor-ort-check", sf_beauftragung: "ja", Beauftragung: "verbindlich",
+    sf_agb: "on", widerrufsverzicht: "on", sf_widerruf: "on", sf_rechnungsanschrift: "X", sf_auftraggeber: "Y",
+    sf_anlagenstandort: "Z", bestellung: "ja", verbindlicheBeauftragung: true, sf_hersteller: "Yaskawa",
+  };
+  const r = await handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "other-documents" },
+    { name: "userInfo", value: JSON.stringify(manipulated) }, { name: "sf_beauftragung", value: "ja" }]));
+  assert.equal(r.status, 201, await r.clone().text());
+  const info = JSON.parse(calls[0].body.get("userInfo"));
+  for (const k of ["sf_beauftragung", "Beauftragung", "sf_agb", "widerrufsverzicht", "sf_widerruf", "sf_rechnungsanschrift", "sf_auftraggeber", "sf_anlagenstandort", "bestellung"]) {
+    assert.ok(!(k in info), k);
+  }
+  assert.equal(info.verbindlicheBeauftragung, false);
+  assert.equal(info.anfrageart, "unverbindliche Anfrage");
+  assert.equal(info.leistung, "vor-ort-check", "Anliegen bleibt als Anfrage erhalten");
+  assert.equal(info.sf_hersteller, "Yaskawa");
+  assert.equal(info.email, "kunde@example.com");
+}));
+
+test("other-documents ohne userInfo: Formularfelder werden ebenso bereinigt", withMockedNetwork(async (calls) => {
+  const r = await handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "other-documents" },
+    { name: "sf_email", value: "kunde@example.com" }, { name: "sf_beauftragung", value: "ja" }, { name: "sf_agb", value: "on" }]));
+  assert.equal(r.status, 201, await r.clone().text());
+  const info = JSON.parse(calls[0].body.get("userInfo"));
+  assert.ok(!("sf_beauftragung" in info) && !("sf_agb" in info));
+  assert.equal(info.verbindlicheBeauftragung, false);
+}));
+
+test("andere Queues bleiben unverändert (Prüfbericht-Check)", withMockedNetwork(async (calls) => {
+  const r = await handler(browserRequest([TURNSTILE_PART, { name: "queueType", value: "assessment-report" },
+    { name: "sf_pruefbericht_datei", filename: "a.pdf", type: "application/pdf", content: PDF_BYTES },
+    { name: "sf_email", value: "kunde@example.com" }, { name: "sf_agb", value: "on" }, { name: "widerrufsverzicht", value: "on" }]));
+  assert.equal(r.status, 201, await r.clone().text());
+  const info = JSON.parse(calls[0].body.get("userInfo"));
+  assert.equal(info.sf_agb, "on");
+  assert.equal(info.widerrufsverzicht, "on");
+  assert.ok(!("verbindlicheBeauftragung" in info));
+}));

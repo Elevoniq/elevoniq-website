@@ -24,7 +24,7 @@
       "name": "Was kostet die Anfrage?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. und nur, wenn Sie diese im Formular ausdrücklich kostenpflichtig beauftragen."
+        "text": "Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. Diese können Sie derzeit unverbindlich anfragen; Kosten entstehen erst nach Ihrer gesonderten Beauftragung."
       }
     },
     {
@@ -32,7 +32,7 @@
       "name": "Was ist der Unterschied zwischen kostenloser Anfrage und Beauftragung?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mit der kostenlosen Anfrage erhalten Sie ein unverbindliches Alternativangebot. Eine kostenpflichtige Leistung beauftragen Sie nur, wenn Sie im Formular Vor-Ort-Check oder vertiefte Angebotsprüfung auswählen, Ihre Rechnungsdaten angeben und die Beauftragung ausdrücklich bestätigen."
+        "text": "Über das Formular senden Sie immer eine kostenlose, unverbindliche Anfrage. Wählen Sie Vor-Ort-Check oder vertiefte Angebotsprüfung, erhalten Sie dazu ein Angebot. Eine kostenpflichtige Leistung kommt erst zustande, wenn Sie dieses Angebot gesondert beauftragen."
       }
     },
     {
@@ -968,6 +968,7 @@
       </div>
     </div>
     <p style="text-align:center;margin-top:16px;font-size:14px;color:var(--color-gray);">Sammelprüfung möglich &middot; Abrechnung pro Gerät</p>
+    <p class="fu-price-diff"><strong>Derzeit auf Anfrage:</strong> Vor-Ort-Check und vertiefte Angebotsprüfung können Sie über das Formular unverbindlich anfragen. Sie erhalten zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</p>
     <p class="fu-price-diff"><strong>Unterschied:</strong> Das kostenlose Alternativangebot zeigt Ihnen, welche anderen Lösungen verfügbar sind. Die vertiefte Angebotsprüfung bewertet zusätzlich Ihr vorliegendes Angebot im Detail und endet mit einer Empfehlung: freigeben oder nachverhandeln.</p>
     <p class="price-legal-notice">Alle Preise in Euro, zzgl. gesetzlicher Umsatzsteuer. Dieses Angebot richtet sich ausschließlich an Unternehmer im Sinne von § 14 BGB. Eine Nutzung durch Verbraucher ist ausgeschlossen.</p>
     <div style="text-align:center;margin-top:28px;">
@@ -987,13 +988,13 @@
       <form id="frequenzumrichter-form" action="#" method="post" enctype="multipart/form-data" style="background:#fff;border-radius:8px;padding:40px;border:1px solid rgba(0,0,0,0.07);">
 
         <div class="form-group">
-          <label class="form-label" for="sf_service">Leistungsauswahl <span class="req">*</span></label>
+          <label class="form-label" for="sf_service">Ihr Anliegen <span class="req">*</span></label>
           <select class="form-select" id="sf_service" name="sf_service" required>
             <option value="express-angebot" selected>Alternativangebot: kostenlos</option>
-            <option value="vor-ort-check">Vor-Ort-Check: 989 € netto</option>
-            <option value="angebot-gegenpruefen">Vertiefte Angebotsprüfung: 249 € netto</option>
+            <option value="vor-ort-check">Anfrage Vor-Ort-Check: 989 € netto</option>
+            <option value="angebot-gegenpruefen">Anfrage vertiefte Angebotsprüfung: 249 € netto</option>
           </select>
-          <div class="form-hint" id="fu-service-hint">Die Anfrage ist kostenlos. Vor-Ort-Check und vertiefte Angebotsprüfung sind verbindliche, kostenpflichtige Beauftragungen (Unternehmer: netto zzgl. MwSt., Verbraucher: Gesamtpreis inkl. USt.).</div>
+          <div class="form-hint" id="fu-service-hint">Alle Anfragen über dieses Formular sind kostenlos und unverbindlich. Für Vor-Ort-Check und vertiefte Angebotsprüfung erhalten Sie zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</div>
         </div>
 
         <div class="form-group">
@@ -1005,18 +1006,18 @@
 
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label" for="sf_vorname">Vorname <span class="opt" data-fu-marker>(optional)</span></label>
-            <input class="form-input" type="text" id="sf_vorname" name="sf_vorname" data-fu-paid-required placeholder="Max" autocomplete="given-name">
+            <label class="form-label" for="sf_vorname">Vorname <span class="opt">(optional)</span></label>
+            <input class="form-input" type="text" id="sf_vorname" name="sf_vorname" placeholder="Max" autocomplete="given-name">
           </div>
           <div class="form-group">
-            <label class="form-label" for="sf_nachname">Nachname <span class="opt" data-fu-marker>(optional)</span></label>
-            <input class="form-input" type="text" id="sf_nachname" name="sf_nachname" data-fu-paid-required placeholder="Mustermann" autocomplete="family-name">
+            <label class="form-label" for="sf_nachname">Nachname <span class="opt">(optional)</span></label>
+            <input class="form-input" type="text" id="sf_nachname" name="sf_nachname" placeholder="Mustermann" autocomplete="family-name">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt" data-fu-marker>(optional)</span></label>
-          <input class="form-input" type="text" id="sf_firma" name="sf_firma" data-fu-paid-business-required placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
+          <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt">(optional)</span></label>
+          <input class="form-input" type="text" id="sf_firma" name="sf_firma" placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
         </div>
 
         <div class="form-group">
@@ -1040,28 +1041,6 @@
           </div>
         </div>
 
-        <fieldset class="fu-order" id="fu-order-fields" hidden disabled>
-          <legend>Angaben für die kostenpflichtige Beauftragung</legend>
-          <p class="form-hint" style="margin-top:0;">Für Rechnung und Auftragsbestätigung benötigen wir zusätzlich Ihren Namen, den Auftraggeber und die Rechnungsanschrift. Die Firmenangabe ist nur bei Unternehmern Pflicht.</p>
-          <div class="form-group">
-            <label class="form-label" for="sf_auftraggeber">Auftraggeber <span class="req">*</span></label>
-            <input class="form-input" type="text" id="sf_auftraggeber" name="sf_auftraggeber" maxlength="200" placeholder="z. B. Muster GmbH oder WEG Musterstraße 1" required aria-describedby="fu-auftraggeber-hint">
-            <div class="form-hint" id="fu-auftraggeber-hint">Wer die Leistung beauftragt und die Rechnung erhält. Bei einer Wohnungseigentümergemeinschaft bitte die WEG angeben, z. B. „WEG Musterstraße 1, vertreten durch Verwaltung Muster GmbH“. Bei Privatpersonen Ihren Namen.</div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="sf_rechnungsanschrift">Rechnungsanschrift <span class="req">*</span></label>
-            <textarea class="form-input" id="sf_rechnungsanschrift" name="sf_rechnungsanschrift" rows="3" maxlength="400" placeholder="Firma, Straße und Hausnummer, PLZ und Ort" required autocomplete="street-address"></textarea>
-          </div>
-          <div class="form-group" id="fu-standort-group" hidden>
-            <label class="form-label" for="sf_anlagenstandort">Standort der Aufzugsanlage <span class="req">*</span></label>
-            <input class="form-input" type="text" id="sf_anlagenstandort" name="sf_anlagenstandort" maxlength="200" placeholder="Straße und Hausnummer, PLZ und Ort" required>
-          </div>
-          <label class="form-checkbox-label" style="display:flex;align-items:flex-start;gap:10px;">
-            <input type="checkbox" name="sf_beauftragung" id="sf_beauftragung" value="ja" required style="margin-top:4px;flex-shrink:0;">
-            <span style="font-size:14px;line-height:1.5;" id="fu-beauftragung-text">Ich beauftrage ElevonIQ verbindlich mit der ausgewählten Leistung zum angegebenen Preis zzgl. MwSt.</span>
-          </label>
-        </fieldset>
-
         <div class="form-group">
           <label class="form-label" for="sf_typennummer">Typennummer / Modell <span class="opt">(optional)</span></label>
           <input class="form-input" type="text" id="sf_typennummer" name="sf_typennummer" placeholder="z. B. Yaskawa CIMR-G7A, Danfoss FC302">
@@ -1075,29 +1054,15 @@
         </div>
 
         <fieldset class="ev-fieldset">
-          <legend>Ich bestelle als: *</legend>
+          <legend>Sie fragen an als <span class="opt">(optional, für die Preisangabe)</span></legend>
           <label class="ev-radio-opt">
-            <input type="radio" name="sf_besteller_typ" value="unternehmer" required> Unternehmer (gewerblich)
+            <input type="radio" name="sf_besteller_typ" value="unternehmer"> Unternehmen oder Verwaltung (Preise netto)
           </label>
           <label class="ev-radio-opt">
-            <input type="radio" name="sf_besteller_typ" value="verbraucher"> Verbraucher (privat)
+            <input type="radio" name="sf_besteller_typ" value="verbraucher"> Privatperson (Preise inkl. USt.)
           </label>
         </fieldset>
-        <label class="ev-checkbox-label">
-          <input type="checkbox" name="sf_agb" required>
-          Ich akzeptiere die <a href="/agb/">AGB der ElevonIQ GmbH</a> *
-        </label>
-        <label class="ev-checkbox-label" id="widerruf-label" style="display:none;background:#fff3e0;border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;">
-          <input type="checkbox" name="sf_widerruf" id="sf_widerruf">
-          Ich möchte, dass ElevonIQ sofort mit der Leistungserbringung beginnt. Mir ist bekannt, dass ich mit vollständiger Leistungserbringung mein Widerrufsrecht verliere.
-        </label>
-        <label class="form-checkbox-label" style="display:flex;align-items:flex-start;gap:10px;margin-bottom:16px;">
-          <input type="checkbox" name="widerrufsverzicht" required style="margin-top:4px;flex-shrink:0;">
-          <span style="font-size:14px;color:#6B7280;line-height:1.5;">
-            Ich stimme zu, dass ElevonIQ vor Ablauf der Widerrufsfrist mit der Ausführung der beauftragten Dienstleistung beginnt. Mir ist bekannt, dass ich mein Widerrufsrecht verliere, sobald die Dienstleistung vollständig erbracht ist.
-            (<a href="/widerrufsrecht/" style="color:var(--color-teal-dark);text-decoration:underline;">Widerrufsrecht</a>)
-          </span>
-        </label>
+        <p class="form-hint" style="margin:12px 0 0;">Ihre Angaben und Unterlagen verwenden wir zur Bearbeitung Ihrer Anfrage, siehe <a href="/datenschutz/">Datenschutzhinweise</a>. Mit dem Absenden geben Sie keine Bestellung ab.</p>
 
         <div style="margin-top:28px;">
           <div class="cf-turnstile" data-eiq-turnstile style="margin-bottom:12px;"></div>
@@ -1123,11 +1088,11 @@
     <div class="faq-list">
       <details class="faq-item">
         <summary>Was kostet die Anfrage?</summary>
-        <div class="faq-answer">Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. und nur, wenn Sie diese im Formular ausdrücklich kostenpflichtig beauftragen.</div>
+        <div class="faq-answer">Die Anfrage und das Alternativangebot sind kostenlos und unverbindlich. Kostenpflichtig sind nur die optionalen Leistungen Vor-Ort-Check (989 € netto) und vertiefte Angebotsprüfung (249 € netto pro Gerät), jeweils zzgl. MwSt. Diese können Sie derzeit unverbindlich anfragen; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</div>
       </details>
       <details class="faq-item">
         <summary>Was ist der Unterschied zwischen kostenloser Anfrage und Beauftragung?</summary>
-        <div class="faq-answer">Mit der kostenlosen Anfrage erhalten Sie ein unverbindliches Alternativangebot. Eine kostenpflichtige Leistung beauftragen Sie nur, wenn Sie im Formular Vor-Ort-Check oder vertiefte Angebotsprüfung auswählen, Ihre Rechnungsdaten angeben und die Beauftragung ausdrücklich bestätigen.</div>
+        <div class="faq-answer">Über das Formular senden Sie immer eine kostenlose, unverbindliche Anfrage. Wählen Sie Vor-Ort-Check oder vertiefte Angebotsprüfung, erhalten Sie dazu ein Angebot. Eine kostenpflichtige Leistung kommt erst zustande, wenn Sie dieses Angebot gesondert beauftragen.</div>
       </details>
       <details class="faq-item">
         <summary>Was kostet ein Frequenzumrichter für den Aufzug?</summary>
@@ -1244,25 +1209,6 @@
     if (portal) portal.style.display = 'inline-block';
   });
 </script>
-<script>
-/* Widerrufsrecht toggle */
-(function(){
-  var radios=document.querySelectorAll('input[name="sf_besteller_typ"]');
-  var label=document.getElementById('widerruf-label');
-  var checkbox=document.getElementById('sf_widerruf');
-  if(!label||!radios.length)return;
-  radios.forEach(function(r){
-    r.addEventListener('change',function(){
-      if(r.value==='verbraucher'&&r.checked){
-        label.style.display='flex';
-      } else if(r.value==='unternehmer'&&r.checked){
-        label.style.display='none';
-        if(checkbox)checkbox.checked=false;
-      }
-    });
-  });
-}());
-</script>
 <script src="../../assets/js/nav.js" defer></script>
 <script src="../../assets/js/cookie-consent.js" defer></script>
 <!-- GA4 — nur nach Analytics-Consent -->
@@ -1315,22 +1261,18 @@ function fuTrack(name, params, done) {
   } catch (e) { finish(); }
 }
 
-/* Leistungsauswahl: kostenlose Anfrage vs. verbindliche kostenpflichtige Beauftragung.
-   Kostenpflichtig: Name, Auftraggeber, Rechnungsanschrift Pflicht (Vor-Ort-Check zusaetzlich Anlagenstandort),
-   Firma nur bei Unternehmern; ausdrueckliche Bestaetigung; Button benennt die Beauftragung.
-   Preise: netto zzgl. MwSt.; bei Verbrauchern Gesamtpreis inkl. 19 % USt. (Nettopreise unveraendert). */
+/* Anliegen: Ueber dieses Formular gehen nur kostenlose, unverbindliche Anfragen (Hotfix 10.12.2026).
+   Verbindliche kostenpflichtige Beauftragungen sind voruebergehend deaktiviert und sollen kuenftig
+   im ELEVATOR HUB erfolgen. Preise: netto zzgl. MwSt.; Verbraucher: Gesamtpreis inkl. 19 % USt. */
 (function () {
   var form = document.getElementById('frequenzumrichter-form');
   var select = document.getElementById('sf_service');
   var note = document.getElementById('fu-submit-note');
-  var order = document.getElementById('fu-order-fields');
-  var standort = document.getElementById('fu-standort-group');
-  var orderText = document.getElementById('fu-beauftragung-text');
   var btn = form.querySelector('button[type="submit"]');
   var SERVICES = {
-    'express-angebot': { paid: false, name: 'Alternativangebot' },
-    'vor-ort-check': { paid: true, name: 'Vor-Ort-Check', label: 'Vor-Ort-Check inkl. Umrichter-Check', net: '989 €', gross: '1.176,91 €', unit: '' },
-    'angebot-gegenpruefen': { paid: true, name: 'Vertiefte Angebotsprüfung', label: 'vertiefte Angebotsprüfung', net: '249 €', gross: '296,31 €', unit: ' pro Gerät' }
+    'express-angebot': { paid: false },
+    'vor-ort-check': { paid: true, name: 'Vor-Ort-Check', net: '989 €', gross: '1.176,91 €', unit: '' },
+    'angebot-gegenpruefen': { paid: true, name: 'vertiefte Angebotsprüfung', net: '249 €', gross: '296,31 €', unit: ' pro Gerät' }
   };
   function isConsumer() {
     var r = form.querySelector('input[name="sf_besteller_typ"]:checked');
@@ -1343,29 +1285,16 @@ function fuTrack(name, params, done) {
     var key = select && SERVICES[select.value] ? select.value : 'express-angebot';
     var svc = SERVICES[key];
     var consumer = isConsumer();
-    // Optionstexte: kostenlos bleibt kostenlos; kostenpflichtig netto bzw. brutto fuer Verbraucher
     Array.prototype.forEach.call(select.options, function (o) {
       var sv = SERVICES[o.value];
-      if (sv && sv.paid) o.textContent = sv.name + ': ' + (consumer ? sv.gross + ' inkl. USt.' : sv.net + ' netto');
+      if (sv && sv.paid) o.textContent = 'Anfrage ' + sv.name + ': ' + (consumer ? sv.gross + ' inkl. USt.' : sv.net + ' netto');
     });
-    var sentence = 'Verbindliche Beauftragung: ' + svc.name + ' ' + price(svc);
-    if (note) note.textContent = svc.paid ? sentence.replace(/\.?$/, '.') : 'Das Alternativangebot ist kostenlos und unverbindlich.';
-    if (btn) btn.textContent = svc.paid ? 'Kostenpflichtig beauftragen' : 'Kostenlos anfragen';
-    if (order) { order.hidden = !svc.paid; order.disabled = !svc.paid; }
-    var onsite = key === 'vor-ort-check';
-    if (standort) {
-      standort.hidden = !onsite;
-      var f = document.getElementById('sf_anlagenstandort');
-      if (f) f.disabled = !onsite;
+    if (note) {
+      note.textContent = svc.paid
+        ? 'Unverbindliche Anfrage, keine Beauftragung: Sie erhalten ein Angebot für ' + svc.name + ' (' + price(svc) + '). Mit dem Absenden entstehen keine Kosten.'
+        : 'Das Alternativangebot ist kostenlos und unverbindlich.';
     }
-    if (orderText && svc.paid) orderText.textContent = 'Ich beauftrage ElevonIQ verbindlich mit der Leistung „' + svc.label + '“ zum Preis von ' + price(svc) + ' gemäß den AGB.';
-    function setRequired(f, req) {
-      f.required = req;
-      var m = document.querySelector('label[for="' + f.id + '"] [data-fu-marker]');
-      if (m) { m.textContent = req ? '*' : '(optional)'; m.className = req ? 'req' : 'opt'; }
-    }
-    document.querySelectorAll('[data-fu-paid-required]').forEach(function (f) { setRequired(f, svc.paid); });
-    document.querySelectorAll('[data-fu-paid-business-required]').forEach(function (f) { setRequired(f, svc.paid && !consumer); });
+    if (btn) btn.textContent = svc.paid ? 'Unverbindlich anfragen' : 'Kostenlos anfragen';
   }
   if (select) select.addEventListener('change', update);
   form.querySelectorAll('input[name="sf_besteller_typ"]').forEach(function (r) { r.addEventListener('change', update); });
