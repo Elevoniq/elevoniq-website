@@ -2518,3 +2518,21 @@ button.eiq-ba__media:focus-visible { outline: 3px solid var(--color-teal-dark); 
   .eiq-ba__bridge path.eiq-ba__flow { stroke-dasharray: 6 6; animation: eiq-ba-flow 1.6s linear infinite; }
   @keyframes eiq-ba-flow { to { stroke-dashoffset: -24; } }
 }
+
+/* Turnstile-Hinweise (assets/js/turnstile.js) */
+.eiq-ts-msg {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-coral-aa);
+}
+.eiq-ts-msg__retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-navy);
+  text-decoration: underline;
+  cursor: pointer;
+}
