@@ -5,6 +5,7 @@
  */
 
 import { kv } from '@vercel/kv';
+import { verifyTurnstile } from './_turnstile.js';
 
 export const config = { runtime: 'edge' };
 
@@ -173,23 +174,16 @@ export default async function handler(request) {
   // Turnstile-Verifizierung
   const turnstileToken = formData.get('cf-turnstile-response') || '';
   if (!turnstileToken) {
+    console.warn('[turnstile] Token fehlt', JSON.stringify({ context: 'contact' }));
     return err(400, 'Sicherheitsverifikation fehlt. Bitte Seite neu laden und erneut versuchen.');
   }
 
-  let turnstileOk = false;
-  try {
-    const tv = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret: turnstileSecret, response: turnstileToken }),
-    });
-    const tvData = await tv.json();
-    turnstileOk = tvData.success === true;
-  } catch {
+  const turnstile = await verifyTurnstile({ secret: turnstileSecret, token: turnstileToken, context: 'contact' });
+  if (!turnstile.reachable) {
     return err(502, 'Sicherheitsverifikation konnte nicht geprüft werden. Bitte erneut versuchen.');
   }
 
-  if (!turnstileOk) {
+  if (!turnstile.ok) {
     return err(403, 'Sicherheitsverifikation fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.');
   }
 

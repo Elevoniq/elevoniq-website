@@ -2,7 +2,7 @@
  * contact-form.js — ElevonIQ Buchungsformular (inline, produktspezifisch)
  * Zuständig: Ben (ElevonIQ – Web-Entwicklung)
  *
- * Abhängigkeiten: Cloudflare Turnstile (geladen per <script> im HTML), cookie-consent.js
+ * Abhängigkeiten: Cloudflare Turnstile (assets/js/turnstile.js), cookie-consent.js
  * Env: funktioniert ohne API-Key, fällt dann auf Mail-Fallback zurück.
  */
 
@@ -82,6 +82,7 @@
               : 'Es ist ein Fehler aufgetreten. Bitte versuchen Sie es per E-Mail.';
             showStatus(status, msg, 'error');
             showFallback(fallback);
+            resetTurnstile();
             setSubmitState(submit, false);
           }
         })
@@ -92,9 +93,18 @@
             'error'
           );
           showFallback(fallback);
+          resetTurnstile();
           setSubmitState(submit, false);
         });
     });
+  }
+
+  // Ein Turnstile-Nachweis gilt nur fuer einen Serveraufruf: nach einem Fehler neu anfordern,
+  // sonst scheitert der naechste Versuch am bereits verbrauchten Token (403).
+  function resetTurnstile() {
+    if (window.turnstile && typeof window.turnstile.reset === 'function') {
+      try { window.turnstile.reset(); } catch (_) {}
+    }
   }
 
   /**
