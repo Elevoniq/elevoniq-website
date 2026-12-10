@@ -112,9 +112,6 @@ async function session({ consent = "accept", apiStatus = 201, apiBody, component
   await s.page.waitForTimeout(150);
   s.fill = async () => {
     await s.page.fill('input[name="sf_email"]', "test@example.com");
-    await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-    await s.page.check('input[name="sf_agb"]');
-    await s.page.check('input[name="widerrufsverzicht"]');
   };
   s.all = async () => JSON.parse((await s.page.evaluate(() => sessionStorage.getItem("__ev"))) || "[]");
   s.events = async () => (await s.all()).filter((e) => e.name === "form_submit_kontakt");
@@ -173,99 +170,36 @@ test("Serverfehler 5xx: keine Conversion, keine Weiterleitung", async () => {
   await s.context.close();
 });
 
-test("Kostenlose Anfrage: Button und Hinweis eindeutig, Bestellblock verborgen und nicht gesendet", async () => {
+test("Kostenlose Anfrage: Button und Hinweis eindeutig, keine Bestellerklärungen nötig", async () => {
   const s = await session({ consent: "decline" });
   assert.equal(await s.page.inputValue("#sf_service"), "express-angebot");
   assert.match(await s.page.textContent("#fu-submit-note"), /kostenlos und unverbindlich/);
   assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Kostenlos anfragen");
-  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
-  await s.fill();
+  await s.page.fill('input[name="sf_email"]', "test@example.com");
   await s.page.click("#frequenzumrichter-form button[type=submit]");
   await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
   const info = userInfoOf(s.uploads[0]);
-  for (const k of ["sf_rechnungsanschrift", "sf_anlagenstandort", "sf_beauftragung"]) assert.ok(!(k in info), k);
+  for (const k of ["sf_agb", "widerrufsverzicht", "sf_beauftragung", "sf_rechnungsanschrift"]) assert.ok(!(k in info), k);
   await s.context.close();
 });
 
-test("Kostenpflichtige Beauftragung: Rechnungsdaten und Bestätigung Pflicht, Button benennt die Beauftragung", async () => {
+test("Anfrage 989 €/249 €: nur unverbindlich, ohne Rechnungsdaten, Preise korrekt (netto/brutto)", async () => {
   const s = await session({ consent: "decline" });
   await s.page.selectOption("#sf_service", "vor-ort-check");
-  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Kostenpflichtig beauftragen");
-  assert.match(await s.page.textContent("#fu-submit-note"), /Verbindliche Beauftragung: Vor-Ort-Check 989 €/);
-  assert.equal(await s.page.isVisible("#fu-order-fields"), true);
-  assert.equal(await s.page.isVisible("#sf_anlagenstandort"), true);
-  assert.match(await s.page.textContent("#fu-beauftragung-text"), /verbindlich[\s\S]*989 € netto/);
-  // Nur E-Mail und Pflichtangaben reichen jetzt nicht
-  await s.fill();
-  await s.page.click("#frequenzumrichter-form button[type=submit]");
-  await s.page.waitForTimeout(300);
-  assert.equal(s.uploads.length, 0, "ohne Rechnungsdaten keine Übermittlung");
-  for (const id of ["#sf_vorname", "#sf_nachname", "#sf_firma", "#sf_auftraggeber", "#sf_rechnungsanschrift", "#sf_anlagenstandort"]) {
-    assert.equal(await s.page.$eval(id, (el) => el.required), true, id);
-  }
-  await s.page.fill("#sf_vorname", "Erika");
-  await s.page.fill("#sf_nachname", "Test");
-  await s.page.fill("#sf_firma", "Test Verwaltung GmbH");
-  await s.page.fill("#sf_auftraggeber", "Test Verwaltung GmbH");
-  await s.page.fill("#sf_rechnungsanschrift", "Teststrasse 1, 10115 Berlin");
-  await s.page.fill("#sf_anlagenstandort", "Beispielweg 2, 10115 Berlin");
-  await s.page.check("#sf_beauftragung");
+  assert.equal((await s.page.textContent("#frequenzumrichter-form button[type=submit]")).trim(), "Unverbindlich anfragen");
+  assert.match(await s.page.textContent("#fu-submit-note"), /Unverbindliche Anfrage, keine Beauftragung[\s\S]*989 € netto zzgl\. MwSt\.[\s\S]*keine Kosten/);
+  await s.page.check('input[name="sf_besteller_typ"][value="verbraucher"]');
+  assert.match(await s.page.textContent("#fu-submit-note"), /1\.176,91 € inkl\. 19 % USt\./);
+  assert.match(await s.page.textContent('#sf_service option[value="angebot-gegenpruefen"]'), /Anfrage vertiefte Angebotsprüfung: 296,31 € inkl\. USt\./);
+  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false);
+  assert.equal(await s.page.$eval("#sf_vorname", (el) => el.required), false);
+  await s.page.fill('input[name="sf_email"]', "test@example.com");
   await s.page.click("#frequenzumrichter-form button[type=submit]");
   await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
   const info = userInfoOf(s.uploads[0]);
   assert.equal(info.leistung, "vor-ort-check");
-  assert.equal(info.sf_rechnungsanschrift, "Teststrasse 1, 10115 Berlin");
-  assert.equal(info.sf_anlagenstandort, "Beispielweg 2, 10115 Berlin");
-  assert.equal(info.sf_beauftragung, "ja");
-  assert.equal(info.sf_auftraggeber, "Test Verwaltung GmbH");
-  await s.context.close();
-});
-
-test("Verbraucher / WEG: Firma optional, Auftraggeber Pflicht, Gesamtpreise inkl. USt.", async () => {
-  const s = await session({ consent: "decline" });
-  await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
-  await s.page.check('input[name="sf_besteller_typ"][value="verbraucher"]');
-  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false, "Firma optional für Verbraucher");
-  assert.equal(await s.page.$eval("#sf_auftraggeber", (el) => el.required), true);
-  assert.match(await s.page.textContent("#fu-submit-note"), /296,31 € inkl\. 19 % USt\. pro Gerät/);
-  await s.page.selectOption("#sf_service", "vor-ort-check");
-  assert.match(await s.page.textContent("#fu-submit-note"), /1\.176,91 € inkl\. 19 % USt\.$/);
-  assert.doesNotMatch(await s.page.textContent("#fu-submit-note"), /\.\.$/);
-  await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
-  assert.match(await s.page.textContent("#fu-beauftragung-text"), /296,31 € inkl\. 19 % USt\./);
-  assert.match(await s.page.textContent('#sf_service option[value="vor-ort-check"]'), /1\.176,91 € inkl\. USt\./);
-  await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-  assert.match(await s.page.textContent("#fu-submit-note"), /249 € netto zzgl\. MwSt\./);
-  assert.match(await s.page.textContent('#sf_service option[value="vor-ort-check"]'), /989 € netto/);
-  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), true);
-  // WEG als Verbraucher: vollstaendige Beauftragung ohne Firma
-  await s.page.check('input[name="sf_besteller_typ"][value="verbraucher"]');
-  await s.page.fill('input[name="sf_email"]', "weg@example.com");
-  await s.page.fill("#sf_vorname", "Erika");
-  await s.page.fill("#sf_nachname", "Test");
-  await s.page.fill("#sf_auftraggeber", "WEG Musterstrasse 1, vertreten durch Verwaltung Test");
-  await s.page.fill("#sf_rechnungsanschrift", "Musterstrasse 1, 10115 Berlin");
-  await s.page.check('input[name="sf_agb"]');
-  await s.page.check('input[name="widerrufsverzicht"]');
-  await s.page.check("#sf_beauftragung");
-  await s.page.click("#frequenzumrichter-form button[type=submit]");
-  await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
-  const info = userInfoOf(s.uploads[0]);
   assert.equal(info.sf_besteller_typ, "verbraucher");
-  assert.equal(info.sf_auftraggeber, "WEG Musterstrasse 1, vertreten durch Verwaltung Test");
-  assert.equal(info.company, "");
-  await s.context.close();
-});
-
-test("Vertiefte Angebotsprüfung: kein Anlagenstandort nötig; zurück zu kostenlos macht Name/Firma wieder optional", async () => {
-  const s = await session({ consent: "decline" });
-  await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
-  assert.equal(await s.page.isVisible("#sf_anlagenstandort"), false);
-  assert.match(await s.page.textContent("#fu-beauftragung-text"), /249 € netto/);
-  await s.page.click('.page-hero [data-fu-service="express-angebot"]');
-  assert.equal(await s.page.inputValue("#sf_service"), "express-angebot");
-  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false);
-  assert.equal(await s.page.isVisible("#fu-order-fields"), false);
+  for (const k of ["sf_agb", "widerrufsverzicht", "sf_beauftragung", "sf_rechnungsanschrift", "sf_auftraggeber"]) assert.ok(!(k in info), k);
   await s.context.close();
 });
 

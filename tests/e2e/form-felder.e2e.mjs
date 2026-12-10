@@ -60,8 +60,6 @@ test("Frequenzumrichter: userInfo enth√§lt alle Formularangaben, bisherige Schl√
   await page.fill("#sf_typennummer", "CIMR-G7A");
   await page.fill("#sf_hersteller", "Yaskawa");
   await page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-  await page.check('input[name="sf_agb"]');
-  await page.check('input[name="widerrufsverzicht"]');
   await page.locator('#frequenzumrichter-form button[type="submit"]').click();
   await page.waitForURL(/\/danke\//, { timeout: 5000 });
 
@@ -78,8 +76,8 @@ test("Frequenzumrichter: userInfo enth√§lt alle Formularangaben, bisherige Schl√
   // bisher verlorene Angaben
   assert.equal(info.sf_hersteller, "Yaskawa");
   assert.equal(info.sf_besteller_typ, "unternehmer");
-  assert.equal(info.sf_agb, "on");
-  assert.equal(info.widerrufsverzicht, "on");
+  // Hotfix 10.12.2026: nur unverbindliche Anfragen, keine AGB-/Widerrufserklaerung im Formular
+  assert.ok(!("sf_agb" in info) && !("widerrufsverzicht" in info));
   assert.ok(!("queueType" in info));
   await context.close();
 });

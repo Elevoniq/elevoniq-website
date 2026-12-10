@@ -54,6 +54,23 @@ function normalizeEmail(value) {
   return email;
 }
 
+// Queues, ueber die die Website nur unverbindliche Anfragen annimmt (Hotfix 10.12.2026):
+// other-documents = Frequenzumrichter. Verbindliche kostenpflichtige Beauftragungen sind dort
+// voruebergehend deaktiviert und sollen kuenftig im ELEVATOR HUB erfolgen. Felder, die eine
+// Bestellung oder Bestellerklaerung darstellen koennten, werden auch bei manipulierten Anfragen
+// entfernt; das Backend erhaelt ausdruecklich verbindlicheBeauftragung=false.
+const NON_BINDING_QUEUES = ['other-documents'];
+const ORDER_FIELD_PATTERN = /beauftrag|bestell|widerruf|agb|rechnungsanschrift|auftraggeber|anlagenstandort/i;
+
+function markNonBinding(info) {
+  for (const key of Object.keys(info)) {
+    if (ORDER_FIELD_PATTERN.test(key)) delete info[key];
+  }
+  info.anfrageart = 'unverbindliche Anfrage';
+  info.verbindlicheBeauftragung = false;
+  return info;
+}
+
 function err(status, message) {
   return new Response(JSON.stringify({ error: message }), {
     status,
@@ -313,6 +330,11 @@ export default async function handler(request) {
     // Geprüfte Adresse gewinnt gegen ein gleichnamiges Formularfeld aus ...meta
     userInfo.email = uploadEmail;
     upstreamData.set('userInfo', JSON.stringify(userInfo));
+  }
+
+  if (NON_BINDING_QUEUES.includes(queueType)) {
+    const info = upstreamData.get('userInfo') ? JSON.parse(upstreamData.get('userInfo')) : { email: uploadEmail };
+    upstreamData.set('userInfo', JSON.stringify(markNonBinding(info)));
   }
 
   let upstream;
