@@ -228,6 +228,10 @@ test("Verbraucher / WEG: Firma optional, Auftraggeber Pflicht, Gesamtpreise inkl
   assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false, "Firma optional für Verbraucher");
   assert.equal(await s.page.$eval("#sf_auftraggeber", (el) => el.required), true);
   assert.match(await s.page.textContent("#fu-submit-note"), /296,31 € inkl\. 19 % USt\. pro Gerät/);
+  await s.page.selectOption("#sf_service", "vor-ort-check");
+  assert.match(await s.page.textContent("#fu-submit-note"), /1\.176,91 € inkl\. 19 % USt\.$/);
+  assert.doesNotMatch(await s.page.textContent("#fu-submit-note"), /\.\.$/);
+  await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
   assert.match(await s.page.textContent("#fu-beauftragung-text"), /296,31 € inkl\. 19 % USt\./);
   assert.match(await s.page.textContent('#sf_service option[value="vor-ort-check"]'), /1\.176,91 € inkl\. USt\./);
   await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');

@@ -1348,7 +1348,8 @@ function fuTrack(name, params, done) {
       var sv = SERVICES[o.value];
       if (sv && sv.paid) o.textContent = sv.name + ': ' + (consumer ? sv.gross + ' inkl. USt.' : sv.net + ' netto');
     });
-    if (note) note.textContent = svc.paid ? 'Verbindliche Beauftragung: ' + svc.name + ' ' + price(svc) + '.' : 'Das Alternativangebot ist kostenlos und unverbindlich.';
+    var sentence = 'Verbindliche Beauftragung: ' + svc.name + ' ' + price(svc);
+    if (note) note.textContent = svc.paid ? sentence.replace(/\.?$/, '.') : 'Das Alternativangebot ist kostenlos und unverbindlich.';
     if (btn) btn.textContent = svc.paid ? 'Kostenpflichtig beauftragen' : 'Kostenlos anfragen';
     if (order) { order.hidden = !svc.paid; order.disabled = !svc.paid; }
     var onsite = key === 'vor-ort-check';
