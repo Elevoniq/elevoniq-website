@@ -32,7 +32,21 @@ Grundlage: Website-Repository `Elevoniq/elevoniq-website` (Branch `main`). Das h
 | `CONTACT_AUTOREPLY` | `api/contact.js` | Bestätigungsmail an/aus |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | implizit über `@vercel/kv` | Rate-Limits |
 
-Ob und für welche Umgebungen (Production/Preview) diese Variablen in Vercel gesetzt sind, ist aus dieser Sitzung nicht einsehbar → im Vercel-Dashboard prüfen (nur Namen, nicht Werte).
+Stand Vercel-Dashboard (Screenshot 10.12.2026, nur Namen):
+
+| Variable | Umgebungen | Typ | Zuletzt geändert |
+|---|---|---|---|
+| `TURNSTILE_SECRET_KEY` | Production, Preview | Secret | 02.11. |
+| `EMAIL_SEND_API_KEY` | Production, Preview | Secret | 01.11. |
+| `HUB_API_KEY` | Production, Preview | Secret | 18.06. |
+| `GLOBAL_CONFIG` | Production, Preview, Development | Config | 14.09. (im Website-Code nicht verwendet) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL`, `REDIS_URL` | Production, Preview | Secret (Upstash) | 14.09. |
+
+Folgerungen:
+- `CONTACT_MAIL_TO` und `CONTACT_AUTOREPLY` sind nicht gesetzt: Empfänger ist der Code-Standard `anfragen@elevoniq.de`, Bestätigungsmail aus.
+- `EMAIL_SEND_API_KEY` wurde seit 01.11. nicht geändert; der 403 seit 04.12. liegt also auf Backend-Seite (Key widerrufen/geändert oder Berechtigung entzogen).
+- KV ist in Production vorhanden: Rate-Limits fail-closed sind möglich.
+- Produktions-Keys stehen auch in Preview. Jeder Branch-Deploy läuft damit mit Produktionszugang. Da `/api/upload` und `/api/contact` Anfragen von Preview-Domains ohnehin ablehnen (Origin-Prüfung), geht durch „nur Production“ keine Funktion verloren.
 
 ### Abgleich mit Shas Anforderungen
 
