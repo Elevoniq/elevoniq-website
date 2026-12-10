@@ -993,7 +993,7 @@
             <option value="vor-ort-check">Vor-Ort-Check: 989 € netto</option>
             <option value="angebot-gegenpruefen">Vertiefte Angebotsprüfung: 249 € netto</option>
           </select>
-          <div class="form-hint" id="fu-service-hint">Die Anfrage ist kostenlos. Vor-Ort-Check und vertiefte Angebotsprüfung sind verbindliche, kostenpflichtige Beauftragungen zzgl. MwSt.</div>
+          <div class="form-hint" id="fu-service-hint">Die Anfrage ist kostenlos. Vor-Ort-Check und vertiefte Angebotsprüfung sind verbindliche, kostenpflichtige Beauftragungen (Unternehmer: netto zzgl. MwSt., Verbraucher: Gesamtpreis inkl. USt.).</div>
         </div>
 
         <div class="form-group">
@@ -1016,7 +1016,7 @@
 
         <div class="form-group">
           <label class="form-label" for="sf_firma">Firma / Hausverwaltung <span class="opt" data-fu-marker>(optional)</span></label>
-          <input class="form-input" type="text" id="sf_firma" name="sf_firma" data-fu-paid-required placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
+          <input class="form-input" type="text" id="sf_firma" name="sf_firma" data-fu-paid-business-required placeholder="z. B. Wohnungsbaugesellschaft Berlin GmbH" autocomplete="organization">
         </div>
 
         <div class="form-group">
@@ -1042,7 +1042,12 @@
 
         <fieldset class="fu-order" id="fu-order-fields" hidden disabled>
           <legend>Angaben für die kostenpflichtige Beauftragung</legend>
-          <p class="form-hint" style="margin-top:0;">Für Rechnung und Auftragsbestätigung benötigen wir zusätzlich Name, Firma und Rechnungsanschrift.</p>
+          <p class="form-hint" style="margin-top:0;">Für Rechnung und Auftragsbestätigung benötigen wir zusätzlich Ihren Namen, den Auftraggeber und die Rechnungsanschrift. Die Firmenangabe ist nur bei Unternehmern Pflicht.</p>
+          <div class="form-group">
+            <label class="form-label" for="sf_auftraggeber">Auftraggeber <span class="req">*</span></label>
+            <input class="form-input" type="text" id="sf_auftraggeber" name="sf_auftraggeber" maxlength="200" placeholder="z. B. Muster GmbH oder WEG Musterstraße 1" required aria-describedby="fu-auftraggeber-hint">
+            <div class="form-hint" id="fu-auftraggeber-hint">Wer die Leistung beauftragt und die Rechnung erhält. Bei einer Wohnungseigentümergemeinschaft bitte die WEG angeben, z. B. „WEG Musterstraße 1, vertreten durch Verwaltung Muster GmbH“. Bei Privatpersonen Ihren Namen.</div>
+          </div>
           <div class="form-group">
             <label class="form-label" for="sf_rechnungsanschrift">Rechnungsanschrift <span class="req">*</span></label>
             <textarea class="form-input" id="sf_rechnungsanschrift" name="sf_rechnungsanschrift" rows="3" maxlength="400" placeholder="Firma, Straße und Hausnummer, PLZ und Ort" required autocomplete="street-address"></textarea>
@@ -1311,39 +1316,58 @@ function fuTrack(name, params, done) {
 }
 
 /* Leistungsauswahl: kostenlose Anfrage vs. verbindliche kostenpflichtige Beauftragung.
-   Bei kostenpflichtiger Auswahl werden Name, Firma, Rechnungsanschrift (und beim Vor-Ort-Check der
-   Anlagenstandort) Pflicht, die Beauftragung muss ausdruecklich bestaetigt werden, der Button benennt sie. */
+   Kostenpflichtig: Name, Auftraggeber, Rechnungsanschrift Pflicht (Vor-Ort-Check zusaetzlich Anlagenstandort),
+   Firma nur bei Unternehmern; ausdrueckliche Bestaetigung; Button benennt die Beauftragung.
+   Preise: netto zzgl. MwSt.; bei Verbrauchern Gesamtpreis inkl. 19 % USt. (Nettopreise unveraendert). */
 (function () {
+  var form = document.getElementById('frequenzumrichter-form');
   var select = document.getElementById('sf_service');
   var note = document.getElementById('fu-submit-note');
   var order = document.getElementById('fu-order-fields');
   var standort = document.getElementById('fu-standort-group');
   var orderText = document.getElementById('fu-beauftragung-text');
-  var btn = document.querySelector('#frequenzumrichter-form button[type="submit"]');
+  var btn = form.querySelector('button[type="submit"]');
   var SERVICES = {
-    'express-angebot': { paid: false, note: 'Das Alternativangebot ist kostenlos und unverbindlich.', button: 'Kostenlos anfragen' },
-    'vor-ort-check': { paid: true, note: 'Verbindliche Beauftragung: Vor-Ort-Check 989 € netto zzgl. MwSt.', button: 'Kostenpflichtig beauftragen', label: 'Vor-Ort-Check inkl. Umrichter-Check zum Preis von 989 € netto zzgl. MwSt.' },
-    'angebot-gegenpruefen': { paid: true, note: 'Verbindliche Beauftragung: vertiefte Angebotsprüfung 249 € netto zzgl. MwSt. pro Gerät.', button: 'Kostenpflichtig beauftragen', label: 'vertiefte Angebotsprüfung zum Preis von 249 € netto zzgl. MwSt. pro Gerät' }
+    'express-angebot': { paid: false, name: 'Alternativangebot' },
+    'vor-ort-check': { paid: true, name: 'Vor-Ort-Check', label: 'Vor-Ort-Check inkl. Umrichter-Check', net: '989 €', gross: '1.176,91 €', unit: '' },
+    'angebot-gegenpruefen': { paid: true, name: 'Vertiefte Angebotsprüfung', label: 'vertiefte Angebotsprüfung', net: '249 €', gross: '296,31 €', unit: ' pro Gerät' }
   };
+  function isConsumer() {
+    var r = form.querySelector('input[name="sf_besteller_typ"]:checked');
+    return !!(r && r.value === 'verbraucher');
+  }
+  function price(svc) {
+    return isConsumer() ? svc.gross + ' inkl. 19 % USt.' + svc.unit : svc.net + ' netto zzgl. MwSt.' + svc.unit;
+  }
   function update() {
-    var svc = SERVICES[select && select.value] || SERVICES['express-angebot'];
-    if (note) note.textContent = svc.note;
-    if (btn) btn.textContent = svc.button;
+    var key = select && SERVICES[select.value] ? select.value : 'express-angebot';
+    var svc = SERVICES[key];
+    var consumer = isConsumer();
+    // Optionstexte: kostenlos bleibt kostenlos; kostenpflichtig netto bzw. brutto fuer Verbraucher
+    Array.prototype.forEach.call(select.options, function (o) {
+      var sv = SERVICES[o.value];
+      if (sv && sv.paid) o.textContent = sv.name + ': ' + (consumer ? sv.gross + ' inkl. USt.' : sv.net + ' netto');
+    });
+    if (note) note.textContent = svc.paid ? 'Verbindliche Beauftragung: ' + svc.name + ' ' + price(svc) + '.' : 'Das Alternativangebot ist kostenlos und unverbindlich.';
+    if (btn) btn.textContent = svc.paid ? 'Kostenpflichtig beauftragen' : 'Kostenlos anfragen';
     if (order) { order.hidden = !svc.paid; order.disabled = !svc.paid; }
-    var onsite = select && select.value === 'vor-ort-check';
+    var onsite = key === 'vor-ort-check';
     if (standort) {
       standort.hidden = !onsite;
       var f = document.getElementById('sf_anlagenstandort');
       if (f) f.disabled = !onsite;
     }
-    if (orderText && svc.label) orderText.textContent = 'Ich beauftrage ElevonIQ verbindlich mit der Leistung „' + svc.label + '“ gemäß den AGB.';
-    document.querySelectorAll('[data-fu-paid-required]').forEach(function (f) {
-      f.required = svc.paid;
-      var label = document.querySelector('label[for="' + f.id + '"] [data-fu-marker]');
-      if (label) { label.textContent = svc.paid ? '*' : '(optional)'; label.className = svc.paid ? 'req' : 'opt'; }
-    });
+    if (orderText && svc.paid) orderText.textContent = 'Ich beauftrage ElevonIQ verbindlich mit der Leistung „' + svc.label + '“ zum Preis von ' + price(svc) + ' gemäß den AGB.';
+    function setRequired(f, req) {
+      f.required = req;
+      var m = document.querySelector('label[for="' + f.id + '"] [data-fu-marker]');
+      if (m) { m.textContent = req ? '*' : '(optional)'; m.className = req ? 'req' : 'opt'; }
+    }
+    document.querySelectorAll('[data-fu-paid-required]').forEach(function (f) { setRequired(f, svc.paid); });
+    document.querySelectorAll('[data-fu-paid-business-required]').forEach(function (f) { setRequired(f, svc.paid && !consumer); });
   }
   if (select) select.addEventListener('change', update);
+  form.querySelectorAll('input[name="sf_besteller_typ"]').forEach(function (r) { r.addEventListener('change', update); });
   document.querySelectorAll('[data-fu-service]').forEach(function (el) {
     el.addEventListener('click', function () {
       var v = el.getAttribute('data-fu-service');

@@ -200,12 +200,13 @@ test("Kostenpflichtige Beauftragung: Rechnungsdaten und Bestätigung Pflicht, Bu
   await s.page.click("#frequenzumrichter-form button[type=submit]");
   await s.page.waitForTimeout(300);
   assert.equal(s.uploads.length, 0, "ohne Rechnungsdaten keine Übermittlung");
-  for (const id of ["#sf_vorname", "#sf_nachname", "#sf_firma", "#sf_rechnungsanschrift", "#sf_anlagenstandort"]) {
+  for (const id of ["#sf_vorname", "#sf_nachname", "#sf_firma", "#sf_auftraggeber", "#sf_rechnungsanschrift", "#sf_anlagenstandort"]) {
     assert.equal(await s.page.$eval(id, (el) => el.required), true, id);
   }
   await s.page.fill("#sf_vorname", "Erika");
   await s.page.fill("#sf_nachname", "Test");
   await s.page.fill("#sf_firma", "Test Verwaltung GmbH");
+  await s.page.fill("#sf_auftraggeber", "Test Verwaltung GmbH");
   await s.page.fill("#sf_rechnungsanschrift", "Teststrasse 1, 10115 Berlin");
   await s.page.fill("#sf_anlagenstandort", "Beispielweg 2, 10115 Berlin");
   await s.page.check("#sf_beauftragung");
@@ -216,6 +217,39 @@ test("Kostenpflichtige Beauftragung: Rechnungsdaten und Bestätigung Pflicht, Bu
   assert.equal(info.sf_rechnungsanschrift, "Teststrasse 1, 10115 Berlin");
   assert.equal(info.sf_anlagenstandort, "Beispielweg 2, 10115 Berlin");
   assert.equal(info.sf_beauftragung, "ja");
+  assert.equal(info.sf_auftraggeber, "Test Verwaltung GmbH");
+  await s.context.close();
+});
+
+test("Verbraucher / WEG: Firma optional, Auftraggeber Pflicht, Gesamtpreise inkl. USt.", async () => {
+  const s = await session({ consent: "decline" });
+  await s.page.selectOption("#sf_service", "angebot-gegenpruefen");
+  await s.page.check('input[name="sf_besteller_typ"][value="verbraucher"]');
+  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), false, "Firma optional für Verbraucher");
+  assert.equal(await s.page.$eval("#sf_auftraggeber", (el) => el.required), true);
+  assert.match(await s.page.textContent("#fu-submit-note"), /296,31 € inkl\. 19 % USt\. pro Gerät/);
+  assert.match(await s.page.textContent("#fu-beauftragung-text"), /296,31 € inkl\. 19 % USt\./);
+  assert.match(await s.page.textContent('#sf_service option[value="vor-ort-check"]'), /1\.176,91 € inkl\. USt\./);
+  await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
+  assert.match(await s.page.textContent("#fu-submit-note"), /249 € netto zzgl\. MwSt\./);
+  assert.match(await s.page.textContent('#sf_service option[value="vor-ort-check"]'), /989 € netto/);
+  assert.equal(await s.page.$eval("#sf_firma", (el) => el.required), true);
+  // WEG als Verbraucher: vollstaendige Beauftragung ohne Firma
+  await s.page.check('input[name="sf_besteller_typ"][value="verbraucher"]');
+  await s.page.fill('input[name="sf_email"]', "weg@example.com");
+  await s.page.fill("#sf_vorname", "Erika");
+  await s.page.fill("#sf_nachname", "Test");
+  await s.page.fill("#sf_auftraggeber", "WEG Musterstrasse 1, vertreten durch Verwaltung Test");
+  await s.page.fill("#sf_rechnungsanschrift", "Musterstrasse 1, 10115 Berlin");
+  await s.page.check('input[name="sf_agb"]');
+  await s.page.check('input[name="widerrufsverzicht"]');
+  await s.page.check("#sf_beauftragung");
+  await s.page.click("#frequenzumrichter-form button[type=submit]");
+  await s.page.waitForURL(/\/danke\//, { timeout: 5000 });
+  const info = userInfoOf(s.uploads[0]);
+  assert.equal(info.sf_besteller_typ, "verbraucher");
+  assert.equal(info.sf_auftraggeber, "WEG Musterstrasse 1, vertreten durch Verwaltung Test");
+  assert.equal(info.company, "");
   await s.context.close();
 });
 

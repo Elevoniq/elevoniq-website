@@ -64,8 +64,14 @@ test("Formular: nur E-Mail Pflicht, Telefon und Zustand optional, Upload mit Ang
   const required = [...free.matchAll(/<(input|select|textarea)[^>]*\bname="([^"]+)"[^>]*\srequired(?=[\s>])/g)].map((m) => m[2]);
   assert.deepEqual([...new Set(required)].sort(), ["sf_agb", "sf_besteller_typ", "sf_email", "sf_service", "widerrufsverzicht"]);
   assert.match(form, /<fieldset class="fu-order" id="fu-order-fields" hidden disabled>/);
-  for (const n of ["sf_rechnungsanschrift", "sf_anlagenstandort", "sf_beauftragung"]) assert.match(form, new RegExp(`name="${n}"[^>]*\\srequired(?=[\\s>])`), n);
-  assert.equal((form.match(/data-fu-paid-required/g) || []).length, 3, "Vorname, Nachname, Firma bei Beauftragung Pflicht");
+  for (const n of ["sf_auftraggeber", "sf_rechnungsanschrift", "sf_anlagenstandort", "sf_beauftragung"]) assert.match(form, new RegExp(`name="${n}"[^>]*\\srequired(?=[\\s>])`), n);
+  assert.equal((form.match(/data-fu-paid-required/g) || []).length, 2, "Vorname, Nachname bei Beauftragung Pflicht");
+  assert.match(form, /id="sf_firma" name="sf_firma" data-fu-paid-business-required/, "Firma nur bei Unternehmern Pflicht");
+  assert.match(form, /WEG Musterstraße 1, vertreten durch Verwaltung/);
+  // Bruttopreise fuer Verbraucher korrekt aus den unveraenderten Nettopreisen (19 % USt.)
+  assert.ok(html.includes("gross: '1.176,91 €'") && html.includes("gross: '296,31 €'"));
+  assert.equal(Math.round(989 * 119) / 100, 1176.91);
+  assert.equal(Math.round(249 * 119) / 100, 296.31);
   assert.match(form, /name="sf_telefon"/);
   assert.match(form, /name="sf_anlagenstatus"/);
   assert.match(form, /type="file" id="files" name="files" accept="\.pdf,\.jpg,\.jpeg,\.png" multiple/);

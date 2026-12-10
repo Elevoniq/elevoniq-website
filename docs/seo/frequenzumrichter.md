@@ -55,7 +55,8 @@ Offene Prüfliste für eine Vertiefung (je Anbieter: Aussage, Beleg, Quelle, Dat
 - Fehler: Servermeldung bei 400, Verweis auf documents@, neues Turnstile-Token auch nach Verbindungsfehler.
 - FAQ überarbeitet (9 Fragen) + FAQPage-Schema; Widerspruch „alles kostenlos“ behoben.
 - Nachhaltigkeitsnachweis-iframe mit relativem Pfad.
-- Kostenlose Anfrage vs. kostenpflichtige Beauftragung: Button „Kostenlos anfragen“ bzw. „Kostenpflichtig beauftragen“; bei 989 €/249 € werden Vorname, Nachname, Firma, Rechnungsanschrift (Vor-Ort-Check zusätzlich Anlagenstandort) Pflicht und die Beauftragung muss ausdrücklich bestätigt werden (`sf_beauftragung`). Bei kostenloser Anfrage bleiben Name und Firma optional, der Bestellblock wird nicht gesendet.
+- Kostenlose Anfrage vs. kostenpflichtige Beauftragung: Button „Kostenlos anfragen“ bzw. „Kostenpflichtig beauftragen“; bei 989 €/249 € werden Vorname, Nachname, Auftraggeber (`sf_auftraggeber`, z. B. „WEG Musterstraße 1, vertreten durch Verwaltung …“), Rechnungsanschrift (Vor-Ort-Check zusätzlich Anlagenstandort) Pflicht, die Firma nur bei Unternehmern; die Beauftragung muss ausdrücklich bestätigt werden (`sf_beauftragung`). Bei kostenloser Anfrage bleiben Name und Firma optional, der Bestellblock wird nicht gesendet.
+- Preise: Nettopreise unverändert; wählt jemand „Verbraucher“, zeigen Leistungsauswahl, Hinweis und Bestätigungstext den Gesamtpreis inkl. 19 % USt. (989 € → 1.176,91 €, 249 € → 296,31 € pro Gerät).
 - Unterlagen: Angebot und Prüfbericht als „Bevorzugt“, Typenschildfoto und Modellbezeichnung als „Alternativ“; JPG/PNG unverändert erlaubt.
 - Vergleichskriterien aus Betreibersicht (Gesamtpreis, Lieferzeit, Leistungsumfang, technische Eignung, Vertrags- und Zahlungsbedingungen).
 - Generalüberholung: Ablauf neutral beschrieben; TÜV-Hinweis, „2 Jahre Garantie“, Nachhaltigkeitsbonus und eingebetteter Nachhaltigkeitsnachweis (zeigt 250 € Bonus) entfernt; Vor-Ort-Check „Termin nach Verfügbarkeit“ statt „max. 5 Werktage“.
@@ -77,7 +78,30 @@ Offene Prüfliste für eine Vertiefung (je Anbieter: Aussage, Beleg, Quelle, Dat
 | Preise 0 € / 989 € / 249 € | unverändert | – |
 | Kundenstimme | entfernt | dokumentierte Einwilligung |
 
-## 6. Offene fachliche Freigabepunkte
+## 6. Entscheidungen (10.12.2026)
+
+- Primäre Zielgruppe B2B; WEGs und private Aufzugseigentümer werden nicht ausgeschlossen.
+- Kostenlose Anfrage bleibt zentraler Einstieg; Name und Firma optional.
+- Kostenpflichtige Folgebeauftragungen künftig bevorzugt im ELEVATOR HUB; bis Sha die Funktion bestätigt, bleiben die Beauftragungen auf der Seite bestehen.
+- Keine weiteren unbelegten Garantie-, Zertifizierungs- oder Lieferzeitversprechen.
+- Vorher-Nachher bleibt bis zur Freigabe des Praxisfalls unveröffentlicht.
+- Keyword-Planner-Auswertung wird separat ergänzt.
+
+## 7. Rechtliche Prüfpunkte (produktübergreifend)
+
+| Punkt | Befund | Seiten |
+|---|---|---|
+| B2B-Hinweis vs. Verbraucherauswahl | Preisblock: „richtet sich ausschließlich an Unternehmer … Nutzung durch Verbraucher ist ausgeschlossen“; Formular bietet „Verbraucher (privat)“ an. Widerspricht der Entscheidung, WEGs und Private nicht auszuschließen | B2B-Hinweis: 13 Seiten (u. a. Frequenzumrichter, Prüfbericht-Check, Angebotsprüfung, Vertragscheck, Modernisierung, Zustandsbericht, Laufende Betreuung); Verbraucherauswahl: Frequenzumrichter, Prüfbericht-Check, Angebotsprüfung, Vertragscheck |
+| WEG als Auftraggeber | Einordnung als Unternehmer oder Verbraucher klären; Auftraggeber jetzt separat erfasst (`sf_auftraggeber`) | alle Beauftragungsformulare |
+| Preisangaben | Verbraucher: Gesamtpreis inkl. USt. (auf der Frequenzumrichter-Seite im Formular umgesetzt; Preisblock zeigt weiterhin netto) | alle Seiten mit Preisen |
+| Button-Beschriftung | „Kostenpflichtig beauftragen“ bei Beauftragung, „Kostenlos anfragen“ sonst; produktübergreifend vereinheitlichen | alle Beauftragungsformulare |
+| Pflichtinformationen Art. 246a EGBGB | vorhanden auf Prüfbericht-Check und Angebotsprüfung, **fehlen auf der Frequenzumrichter-Seite** | Frequenzumrichter, ggf. weitere |
+| Widerrufsrecht / Widerrufsverzicht | „widerrufsverzicht“ ist auch bei der kostenlosen Anfrage und bei Unternehmern Pflicht; Verbraucher-Checkbox `sf_widerruf` zusätzlich | Frequenzumrichter, Prüfbericht-Check, Angebotsprüfung, Vertragscheck |
+| AGB | Geltung für Verbraucher und WEGs, Bezug zu Garantie und Nachhaltigkeitsbonus | AGB |
+
+Diese Punkte sind nicht umgesetzt, sondern für die rechtliche Abnahme dokumentiert.
+
+## 8. Offene fachliche Freigabepunkte
 
 1. **Keyword-Planner-Auswertung** fehlt noch (Suchvolumen für Preis, Kosten, Reparatur, Austausch, Lieferzeit, defekt, generalüberholt, Ersatzgerät). Danach Title/Meta und Abschnitt „Kosten und Lieferzeit“ nachschärfen.
 2. **Preis der Angebotsprüfung:** hier 249 € netto pro Gerät, auf dem Prüfbericht-Check „Angebot prüfen: 148 €“ (249 € dort = „Angebote einholen“). Einheitliche Preislogik festlegen; nicht geändert.
@@ -85,5 +109,6 @@ Offene Prüfliste für eine Vertiefung (je Anbieter: Aussage, Beleg, Quelle, Dat
 4. Bedingungen des Nachhaltigkeitsbonus.
 5. Praxisfall 21.05.2026: anonymisierte Beträge und Inhalte nach ausdrücklicher Freigabe; Bilder gemäß `docs/komponenten/vorher-nachher.md`.
 6. Kundenstimme nur mit dokumentierter Einwilligung.
-7. Mit Sha (PR #64): JPG/PNG für Typenschildfotos (P0 sieht „nur PDF“ vor); Felder `sf_telefon`, `sf_anlagenstatus`, `sf_rechnungsanschrift`, `sf_anlagenstandort`, `sf_beauftragung` in `userInfo` (P0 sieht max. 10 Textfelder vor); Bereitstellung der Ergebnisse im ELEVATOR HUB; Kennzeichnung kostenpflichtiger Beauftragungen im Backend.
-8. Rechtlich prüfen: Bestelltext und Button bei kostenpflichtiger Beauftragung; Angebot richtet sich laut Preisblock nur an Unternehmer, das Formular bietet weiterhin „Verbraucher“ an.
+7. Mit Sha (PR #64): JPG/PNG für Typenschildfotos (P0 sieht „nur PDF“ vor); Felder `sf_telefon`, `sf_anlagenstatus`, `sf_auftraggeber`, `sf_rechnungsanschrift`, `sf_anlagenstandort`, `sf_beauftragung` in `userInfo` (P0 sieht max. 10 Textfelder vor); Bereitstellung der Ergebnisse im ELEVATOR HUB; Kennzeichnung kostenpflichtiger Beauftragungen im Backend.
+8. Rechtliche Abnahme gemäß Abschnitt 7.
+9. ELEVATOR HUB: Bestätigung durch Sha, ob und wann kostenpflichtige Folgebeauftragungen dort möglich sind; danach Beauftragung auf der Seite auf den HUB umstellen.
