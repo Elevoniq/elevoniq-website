@@ -1,7 +1,7 @@
 import { kv } from '@vercel/kv';
 import { verifyTurnstile } from './_turnstile.js';
 import { errorResponse, readUpstreamCode, mapUpstreamError, readRetryAfter } from './_upload-errors.js';
-import { checkAttempts, checkUploadQuota, readLimits } from './_rate-limit.js';
+import { checkAttempts, checkUploadQuota, readLimits, recordFailure } from './_rate-limit.js';
 
 export const config = { runtime: 'edge' };
 
@@ -12,6 +12,10 @@ const ALLOWED_ORIGINS = [
 
 const MAX_FILE_SIZE = 4_000_000; // Backend: DOCUMENT_TOO_LARGE ab 4.000.000 Byte je Datei
 const MAX_FILES = 5;
+const MAX_TOTAL_FILE_BYTES = 4 * 1024 * 1024; // Summe aller Dateien, wie im Formular
+// Vercel nimmt hoechstens 4,5 MB je Request an. Ganze Anfrage inkl. Multipart-Overhead
+// (Feldnamen, Trennzeilen, Turnstile-Token, userInfo) wird vor dem Parsen begrenzt.
+const MAX_REQUEST_BYTES = 4_500_000;
 
 // S-02: Allowlist — kein angreiferkontrollierter Wert darf in die Backend-URL interpoliert werden.
 // Werte entsprechen den drei Upload-Formularen (pruefbericht-check, angebotspruefung, frequenzumrichter).
@@ -106,6 +110,7 @@ function rateLimitSecret() {
 }
 
 function limitError(result) {
+  if (result.unavailable) return err('RATE_LIMIT_UNAVAILABLE', undefined, result.retryAfter);
   const daily = result.scope.endsWith('day');
   console.warn('[rate-limit] Limit erreicht', JSON.stringify({ scope: result.scope, retryAfter: result.retryAfter }));
   return err(daily ? 'RATE_LIMIT_DAY' : 'RATE_LIMIT', undefined, result.retryAfter);
@@ -194,7 +199,24 @@ async function validateFile(file, queueType) {
   return null;
 }
 
+function clientIpOf(request) {
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
+}
+
+// Fehlversuche (400/403/413: Herkunft, Turnstile, Formular, Dateien) je IP zaehlen,
+// damit auch erfolglose Missbrauchsversuche begrenzt werden.
+const COUNTED_FAILURES = [400, 403, 413];
+
 export default async function handler(request) {
+  const response = await handleUpload(request);
+  if (COUNTED_FAILURES.includes(response.status)) {
+    const ip = clientIpOf(request);
+    if (ip) await recordFailure({ store: kv, ip, secret: rateLimitSecret() });
+  }
+  return response;
+}
+
+async function handleUpload(request) {
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Methode nicht erlaubt.', code: 'METHOD_NOT_ALLOWED' }), {
       status: 405,
@@ -213,7 +235,7 @@ export default async function handler(request) {
   }
 
   // S-03: IP aus x-forwarded-for extrahieren (Vercel setzt diesen Header zuverlässig).
-  const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
+  const clientIp = clientIpOf(request);
   if (!clientIp) {
     return err('FORM_INVALID');
   }
@@ -223,6 +245,12 @@ export default async function handler(request) {
   const attempts = await checkAttempts({ store: kv, ip: clientIp, limits, secret: rateLimitSecret() });
   if (!attempts.ok) {
     return limitError(attempts);
+  }
+
+  // Gesamtgroesse vor dem Parsen: Content-Length inkl. Multipart-Overhead
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return err('PAYLOAD_TOO_LARGE');
   }
 
   const apiKey = process.env.HUB_API_KEY;
@@ -279,6 +307,9 @@ export default async function handler(request) {
 
   if (files.length > MAX_FILES) {
     return err('TOO_MANY_FILES', `Maximal ${MAX_FILES} Dateien pro Anfrage erlaubt.`);
+  }
+  if (files.reduce((sum, f) => sum + f.size, 0) > MAX_TOTAL_FILE_BYTES) {
+    return err('PAYLOAD_TOO_LARGE', 'Die Dateien sind zusammen größer als 4 MB.');
   }
 
   for (const file of files) {

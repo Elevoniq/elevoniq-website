@@ -31,6 +31,7 @@ export const UPLOAD_ERRORS = {
   ORIGIN_DENIED: { status: 403, message: 'Anfragen von dieser Quelle werden nicht akzeptiert.' },
   RATE_LIMIT: { status: 429, message: 'Zu viele Uploads in dieser Stunde. Bitte versuchen Sie es später erneut.' },
   RATE_LIMIT_DAY: { status: 429, message: 'Für heute sind keine weiteren Uploads möglich.' },
+  RATE_LIMIT_UNAVAILABLE: { status: 503, message: 'Der Upload ist vorübergehend nicht möglich.' },
   RATE_LIMIT_SHORT: { status: 429, message: 'Zu viele Uploads in kurzer Zeit. Bitte warten Sie eine Minute.' },
   UPLOAD_IN_PROGRESS: { status: 409, message: 'Ihr Upload wird noch verarbeitet.' },
   // Server und Backend
@@ -58,7 +59,7 @@ export function errorResponse(code, message, retryAfter) {
   const body = { error: message || def.message, code: UPLOAD_ERRORS[code] ? code : 'FORM_INVALID' };
   const headers = { 'Content-Type': 'application/json' };
   const seconds = Number(retryAfter);
-  if (def.status === 429 && Number.isInteger(seconds) && seconds > 0) {
+  if ((def.status === 429 || def.status === 503) && Number.isInteger(seconds) && seconds > 0) {
     body.retryAfter = seconds;
     headers['Retry-After'] = String(seconds);
   }

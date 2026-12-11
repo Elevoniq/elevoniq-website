@@ -6,12 +6,15 @@
  *   wenn keiner ueberschritten waere. Abgelehnte Versuche verbrauchen kein Kontingent.
  * - E-Mail-Adressen werden normalisiert und nur als HMAC-SHA-256 gespeichert (keine Klartexte
  *   im Speicher). IP-Adressen ebenso.
- * - Faellt KV aus, greift ein strengerer Zaehler im Arbeitsspeicher der Instanz (halbe Limits)
- *   und ein Alarm im Log: kein unkontrolliertes Durchlassen, aber auch kein Totalausfall.
+ * - Faellt KV aus (nach einem Wiederholungsversuch), werden Uploads abgewiesen (fail-closed,
+ *   HTTP 503) und das Log meldet einen Alarm. Ein Zaehler nur je Instanz waere kein globales Limit.
+ * - Fehlgeschlagene Versuche (abgelehnte Dateien, Turnstile, Formfehler) werden je IP gezaehlt;
+ *   wer zu viele Fehlversuche hat, wird vor jeder weiteren Pruefung abgewiesen.
  *
  * Startwerte (konfigurierbar per Umgebungsvariable, ganze Zahlen > 0):
  *   UPLOAD_LIMIT_IP_HOUR=10  UPLOAD_LIMIT_IP_DAY=50  UPLOAD_LIMIT_EMAIL_HOUR=5  UPLOAD_LIMIT_EMAIL_DAY=10
- *   UPLOAD_ATTEMPT_LIMIT_IP_HOUR=30  (alle Versuche je IP, schuetzt vor Fluten vor jeder Pruefung)
+ *   UPLOAD_ATTEMPT_LIMIT_IP_HOUR=30  UPLOAD_ATTEMPT_LIMIT_IP_DAY=100  (alle Versuche je IP)
+ *   UPLOAD_FAIL_LIMIT_IP_HOUR=10     (fehlgeschlagene Versuche je IP)
  * Schluessel fuer die Hashes: RATE_LIMIT_PEPPER (empfohlen), sonst TURNSTILE_SECRET_KEY.
  */
 
@@ -21,6 +24,8 @@ export const DEFAULT_LIMITS = {
   emailHour: 5,
   emailDay: 10,
   attemptIpHour: 30,
+  attemptIpDay: 100,
+  failIpHour: 10,
 };
 
 const ENV_NAMES = {
@@ -29,6 +34,8 @@ const ENV_NAMES = {
   emailHour: 'UPLOAD_LIMIT_EMAIL_HOUR',
   emailDay: 'UPLOAD_LIMIT_EMAIL_DAY',
   attemptIpHour: 'UPLOAD_ATTEMPT_LIMIT_IP_HOUR',
+  attemptIpDay: 'UPLOAD_ATTEMPT_LIMIT_IP_DAY',
+  failIpHour: 'UPLOAD_FAIL_LIMIT_IP_HOUR',
 };
 
 export const HOUR_S = 3_600;
@@ -87,73 +94,93 @@ function windowInfo(nowMs, sizeS) {
   return { index, retryAfter: Math.max(1, Math.ceil(endS - nowMs / 1000)) };
 }
 
-// Lua: prueft alle Zaehler; nur wenn keiner ueber dem Limit laege, werden alle erhoeht.
+// Lua: prueft alle Zaehler; nur wenn keiner ueber dem Limit laege, werden die Zaehler mit
+// Modus 1 erhoeht (Modus 0 = nur pruefen, z. B. Fehlversuche). ARGV je Schluessel: limit, ttl, modus.
 // Rueckgabe: {} bei Erfolg, sonst Liste der 1-basierten Indizes der ueberschrittenen Zaehler.
 export const LUA_CHECK_AND_INCR = `
 local over = {}
 for i = 1, #KEYS do
   local current = tonumber(redis.call('GET', KEYS[i]) or '0')
-  if current + 1 > tonumber(ARGV[(i - 1) * 2 + 1]) then table.insert(over, i) end
+  if current + 1 > tonumber(ARGV[(i - 1) * 3 + 1]) then table.insert(over, i) end
 end
 if #over > 0 then return over end
 for i = 1, #KEYS do
-  local n = redis.call('INCR', KEYS[i])
-  if n == 1 then redis.call('EXPIRE', KEYS[i], tonumber(ARGV[(i - 1) * 2 + 2])) end
+  if ARGV[(i - 1) * 3 + 3] == '1' then
+    local n = redis.call('INCR', KEYS[i])
+    if n == 1 then redis.call('EXPIRE', KEYS[i], tonumber(ARGV[(i - 1) * 3 + 2])) end
+  end
 end
 return {}
 `;
 
-// Kontrollierter Notbetrieb, wenn KV nicht erreichbar ist: Zaehler je Instanz, halbe Limits.
-const memory = new Map();
-function memoryCheckAndIncr(counters, nowMs) {
-  for (const [k, v] of memory) if (v.expires <= nowMs) memory.delete(k);
-  const over = [];
-  counters.forEach((c, i) => {
-    const limit = Math.max(1, Math.floor(c.limit / 2));
-    const current = memory.get(c.key)?.count || 0;
-    if (current + 1 > limit) over.push(i + 1);
-  });
-  if (over.length) return over;
-  for (const c of counters) {
-    const entry = memory.get(c.key) || { count: 0, expires: nowMs + c.ttl * 1000 };
-    entry.count += 1;
-    memory.set(c.key, entry);
+// Fehlversuch zaehlen (ohne Limitpruefung): INCR + EXPIRE in einem Skript.
+export const LUA_INCR = `
+local n = redis.call('INCR', KEYS[1])
+if n == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end
+return n
+`;
+
+async function evalWithRetry(store, script, keys, args) {
+  try {
+    return await store.eval(script, keys, args);
+  } catch {
+    await new Promise((r) => setTimeout(r, 150));
+    return store.eval(script, keys, args); // zweiter Fehler wird an den Aufrufer weitergereicht
   }
-  return [];
 }
 
-export function _resetMemory() { memory.clear(); }
 
-async function enforce(store, counters, nowMs) {
+async function enforce(store, counters) {
   let over;
-  let degraded = false;
   try {
-    const result = await store.eval(
+    const result = await evalWithRetry(
+      store,
       LUA_CHECK_AND_INCR,
       counters.map((c) => c.key),
-      counters.flatMap((c) => [String(c.limit), String(c.ttl)]),
+      counters.flatMap((c) => [String(c.limit), String(c.ttl), c.checkOnly ? '0' : '1']),
     );
     over = Array.isArray(result) ? result.map(Number) : [];
   } catch {
-    degraded = true;
-    console.error('[rate-limit] ALARM: Limit-Speicher (Vercel KV) nicht erreichbar, Notbetrieb mit halben Limits je Instanz');
-    over = memoryCheckAndIncr(counters, nowMs);
+    // fail-closed: ohne globalen Zaehler keine Uploads
+    console.error('[rate-limit] ALARM: Limit-Speicher (Vercel KV) nicht erreichbar, Uploads werden abgewiesen');
+    return { ok: false, unavailable: true, retryAfter: 60, scope: 'store-unavailable' };
   }
-  if (!over.length) return { ok: true, degraded };
+  if (!over.length) return { ok: true };
   const hit = over.map((i) => counters[i - 1]);
   const retryAfter = Math.max(...hit.map((c) => c.retryAfter));
   // Ausschlaggebend fuer die Meldung: das Fenster mit der laengsten Wartezeit
   const scope = hit.reduce((a, b) => (b.retryAfter > a.retryAfter ? b : a)).scope;
-  return { ok: false, retryAfter, scope, degraded };
+  return { ok: false, retryAfter, scope };
 }
 
 // Stufe 1, vor jeder weiteren Pruefung: alle Versuche je IP (Flutschutz, grosszuegig).
 export async function checkAttempts({ store, ip, now = Date.now(), limits = readLimits(), secret }) {
   const ipId = await pseudonym(`ip:${ip}`, secret);
   const h = windowInfo(now, HOUR_S);
+  const d = windowInfo(now, DAY_S);
   return enforce(store, [
     { key: `rl:upload:attempt:ip:${ipId}:h:${h.index}`, limit: limits.attemptIpHour, ttl: HOUR_S * 2, retryAfter: h.retryAfter, scope: 'attempt-ip-hour' },
-  ], now);
+    { key: `rl:upload:attempt:ip:${ipId}:d:${d.index}`, limit: limits.attemptIpDay, ttl: DAY_S * 2, retryAfter: d.retryAfter, scope: 'attempt-ip-day' },
+    { key: `rl:upload:fail:ip:${ipId}:h:${h.index}`, limit: limits.failIpHour, ttl: HOUR_S * 2, retryAfter: h.retryAfter, scope: 'fail-ip-hour', checkOnly: true },
+  ]);
+}
+
+// Fehlversuch je IP zaehlen (abgelehnte Datei, Turnstile, Formfehler). Fehler beim Zaehlen
+// aendern die bereits feststehende Ablehnung nicht.
+export async function recordFailure({ store, ip, now = Date.now(), secret }) {
+  try {
+    const ipId = await pseudonym(`ip:${ip}`, secret);
+    const h = windowInfo(now, HOUR_S);
+    await store.eval(LUA_INCR, [`rl:upload:fail:ip:${ipId}:h:${h.index}`], [String(HOUR_S * 2)]);
+  } catch {
+    console.error('[rate-limit] ALARM: Fehlversuch konnte nicht gezaehlt werden');
+  }
+}
+
+// Gesundheitspruefung: EVAL gegen einen festen Schluessel (keine Personendaten).
+export async function healthCheck(store) {
+  const n = await store.eval(LUA_INCR, ['rl:health:eval'], ['120']);
+  return Number.isInteger(Number(n)) && Number(n) >= 1;
 }
 
 // Stufe 2, direkt vor der Weiterleitung ans Backend: angenommene Uploads je IP und je E-Mail.
@@ -168,5 +195,5 @@ export async function checkUploadQuota({ store, ip, email, now = Date.now(), lim
     { key: `rl:upload:ip:${ipId}:d:${d.index}`, limit: limits.ipDay, ttl: DAY_S * 2, retryAfter: d.retryAfter, scope: 'ip-day' },
     { key: `rl:upload:mail:${mailId}:h:${h.index}`, limit: limits.emailHour, ttl: HOUR_S * 2, retryAfter: h.retryAfter, scope: 'email-hour' },
     { key: `rl:upload:mail:${mailId}:d:${d.index}`, limit: limits.emailDay, ttl: DAY_S * 2, retryAfter: d.retryAfter, scope: 'email-day' },
-  ], now);
+  ]);
 }

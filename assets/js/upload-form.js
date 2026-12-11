@@ -19,6 +19,7 @@
   var MAX_FILES = 5;
   var MAX_TOTAL_BYTES = 4 * 1024 * 1024; // Vercel nimmt max. 4,5 MB je Anfrage an
   var MAX_FILE_BYTES = 4000000;          // Backend: DOCUMENT_TOO_LARGE ab 4.000.000 Byte je Datei
+  var MAX_REQUEST_BYTES = 4500000;       // ganze Anfrage inkl. Multipart-Overhead (Vercel-Grenze)
   var MAX_IMAGE_PX = 2400;               // lange Kante des umgewandelten Fotos
   var JPEG_QUALITY = 0.85;
   var MAIL = 'documents@elevoniq.de';
@@ -42,6 +43,7 @@
     TURNSTILE_FAILED: { field: 'security', message: 'Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen.', fix: 'Bitte bestätigen Sie die Sicherheitsprüfung erneut und senden Sie noch einmal.' + KEEP },
     TURNSTILE_UNAVAILABLE: { field: 'security', message: 'Die Sicherheitsprüfung ist gerade nicht erreichbar.', fix: 'Bitte senden Sie in einigen Minuten erneut.' + KEEP },
     RATE_LIMIT: { field: 'form', message: 'In dieser Stunde wurden bereits viele Uploads gesendet.', fix: 'Bitte senden Sie später erneut. Tipp: Pro Upload können Sie bis zu 5 Dateien gleichzeitig senden. Eilige Unterlagen schicken Sie gern per E-Mail.' + KEEP, mail: true },
+    RATE_LIMIT_UNAVAILABLE: { field: 'form', message: 'Der Upload ist gerade vorübergehend nicht möglich.', fix: 'Bitte senden Sie in wenigen Minuten erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
     RATE_LIMIT_DAY: { field: 'form', message: 'Für heute sind keine weiteren Uploads möglich.', fix: 'Morgen geht es wieder. Tipp: Pro Upload können Sie bis zu 5 Dateien gleichzeitig senden. Für viele Anlagen schicken Sie die Unterlagen gern per E-Mail.' + KEEP, mail: true },
     RATE_LIMIT_SHORT: { field: 'form', message: 'Es wurden gerade sehr viele Uploads gesendet.', fix: 'Bitte warten Sie eine Minute und senden Sie dann erneut.' + KEEP },
     UPLOAD_IN_PROGRESS: { field: 'form', message: 'Ihr Upload wird noch verarbeitet.', fix: 'Bitte warten Sie einen Moment. Senden Sie nur erneut, wenn sich nach einer Minute nichts tut.' + KEEP },
@@ -454,7 +456,15 @@
         fd.set('queueType', opts.queueType);
         if (typeof opts.buildFormData === 'function') fd = opts.buildFormData(fd) || fd;
         setBusy(opts.busyText || 'Wird hochgeladen…');
-        return fetch('/api/upload', { method: 'POST', body: fd }).then(function (r) {
+        // Exakte Groesse der Anfrage inkl. Multipart-Overhead pruefen, bevor gesendet wird
+        return new Response(fd).blob().then(function (b) { return b.size; }, function () { return 0; }).then(function (requestBytes) {
+          if (requestBytes > MAX_REQUEST_BYTES) {
+            fail(describe('PAYLOAD_TOO_LARGE', 'zusammen ' + formatMb(requestBytes) + ' MB'), fileInputs[0], 'client');
+            return;
+          }
+          return fetch('/api/upload', { method: 'POST', body: fd });
+        }).then(function (r) {
+          if (!r) return;
           if (r.ok) { if (typeof opts.onSuccess === 'function') opts.onSuccess(); return; }
           return r.json().catch(function () { return {}; }).then(function (body) {
             var code = body && typeof body.code === 'string' ? body.code : '';

@@ -285,3 +285,33 @@ test("Tageslimit: verständliche Meldung ohne Wartezeit-Rechnerei", async () => 
   assert.match(await s.page.textContent(s.cfg.summary), /Für heute sind keine weiteren Uploads möglich[\s\S]*Morgen geht es wieder/);
   await s.context.close();
 });
+
+test("Limit-Speicher nicht erreichbar: klare Meldung mit E-Mail-Ausweg, Eingaben bleiben", async () => {
+  const s = await session("ap", { api: { status: 503, headers: { "Retry-After": "60" }, body: { error: "x", code: "RATE_LIMIT_UNAVAILABLE", retryAfter: 60 } } });
+  await s.cfg.fill(s.page);
+  await s.page.setInputFiles(s.cfg.file, [pdfFile("angebot.pdf")]);
+  await s.submit();
+  await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
+  assert.match(await s.page.textContent(s.cfg.summary), /vorübergehend nicht möglich[\s\S]*documents@elevoniq\.de/);
+  assert.equal(await s.page.inputValue('input[name="sf_email"]'), "test@example.com");
+  assert.equal((await s.events()).filter((e) => e.name === "form_submit_kontakt").length, 0);
+  await s.context.close();
+});
+
+test("Anfrage über 4.500.000 Byte inkl. Multipart-Overhead wird vor dem Senden gestoppt", async () => {
+  const s = await session("fu");
+  await s.cfg.fill(s.page);
+  // 4 MiB Dateien (erlaubt) + 400 KB Text im Formular -> Anfrage > 4,5 MB
+  await s.page.setInputFiles(s.cfg.file, [pdfFile("a.pdf", 2_097_000), pdfFile("b.pdf", 2_097_000)]);
+  await s.page.evaluate(() => {
+    const f = document.querySelector("#frequenzumrichter-form");
+    const extra = document.createElement("input");
+    extra.type = "hidden"; extra.name = "sf_notiz"; extra.value = "x".repeat(400_000);
+    f.appendChild(extra);
+  });
+  await s.submit();
+  await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
+  assert.match(await s.page.textContent(s.cfg.summary), /zusammen zu groß/);
+  assert.equal(s.uploads.length, 0);
+  await s.context.close();
+});
