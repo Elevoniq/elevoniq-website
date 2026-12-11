@@ -107,8 +107,11 @@ test("Pruefbericht upload accepts multiple files within the Vercel payload limit
     !html.includes("max. 9 MB"),
     "The 9 MB claim exceeds the 4.5 MB Vercel request limit and must not be shown",
   );
+  // Grenzwerte, 413 und Meldungstexte liegen seit dem Upload-Fehler-PR zentral in assets/js/upload-form.js
+  const uploadJs = read("assets/js/upload-form.js");
   assert.ok(
-    html.includes("var PB_MAX_FILES=5;") && html.includes("var PB_MAX_TOTAL_BYTES=4*1024*1024;"),
+    html.includes('src="../../assets/js/upload-form.js"') &&
+      uploadJs.includes("var MAX_FILES = 5;") && uploadJs.includes("var MAX_TOTAL_BYTES = 4 * 1024 * 1024;"),
     "Expected client-side limits matching api/upload.js (5 files) and the Vercel payload limit",
   );
   assert.ok(
@@ -116,14 +119,12 @@ test("Pruefbericht upload accepts multiple files within the Vercel payload limit
     "Expected the file selection to be announced via a polite live region",
   );
   assert.ok(
-    html.includes("r.status===413"),
+    uploadJs.includes("r.status === 413 ? 'PAYLOAD_TOO_LARGE'"),
     "Expected a dedicated message when Vercel rejects the payload as too large",
   );
   assert.ok(
-    html.includes(".toFixed(1).replace('.',',')") &&
-      html.includes("' MB groß, erlaubt sind max. 4 MB.") &&
-      html.includes("' Alternativ senden Sie Ihre Unterlagen an '"),
-    "Expected the approved error wording with a German decimal comma",
+    uploadJs.includes(".toFixed(1).replace('.', ',')") && uploadJs.includes("Möglich sind 4 MB."),
+    "Expected the size error with a German decimal comma",
   );
 });
 
@@ -141,7 +142,7 @@ test("Angebotspruefung and Frequenzumrichter state the real upload size limit", 
     );
   }
   assert.equal(
-    (angebot.match(/<small>PDF, JPG oder PNG · max\. 4 MB gesamt<\/small>/g) || []).length,
+    (angebot.match(/<small>PDF, JPG oder PNG · max\. 4 MB gesamt · Fotos wandeln wir automatisch in ein PDF um<\/small>/g) || []).length,
     2,
     "Expected both Angebotspruefung upload fields to state the shared 4 MB limit",
   );
@@ -169,9 +170,9 @@ test("Pruefbericht upload fallbacks point to documents@elevoniq.de", () => {
     html.includes('<a href="mailto:documents@elevoniq.de">documents@elevoniq.de</a>'),
     "Expected the default upload error to link documents@elevoniq.de",
   );
+  const uploadJs = read("assets/js/upload-form.js");
   assert.ok(
-    html.includes("link.href='mailto:documents@elevoniq.de';") &&
-      !html.includes("link.href='mailto:support@elevoniq.de';"),
+    uploadJs.includes("var MAIL = 'documents@elevoniq.de';") && !uploadJs.includes("support@elevoniq.de"),
     "Expected the error fallback link to point to documents@elevoniq.de",
   );
 });

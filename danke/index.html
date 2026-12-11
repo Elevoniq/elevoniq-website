@@ -102,6 +102,36 @@
       color: var(--color-navy, #1E2761);
       line-height: 1.3;
     }
+    /* Naechste Schritte je Leistung */
+    .danke-steps {
+      text-align: left;
+      max-width: 480px;
+      margin: -1.5rem auto 2.5rem;
+      padding: 1.25rem 1.5rem;
+      background: #F6F9F9;
+      border-radius: 10px;
+      color: var(--color-dark, #1A1A1A);
+      font-size: 0.975rem;
+      line-height: 1.55;
+    }
+    .danke-steps[hidden] { display: none; }
+    .danke-steps ol { margin: 0; padding-left: 1.25rem; list-style: decimal; }
+    .danke-steps li { margin: 0.25rem 0; }
+    .danke-steps-title { font-weight: 700; margin: 0 0 0.5rem; }
+    .danke-primary {
+      display: inline-block;
+      margin: -1rem 0 2.5rem;
+      background: var(--color-navy, #1E2761);
+      color: #fff;
+      font-weight: 700;
+      padding: 0.85rem 1.75rem;
+      border-radius: 6px;
+      text-decoration: none;
+      min-height: 44px;
+    }
+    .danke-primary[hidden] { display: none; }
+    .danke-contact { font-size: 0.9rem; color: var(--color-gray, #555); margin: 0 0 2rem; }
+    .danke-contact a { color: var(--color-navy, #1E2761); font-weight: 600; }
     .btn-home {
       display: inline-block;
       background: transparent;
@@ -176,6 +206,9 @@
       Wir haben Ihre Anfrage erhalten und melden uns innerhalb von 24 Stunden.
       Schauen Sie sich in der Zwischenzeit unsere Ressourcen an.
     </p>
+    <div class="danke-steps" id="danke-steps" hidden><p class="danke-steps-title" id="danke-steps-title">So geht es weiter</p><ol aria-labelledby="danke-steps-title"></ol></div>
+    <a class="danke-primary" id="danke-hub" href="https://customer.elevoniq.de/" rel="noopener" hidden>Zum ELEVATOR HUB®</a>
+    <p class="danke-contact" id="danke-contact" hidden>Weitere Unterlagen oder Rückfragen: <a href="mailto:documents@elevoniq.de">documents@elevoniq.de</a></p>
     <script>
     (function () {
       var LABELS = {
@@ -187,21 +220,70 @@
         'smart-flap': 'SMART FLAP®',
         'all-inclusive': 'Essentials Aufzugsmanagement',
       };
-      // Leistungen mit eigener Bestaetigung (Ergebnis im ELEVATOR HUB statt Rueckmeldung in 24 Stunden)
+      // Leistungen mit Dokumenten-Upload: eigene Bestaetigung, naechste Schritte und passende Empfehlungen.
+      // Nur Aussagen, die die Leistungsseiten selbst machen; keine Fristen oder Zusagen.
+      // Eingangsbestaetigung: Backend sendet sie beim Upload (Shaheryar, 11.12.2026).
       var CUSTOM = {
-        'frequenzumrichter': 'Wir haben Ihre Anfrage zum Frequenzumrichter erhalten. Wir prüfen Ihre Unterlagen und melden uns mit einer ersten Einschätzung beziehungsweise einem Alternativangebot.',
-        'pruefbericht-check': 'Wir haben Ihren Prüfbericht erhalten. Die Auswertung stellen wir Ihnen im ELEVATOR HUB® bereit. Melden Sie sich dort mit der E-Mail-Adresse an, die Sie beim Upload angegeben haben.',
+        'frequenzumrichter': {
+          text: 'Wir haben Ihre Anfrage zum Frequenzumrichter erhalten.',
+          steps: ['Eingangsbestätigung: Sie erhalten in Kürze eine E-Mail, dass Ihre Unterlagen angekommen sind. Sie ist noch keine Auswertung.', 'Prüfung: Wir prüfen Ihre Unterlagen.', 'Ergebnis: Wir melden uns per E-Mail mit einer ersten Einschätzung beziehungsweise einem Alternativangebot. Sie entscheiden, wie es weitergeht; die Anfrage ist unverbindlich.'],
+          related: ['pruefbericht-check', 'angebotspruefung', 'betreiberpflichten']
+        },
+        'pruefbericht-check': {
+          text: 'Wir haben Ihren Prüfbericht erhalten.',
+          steps: ['Eingangsbestätigung: Sie erhalten in Kürze eine E-Mail, dass Ihre Unterlagen angekommen sind. Sie ist noch keine Auswertung.', 'Auswertung: Wir werten Ihren Prüfbericht aus.', 'Fertige Auswertung: Sie steht anschließend im ELEVATOR HUB® bereit. Dort melden Sie sich mit der E-Mail-Adresse an, die Sie beim Upload angegeben haben.'],
+          hub: true,
+          related: ['angebotspruefung', 'betreiberpflichten', 'wissen']
+        },
+        'angebotspruefung': {
+          text: 'Wir haben Ihr Angebot erhalten.',
+          steps: ['Eingangsbestätigung: Sie erhalten in Kürze eine E-Mail, dass Ihre Unterlagen angekommen sind. Sie ist noch keine Auswertung.', 'Prüfung: Wir prüfen Ihr Angebot.', 'Ergebnis: Sie erhalten von uns eine erste Einschätzung. Eine vertiefte Prüfung können Sie anschließend im ELEVATOR HUB® beauftragen.'],
+          related: ['pruefbericht-check', 'betreiberpflichten', 'wissen']
+        }
+      };
+      var CARDS = {
+        'pruefbericht-check': ['/einzelleistungen/pruefbericht-check/', 'Kostenlos', 'Prüfbericht-Check'],
+        'angebotspruefung': ['/einzelleistungen/angebotspruefung/', 'Kostenlos', 'Angebotsprüfung'],
+        'betreiberpflichten': ['/betreiberpflichten/', 'Pflichten & Recht', 'Betreiberpflichten'],
+        'wissen': ['/wissen/', 'Ratgeber', 'Wissen']
       };
       var params = new URLSearchParams(window.location.search);
       var p = params.get('produkt');
+      var sub = document.getElementById('danke-subline');
       if (p && CUSTOM[p]) {
-        var custom = document.getElementById('danke-subline');
-        if (custom) custom.textContent = CUSTOM[p];
+        var c = CUSTOM[p];
+        if (sub) sub.textContent = c.text;
+        var box = document.getElementById('danke-steps');
+        var list = box && box.querySelector('ol');
+        if (list) {
+          c.steps.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+          box.hidden = false;
+        }
+        var hub = document.getElementById('danke-hub');
+        if (hub && c.hub) hub.hidden = false;
+        var contact = document.getElementById('danke-contact');
+        if (contact) contact.hidden = false;
+        // Die Karten stehen im HTML erst nach diesem Skript
+        document.addEventListener('DOMContentLoaded', function () { relatedCards(c.related); });
       } else if (p && LABELS[p]) {
-        var el = document.getElementById('danke-subline');
-        if (el) {
-          el.textContent =
-            'Wir haben Ihre Anfrage zur Leistung „' + LABELS[p] + '“ erhalten und melden uns innerhalb von 24 Stunden.';
+        if (sub) {
+          sub.textContent =
+            'Wir haben Ihre Anfrage zur Leistung „' + LABELS[p] + '“ erhalten und melden uns innerhalb von 24 Stunden.';
+        }
+      }
+      function relatedCards(related) {
+        var cards = document.querySelector('.danke-cards');
+        if (cards && related) {
+          cards.textContent = '';
+          related.forEach(function (key) {
+            var d = CARDS[key];
+            var a = document.createElement('a');
+            a.href = d[0];
+            a.className = 'danke-card-link';
+            var e = document.createElement('span'); e.className = 'dcl-eyebrow'; e.textContent = d[1];
+            var t = document.createElement('span'); t.className = 'dcl-title'; t.textContent = d[2];
+            a.appendChild(e); a.appendChild(t); cards.appendChild(a);
+          });
         }
       }
     })();
@@ -218,7 +300,7 @@
         <span class="dcl-title">Prüfbericht-Check</span>
       </a>
       <a href="/wissen/" class="danke-card-link">
-        <span class="dcl-eyebrow">Leistungen und Angebote</span>
+        <span class="dcl-eyebrow">Ratgeber</span>
         <span class="dcl-title">Wissen</span>
       </a>
     </div>

@@ -64,7 +64,7 @@ function browserRequest(parts) {
 }
 
 // Faengt Turnstile- und Hub-Aufrufe ab. Jeder andere Host laesst den Test scheitern.
-function withMockedNetwork(run) {
+function withMockedNetwork(run, upstreamResponse) {
   return async () => {
     const originalFetch = globalThis.fetch;
     const originalEnv = { hub: process.env.HUB_API_KEY, ts: process.env.TURNSTILE_SECRET_KEY };
@@ -78,7 +78,7 @@ function withMockedNetwork(run) {
       }
       if (target.startsWith(UPSTREAM_BASE)) {
         upstreamCalls.push({ url: target, body: init.body, headers: new Headers(init.headers) });
-        return new Response(JSON.stringify({ ok: true }), { status: 201 });
+        return upstreamResponse ? upstreamResponse() : new Response(JSON.stringify({ ok: true }), { status: 201 });
       }
       throw new Error(`Unerwarteter Netzaufruf im Test: ${target}`);
     };
@@ -164,7 +164,7 @@ for (const queueType of ["quotation", "assessment-report"]) {
       );
 
       assert.equal(response.status, 400);
-      assert.deepEqual(await response.json(), { error: "Keine Datei übermittelt." });
+      assert.deepEqual(await response.json(), { error: "Keine Datei übermittelt.", code: "FILE_REQUIRED" });
       assert.equal(upstreamCalls.length, 0);
     }),
   );
@@ -247,7 +247,7 @@ function uploadPdf(content) {
 async function assertRejectedAsActiveContent(response, upstreamCalls) {
   assert.equal(response.status, 400, `Erwartet Ablehnung, erhalten: ${await response.clone().text()}`);
   // Fehlermeldung bleibt wortgleich (Frontend zeigt daneben den Mail-Ausweg documents@elevoniq.de).
-  assert.deepEqual(await response.json(), { error: ACTIVE_CONTENT_ERROR });
+  assert.deepEqual(await response.json(), { error: ACTIVE_CONTENT_ERROR, code: "PDF_ACTIVE_CONTENT" });
   assert.equal(upstreamCalls.length, 0, "Eine abgelehnte Datei darf nicht an den Hub gehen");
 }
 
@@ -377,9 +377,9 @@ test(
 );
 
 test(
-  "PDF-Filter: 4 MB Zufallsbytes mit %PDF-Header (fester Seed) gehen durch",
+  "PDF-Filter: knapp 4 MB Zufallsbytes mit %PDF-Header (fester Seed) gehen durch",
   withMockedNetwork(async (upstreamCalls) => {
-    const size = 4 * 1024 * 1024;
+    const size = 4_000_000; // Backend-Grenze je Datei, genau an der Grenze
     const pdf = seededBytes(size, 20260929);
     pdf.set(Buffer.from("%PDF-1.7\n", "latin1"), 0);
     await assertAccepted(await uploadPdf(pdf), upstreamCalls);
@@ -550,4 +550,118 @@ test("Bestellschalter an: nur vollständige Bestellung wird verbindlich", withMo
   const first = JSON.parse(calls[0].body.get("userInfo"));
   assert.equal(first.anfrageart, "verbindliche Beauftragung");
   assert.equal(first.sf_rechnungsanschrift, "Musterstrasse 1, Berlin");
+}));
+
+// --- Fehlerbehandlung (Fehlercodes, Backend-Antworten, Bilder) ---------------------------------
+
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+
+function pbRequest(file) {
+  return browserRequest([
+    { name: "sf_pruefbericht_datei", ...file },
+    { name: "sf_email", value: "max@example.com" },
+    TURNSTILE_PART,
+    { name: "queueType", value: "assessment-report" },
+  ]);
+}
+
+async function captureConsole(run) {
+  const lines = [];
+  const orig = { error: console.error, warn: console.warn };
+  console.error = (...a) => lines.push(a.join(" "));
+  console.warn = (...a) => lines.push(a.join(" "));
+  try { await run(); } finally { Object.assign(console, orig); }
+  return lines.join("\n");
+}
+
+for (const [label, content, filename, type] of [
+  ["JPG", JPEG_BYTES, "typenschild.jpg", "image/jpeg"],
+  ["PNG", PNG_BYTES, "typenschild.png", "image/png"],
+]) {
+  test(`Bild (${label}) wird mit PDF_REQUIRED abgelehnt und nicht an das Backend geschickt`, withMockedNetwork(async (calls) => {
+    const response = await handler(pbRequest({ filename, type, content }));
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(body.code, "PDF_REQUIRED");
+    assert.match(body.error, /als PDF/);
+    assert.equal(calls.length, 0);
+  }));
+}
+
+test("Erfolg: Browser erhält nur { ok: true }, nicht die Backend-Antwort", withMockedNetwork(async () => {
+  const response = await handler(pbRequest({ filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES }));
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { ok: true });
+}, () => new Response(JSON.stringify({ id: "intern-123", storagePath: "/srv/hub/tenant-7/x.pdf" }), { status: 201 })));
+
+test("Backend PDF_REQUIRED: eigener Code, kein Backend-Text, sicheres Log ohne E-Mail", withMockedNetwork(async () => {
+  let response;
+  const log = await captureConsole(async () => {
+    response = await handler(pbRequest({ filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES }));
+  });
+  assert.equal(response.status, 400);
+  const text = await response.text();
+  assert.deepEqual(JSON.parse(text), { error: "Bitte laden Sie Ihre Unterlagen als PDF hoch.", code: "PDF_REQUIRED" });
+  assert.doesNotMatch(text, /Documents must be PDF|stack|tenant/i);
+  assert.match(log, /PDF_REQUIRED/);
+  assert.match(log, /assessment-report/);
+  assert.doesNotMatch(log, /max@example\.com|bericht\.pdf|dummy-hub-key/);
+}, () => new Response(JSON.stringify({ errorCode: "PDF_REQUIRED", message: "Documents must be PDF files.", stack: "at tenant-7" }), { status: 400 })));
+
+for (const [label, status, body, expectedStatus, expectedCode] of [
+  ["unbekannter Code", 400, JSON.stringify({ errorCode: "SOME_INTERNAL_RULE", message: "db constraint x" }), 502, "UPSTREAM_REJECTED"],
+  ["Serverfehler", 500, "<html>Internal Server Error at /srv/app.js:12</html>", 502, "UPSTREAM_UNAVAILABLE"],
+  ["zu groß ohne Code", 413, "", 413, "FILE_TOO_LARGE"],
+  ["Rate-Limit ohne Code", 429, "", 429, "RATE_LIMIT_SHORT"],
+  ["DOCUMENT_TOO_LARGE", 413, JSON.stringify({ errorCode: "DOCUMENT_TOO_LARGE", status: 413, message: "File too large" }), 413, "FILE_TOO_LARGE"],
+  ["UPLOAD_LIMIT_EXCEEDED", 400, JSON.stringify({ errorCode: "UPLOAD_LIMIT_EXCEEDED", status: 400 }), 400, "TOO_MANY_FILES"],
+  ["UPLOAD_RATE_LIMIT_EXCEEDED", 429, JSON.stringify({ errorCode: "UPLOAD_RATE_LIMIT_EXCEEDED", status: 429 }), 429, "RATE_LIMIT_SHORT"],
+  ["UPLOAD_IN_PROGRESS", 400, JSON.stringify({ errorCode: "UPLOAD_IN_PROGRESS", status: 400 }), 409, "UPLOAD_IN_PROGRESS"],
+  ["CUSTOMER_EMAIL_REQUIRED", 400, JSON.stringify({ errorCode: "CUSTOMER_EMAIL_REQUIRED", status: 400 }), 400, "EMAIL_INVALID"],
+  ["UPLOAD_IDENTITY_MISMATCH (unser Fehler)", 403, JSON.stringify({ errorCode: "UPLOAD_IDENTITY_MISMATCH", status: 403, errorClass: "Forbidden" }), 502, "UPSTREAM_REJECTED"],
+  ["Code \"?\" mit 422", 422, JSON.stringify({ errorCode: "?", status: 422, message: "Unknown upload type" }), 502, "UPSTREAM_REJECTED"],
+  ["401 falscher Schlüssel", 401, JSON.stringify({ errorCode: "?", status: 401, message: "Invalid upload service credential" }), 500, "SERVER_CONFIG"],
+  ["Code mit Sonderzeichen", 400, JSON.stringify({ errorCode: "<script>x</script>" }), 502, "UPSTREAM_REJECTED"],
+]) {
+  test(`Backend-Fehler (${label}) wird auf ${expectedCode} abgebildet, ohne Backend-Text`, withMockedNetwork(async () => {
+    let response;
+    await captureConsole(async () => {
+      response = await handler(pbRequest({ filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES }));
+    });
+    assert.equal(response.status, expectedStatus);
+    const text = await response.text();
+    const parsed = JSON.parse(text);
+    assert.equal(parsed.code, expectedCode);
+    assert.deepEqual(Object.keys(parsed).sort(), ["code", "error"]);
+    assert.doesNotMatch(text, /SOME_INTERNAL_RULE|db constraint|srv|script|credential|Forbidden|Unknown upload/);
+  }, () => new Response(body, { status })));
+}
+
+test("Alle Fehlerantworten tragen einen Code", withMockedNetwork(async () => {
+  const response = await handler(browserRequest([
+    { name: "sf_email", value: "kein-email" },
+    { name: "sf_pruefbericht_datei", filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES },
+    TURNSTILE_PART,
+    { name: "queueType", value: "assessment-report" },
+  ]));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "EMAIL_INVALID");
+}));
+
+test("Backend 401: Alarm im Log, ohne Schlüssel und ohne E-Mail", withMockedNetwork(async () => {
+  const log = await captureConsole(async () => {
+    await handler(pbRequest({ filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES }));
+  });
+  assert.match(log, /ALARM: HUB_API_KEY/);
+  assert.doesNotMatch(log, /dummy-hub-key|max@example\.com/);
+}, () => new Response(JSON.stringify({ errorCode: "?", status: 401, message: "Invalid upload service credential" }), { status: 401 })));
+
+test("Datei über 4.000.000 Byte wird vor dem Backend abgelehnt", withMockedNetwork(async (calls) => {
+  const big = new Uint8Array(4_000_001);
+  big.set(PDF_BYTES);
+  const response = await handler(pbRequest({ filename: "gross.pdf", type: "application/pdf", content: big }));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).code, "FILE_TOO_LARGE");
+  assert.equal(calls.length, 0);
 }));

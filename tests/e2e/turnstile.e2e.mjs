@@ -238,7 +238,7 @@ test("Turnstile nicht ladbar (z. B. Werbeblocker): Formular sendet, der Server e
   const posts = [];
   await context.route("**/*", (route) => {
     const u = new URL(route.request().url());
-    if (u.pathname === "/api/upload") { posts.push(1); return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Sicherheitsverifikation fehlt. Bitte Seite neu laden und erneut versuchen." }) }); }
+    if (u.pathname === "/api/upload") { posts.push(1); return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Sicherheitsverifikation fehlt. Bitte Seite neu laden und erneut versuchen.", code: "TURNSTILE_MISSING" }) }); }
     if (u.host === new URL(baseUrl).host) return route.continue();
     return route.abort();
   });
@@ -247,6 +247,6 @@ test("Turnstile nicht ladbar (z. B. Werbeblocker): Formular sendet, der Server e
   await submitPb(s);
   await s.page.waitForSelector("#pb-error", { state: "visible" });
   assert.equal(posts.length, 1);
-  assert.match(await s.page.textContent("#pb-error"), /Sicherheitsverifikation fehlt/);
+  assert.match(await s.page.textContent("#pb-error"), /Sicherheitsprüfung ist noch nicht abgeschlossen[\s\S]*Angaben bleiben erhalten/);
   await context.close();
 });

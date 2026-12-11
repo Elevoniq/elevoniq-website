@@ -88,7 +88,9 @@ test("Formular: Bestellfunktion erhalten, aber per Schalter aus; ohne sie nur E-
 
 test("Tracking: Conversion nur nach 2xx, mit produkt=frequenzumrichter, ohne personenbezogene Daten", () => {
   const script = html.slice(html.indexOf("function fuTrack"), html.indexOf("</script>", html.indexOf("function fuTrack")));
-  assert.match(script, /if \(r\.ok\) \{[\s\S]*fuTrack\('form_submit_kontakt', \{ produkt: 'frequenzumrichter' \}/);
+  // Erfolg nur ueber onSuccess, das upload-form.js ausschliesslich nach HTTP 2xx aufruft
+  assert.match(script, /onSuccess: function \(\) \{[\s\S]*fuTrack\('form_submit_kontakt', \{ produkt: 'frequenzumrichter' \}/);
+  assert.match(read("assets/js/upload-form.js"), /if \(r\.ok\) \{ if \(typeof opts\.onSuccess === 'function'\) opts\.onSuccess\(\); return; \}/);
   assert.match(script, /'\/danke\/\?produkt=frequenzumrichter'/);
   assert.equal((script.match(/fuTrack\('/g) || []).length, 1, "nur ein Ereignis");
   assert.doesNotMatch(script, /fuTrack\('[^)]*(email|name|files|typennummer|hersteller)/);
@@ -106,7 +108,7 @@ test("FAQ-Schema entspricht genau den sichtbaren Fragen", () => {
 });
 
 test("Danke-Seite und Wissenslink", () => {
-  assert.match(read("danke/index.html"), /'frequenzumrichter': 'Wir haben Ihre Anfrage zum Frequenzumrichter erhalten\./);
+  assert.match(read("danke/index.html"), /'frequenzumrichter': \{\s*text: 'Wir haben Ihre Anfrage zum Frequenzumrichter erhalten\./);
   const redirects = JSON.parse(read("vercel.json")).redirects;
   assert.ok(redirects.some((r) => r.source === "/wissen/frequenzumrichter{/}?" && r.destination === "/einzelleistungen/frequenzumrichter/" && r.permanent));
   assert.ok(!read("wissen/podcast/index.html").includes('href="/wissen/frequenzumrichter/"'));

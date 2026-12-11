@@ -99,7 +99,8 @@ test("FAQ-Schema entspricht genau den sichtbaren Fragen", () => {
 });
 
 test("Tracking: Conversion nur nach erfolgreicher Antwort, mit produkt=pruefbericht-check, ohne PII", () => {
-  assert.match(html, /if\(r\.ok\)\{[\s\S]{0,200}pbTrack\('form_submit_kontakt',\{produkt:'pruefbericht-check'\}/);
+  assert.match(html, /onSuccess:function\(\)\{[\s\S]{0,200}pbTrack\('form_submit_kontakt',\{produkt:'pruefbericht-check'\}/);
+  assert.match(read("assets/js/upload-form.js"), /if \(r\.ok\) \{ if \(typeof opts\.onSuccess === 'function'\) opts\.onSuccess\(\); return; \}/);
   assert.match(html, /window\.location\.href='\/danke\/\?produkt=pruefbericht-check'/);
   assert.match(html, /pbTrack\('pruefbericht_cta_click',\{cta_position:el\.getAttribute\('data-pb-cta'\)\}\)/);
   assert.match(html, /pbTrack\('pruefbericht_upload_start',\{\}\)/);
@@ -109,5 +110,10 @@ test("Tracking: Conversion nur nach erfolgreicher Antwort, mit produkt=pruefberi
 
 test("Danke-Seite: eigener Text für den Prüfbericht-Check ohne 24-Stunden-Zusage", () => {
   const danke = read("danke/index.html");
-  assert.match(danke, /'pruefbericht-check': 'Wir haben Ihren Prüfbericht erhalten\. Die Auswertung stellen wir Ihnen im ELEVATOR HUB® bereit\./);
+  assert.match(danke, /'pruefbericht-check': \{\s*text: 'Wir haben Ihren Prüfbericht erhalten\.'/);
+  assert.match(danke, /'Fertige Auswertung: Sie steht anschließend im ELEVATOR HUB® bereit\./);
+  // Eingangsbestaetigung und fertige Auswertung sind getrennt benannt
+  assert.match(danke, /Eingangsbestätigung: [^']*Sie ist noch keine Auswertung\./);
+  const block = danke.slice(danke.indexOf("'pruefbericht-check': {"), danke.indexOf("'angebotspruefung': {"));
+  assert.doesNotMatch(block, /24 Stunden/);
 });
