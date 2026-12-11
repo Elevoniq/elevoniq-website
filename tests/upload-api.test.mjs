@@ -686,3 +686,50 @@ test("Herkunft: www.elevoniq.de wird angenommen", withMockedNetwork(async () => 
   const www = new Request(req, { headers: new Headers([...req.headers].map(([k, v]) => [k, k === "origin" ? "https://www.elevoniq.de" : v])) });
   assert.equal((await handler(www)).status, 201);
 }));
+
+// ---- Prüfbericht-Check: kostenpflichtige Anliegen vorübergehend unverbindlich (PB_ORDERS_ENABLED) ----
+
+const pbOrder = (extra = {}) => [TURNSTILE_PART, { name: "queueType", value: "assessment-report" },
+  { name: "sf_pruefbericht_datei", filename: "a.pdf", type: "application/pdf", content: PDF_BYTES },
+  { name: "sf_email", value: "kunde@example.com" }, { name: "sf_besteller_typ", value: "unternehmer" },
+  { name: "sf_agb", value: "on" }, { name: "widerrufsverzicht", value: "on" },
+  ...Object.entries(extra).map(([name, value]) => ({ name, value }))];
+async function withPbOrders(value, run) {
+  const prev = process.env.PB_ORDERS_ENABLED;
+  if (value === undefined) delete process.env.PB_ORDERS_ENABLED; else process.env.PB_ORDERS_ENABLED = value;
+  try { await run(); } finally { if (prev === undefined) delete process.env.PB_ORDERS_ENABLED; else process.env.PB_ORDERS_ENABLED = prev; }
+}
+
+test("Prüfbericht-Check, Schalter aus: 148-€- und 249-€-Anliegen werden unverbindlich, Bestellfelder entfernt", withMockedNetwork(async (calls) => {
+  for (const v of [undefined, "false", "1"]) {
+    await withPbOrders(v, async () => {
+      for (const anliegen of ["angebot_pruefen", "angebote_einholen"]) {
+        const r = await handler(browserRequest(pbOrder({ sf_anliegen: anliegen })));
+        assert.equal(r.status, 201, await r.clone().text());
+      }
+    });
+  }
+  for (const c of calls) {
+    const info = JSON.parse(c.body.get("userInfo"));
+    assert.equal(info.verbindlicheBeauftragung, false);
+    assert.equal(info.anfrageart, "unverbindliche Anfrage");
+    assert.ok(!("sf_agb" in info) && !("widerrufsverzicht" in info));
+    assert.ok(["angebot_pruefen", "angebote_einholen"].includes(info.sf_anliegen));
+  }
+}));
+
+test("Prüfbericht-Check, Schalter an: nur vollständige Beauftragung wird verbindlich; kostenlose Auswertung unverändert", withMockedNetwork(async (calls) => {
+  await withPbOrders("true", async () => {
+    await handler(browserRequest(pbOrder({ sf_anliegen: "angebot_pruefen" })));
+    const incomplete = pbOrder({ sf_anliegen: "angebote_einholen" }).filter((p) => p.name !== "widerrufsverzicht");
+    await handler(browserRequest(incomplete));
+    const consumer = pbOrder({ sf_anliegen: "angebot_pruefen" }).map((p) => p.name === "sf_besteller_typ" ? { ...p, value: "verbraucher" } : p);
+    await handler(browserRequest(consumer));
+    await handler(browserRequest(pbOrder({ sf_anliegen: "einordnen" })));
+  });
+  const infos = calls.map((c) => JSON.parse(c.body.get("userInfo")));
+  assert.deepEqual(infos.slice(0, 3).map((i) => i.verbindlicheBeauftragung), [true, false, false]);
+  assert.equal(infos[0].anfrageart, "verbindliche Beauftragung");
+  assert.ok(!("verbindlicheBeauftragung" in infos[3]));
+  assert.equal(infos[3].sf_agb, "on");
+}));

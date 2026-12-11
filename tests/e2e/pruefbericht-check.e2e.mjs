@@ -115,9 +115,9 @@ async function session({ consent = "accept", apiStatus = 201, apiBody, component
   await s.page.waitForTimeout(150);
   s.fill = async () => {
     await s.page.fill('input[name="sf_email"]', "test@example.com");
-    await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-    await s.page.check('input[name="sf_agb"]');
-    await s.page.check('input[name="widerrufsverzicht"]');
+    if (await s.page.isVisible('input[name="sf_besteller_typ"][value="unternehmer"]')) await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]'); // Bestellblock nur bei data-pb-orders="on"
+    if (await s.page.isVisible('input[name="sf_agb"]')) await s.page.check('input[name="sf_agb"]'); // Bestellblock nur bei data-pb-orders="on"
+    if (await s.page.isVisible('input[name="widerrufsverzicht"]')) await s.page.check('input[name="widerrufsverzicht"]'); // Bestellblock nur bei data-pb-orders="on"
   };
   s.all = async () => JSON.parse((await s.page.evaluate(() => sessionStorage.getItem("__ev"))) || "[]");
   s.events = async () => (await s.all()).filter((e) => e.name === "form_submit_kontakt");
@@ -170,9 +170,9 @@ test("Fehler vom Server: keine Conversion, keine Weiterleitung, Eingaben bleiben
 
 test("Pflichtfelder: ohne Datei oder E-Mail keine Uebermittlung; Name und Firma optional", async () => {
   const s = await session();
-  await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-  await s.page.check('input[name="sf_agb"]');
-  await s.page.check('input[name="widerrufsverzicht"]');
+  if (await s.page.isVisible('input[name="sf_besteller_typ"][value="unternehmer"]')) await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]'); // Bestellblock nur bei data-pb-orders="on"
+  if (await s.page.isVisible('input[name="sf_agb"]')) await s.page.check('input[name="sf_agb"]'); // Bestellblock nur bei data-pb-orders="on"
+  if (await s.page.isVisible('input[name="widerrufsverzicht"]')) await s.page.check('input[name="widerrufsverzicht"]'); // Bestellblock nur bei data-pb-orders="on"
   await s.page.click("#pruefbericht-form button[type=submit]");
   await s.page.waitForSelector("#pb-error", { state: "visible" });
   assert.equal(s.uploads.length, 0);
@@ -303,4 +303,23 @@ test("Vorher/Nachher: auf elevoniq.de werden Platzhalter nicht angezeigt", async
   assert.equal(await page.locator("#beispielergebnis").isVisible(), false);
   assert.equal(await page.locator("#pruefbericht-formular").isVisible(), true, "Formular bleibt sichtbar");
   await context.close();
+});
+
+test("Bestellschalter aus: Bestellblock verborgen, kostenpflichtige Anliegen als unverbindliche Anfrage, keine Bestellfelder", async () => {
+  const s = await session({ consent: "decline" });
+  assert.equal(await s.page.isVisible("#pb-order-block"), false);
+  assert.equal(await s.page.getAttribute("#pruefbericht-form", "data-pb-orders"), "off");
+  const texts = await s.page.$$eval("#pb-anliegen-select option", (os) => os.map((o) => o.textContent));
+  assert.deepEqual(texts.slice(1), ["Anfrage Angebot prüfen: 148 € netto", "Anfrage Angebote einholen: 249 € netto"]);
+  await s.page.selectOption("#pb-anliegen-select", "angebot_pruefen");
+  assert.equal((await s.page.textContent("#pb-submit")).trim(), "Prüfbericht auswerten und unverbindlich anfragen");
+  assert.ok(await s.page.isVisible("text=Mit dem Absenden geben Sie keine Bestellung ab."));
+  await s.fill();
+  await s.page.setInputFiles("#pb-file-input", [pdf("pruefbericht.pdf")]);
+  await s.page.click("#pb-submit");
+  await s.page.waitForURL(/\/danke\//, { timeout: 15000 });
+  assert.equal(s.uploads.length, 1);
+  assert.match(s.uploads[0], /name="sf_anliegen"\r\n\r\nangebot_pruefen/);
+  for (const k of ["sf_agb", "widerrufsverzicht", "sf_besteller_typ", "sf_widerruf"]) assert.doesNotMatch(s.uploads[0], new RegExp(`name="${k}"`), k);
+  await s.context.close();
 });
