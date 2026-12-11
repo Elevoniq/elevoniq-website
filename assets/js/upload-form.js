@@ -19,6 +19,7 @@
   var MAX_FILES = 5;
   var MAX_TOTAL_BYTES = 4 * 1024 * 1024; // Vercel nimmt max. 4,5 MB je Anfrage an
   var MAX_FILE_BYTES = 4000000;          // Backend: DOCUMENT_TOO_LARGE ab 4.000.000 Byte je Datei
+  var MAX_REQUEST_BYTES = 4500000;       // ganze Anfrage inkl. Multipart-Overhead (Vercel-Grenze)
   var MAX_IMAGE_PX = 2400;               // lange Kante des umgewandelten Fotos
   var JPEG_QUALITY = 0.85;
   var MAIL = 'documents@elevoniq.de';
@@ -41,7 +42,9 @@
     TURNSTILE_MISSING: { field: 'security', message: 'Die Sicherheitsprüfung ist noch nicht abgeschlossen.', fix: 'Bitte warten Sie, bis die Sicherheitsprüfung über dem Button bestätigt ist, und senden Sie erneut.' + KEEP },
     TURNSTILE_FAILED: { field: 'security', message: 'Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen.', fix: 'Bitte bestätigen Sie die Sicherheitsprüfung erneut und senden Sie noch einmal.' + KEEP },
     TURNSTILE_UNAVAILABLE: { field: 'security', message: 'Die Sicherheitsprüfung ist gerade nicht erreichbar.', fix: 'Bitte senden Sie in einigen Minuten erneut.' + KEEP },
-    RATE_LIMIT: { field: 'form', message: 'Von Ihrem Anschluss kamen zuletzt sehr viele Anfragen.', fix: 'Bitte senden Sie in etwa einer Stunde erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
+    RATE_LIMIT: { field: 'form', message: 'In dieser Stunde wurden bereits viele Uploads gesendet.', fix: 'Bitte senden Sie später erneut. Tipp: Pro Upload können Sie bis zu 5 Dateien gleichzeitig senden. Eilige Unterlagen schicken Sie gern per E-Mail.' + KEEP, mail: true },
+    RATE_LIMIT_UNAVAILABLE: { field: 'form', message: 'Der Upload ist gerade vorübergehend nicht möglich.', fix: 'Bitte senden Sie in wenigen Minuten erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
+    RATE_LIMIT_DAY: { field: 'form', message: 'Für heute sind keine weiteren Uploads möglich.', fix: 'Morgen geht es wieder. Tipp: Pro Upload können Sie bis zu 5 Dateien gleichzeitig senden. Für viele Anlagen schicken Sie die Unterlagen gern per E-Mail.' + KEEP, mail: true },
     RATE_LIMIT_SHORT: { field: 'form', message: 'Es wurden gerade sehr viele Uploads gesendet.', fix: 'Bitte warten Sie eine Minute und senden Sie dann erneut.' + KEEP },
     UPLOAD_IN_PROGRESS: { field: 'form', message: 'Ihr Upload wird noch verarbeitet.', fix: 'Bitte warten Sie einen Moment. Senden Sie nur erneut, wenn sich nach einer Minute nichts tut.' + KEEP },
     NETWORK: { field: 'form', message: 'Die Verbindung ist abgebrochen.', fix: 'Bitte prüfen Sie Ihre Internetverbindung und senden Sie erneut.' + KEEP },
@@ -52,6 +55,16 @@
     FORM_INVALID: { field: 'form', message: 'Die Anfrage konnte nicht verarbeitet werden.', fix: 'Bitte prüfen Sie Ihre Angaben und senden Sie erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
     UNKNOWN: { field: 'form', message: 'Beim Senden ist ein Fehler aufgetreten.', fix: 'Bitte senden Sie erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true }
   };
+
+  // Wartezeit aus Retry-After (Sekunden) als kurze deutsche Angabe
+  function formatWait(seconds) {
+    var s = Number(seconds);
+    if (!(s > 0)) return '';
+    var min = Math.ceil(s / 60);
+    if (min <= 1) return 'in etwa einer Minute';
+    if (min < 90) return 'in etwa ' + min + ' Minuten';
+    return 'in etwa ' + Math.round(min / 60) + ' Stunden';
+  }
 
   function formatMb(bytes) {
     var v = Math.max(Math.round(bytes / 1048576 * 10) / 10, 0.1);
@@ -443,12 +456,23 @@
         fd.set('queueType', opts.queueType);
         if (typeof opts.buildFormData === 'function') fd = opts.buildFormData(fd) || fd;
         setBusy(opts.busyText || 'Wird hochgeladen…');
-        return fetch('/api/upload', { method: 'POST', body: fd }).then(function (r) {
+        // Exakte Groesse der Anfrage inkl. Multipart-Overhead pruefen, bevor gesendet wird
+        return new Response(fd).blob().then(function (b) { return b.size; }, function () { return 0; }).then(function (requestBytes) {
+          if (requestBytes > MAX_REQUEST_BYTES) {
+            fail(describe('PAYLOAD_TOO_LARGE', 'zusammen ' + formatMb(requestBytes) + ' MB'), fileInputs[0], 'client');
+            return;
+          }
+          return fetch('/api/upload', { method: 'POST', body: fd });
+        }).then(function (r) {
+          if (!r) return;
           if (r.ok) { if (typeof opts.onSuccess === 'function') opts.onSuccess(); return; }
           return r.json().catch(function () { return {}; }).then(function (body) {
             var code = body && typeof body.code === 'string' ? body.code : '';
             if (!code) code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : r.status === 429 ? 'RATE_LIMIT_SHORT' : 'UNKNOWN';
-            fail(describe(code), null, 'server');
+            var info = describe(code);
+            var wait = formatWait(r.headers.get('Retry-After') || (body && body.retryAfter));
+            if (wait && (code === 'RATE_LIMIT' || code === 'RATE_LIMIT_SHORT')) info.fix = 'Bitte senden Sie ' + wait + ' erneut. ' + info.fix.replace(/^Bitte [^.]*\.\s*/, '');
+            fail(info, null, 'server');
           });
         }, function () {
           fail(describe('NETWORK'), null, 'server');

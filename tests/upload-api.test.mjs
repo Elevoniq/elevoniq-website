@@ -9,7 +9,7 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "@vercel/kv") {
       return {
-        url: "data:text/javascript,export const kv = { incr: async () => 1, expire: async () => 1 };",
+        url: "data:text/javascript,export const kv = { incr: async () => 1, expire: async () => 1, eval: async () => [] };",
         shortCircuit: true,
       };
     }

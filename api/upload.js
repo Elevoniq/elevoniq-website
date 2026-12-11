@@ -1,6 +1,7 @@
 import { kv } from '@vercel/kv';
 import { verifyTurnstile } from './_turnstile.js';
-import { errorResponse, readUpstreamCode, mapUpstreamError } from './_upload-errors.js';
+import { errorResponse, readUpstreamCode, mapUpstreamError, readRetryAfter } from './_upload-errors.js';
+import { checkAttempts, checkUploadQuota, readLimits, recordFailure } from './_rate-limit.js';
 
 export const config = { runtime: 'edge' };
 
@@ -11,6 +12,10 @@ const ALLOWED_ORIGINS = [
 
 const MAX_FILE_SIZE = 4_000_000; // Backend: DOCUMENT_TOO_LARGE ab 4.000.000 Byte je Datei
 const MAX_FILES = 5;
+const MAX_TOTAL_FILE_BYTES = 4 * 1024 * 1024; // Summe aller Dateien, wie im Formular
+// Vercel nimmt hoechstens 4,5 MB je Request an. Ganze Anfrage inkl. Multipart-Overhead
+// (Feldnamen, Trennzeilen, Turnstile-Token, userInfo) wird vor dem Parsen begrenzt.
+const MAX_REQUEST_BYTES = 4_500_000;
 
 // S-02: Allowlist — kein angreiferkontrollierter Wert darf in die Backend-URL interpoliert werden.
 // Werte entsprechen den drei Upload-Formularen (pruefbericht-check, angebotspruefung, frequenzumrichter).
@@ -26,9 +31,7 @@ const FILE_REQUIRED_QUEUES = ['assessment-report', 'quotation'];
 // Erlaubt das Backend spaeter Bilder fuer eine Queue, diese hier eintragen.
 const IMAGE_QUEUES = [];
 
-// S-03: Rate-Limiting-Konfiguration (Vercel KV / Upstash)
-const RATE_LIMIT = 10;            // max. Uploads pro IP und Stunde
-const RATE_LIMIT_WINDOW_S = 3_600; // 1 Stunde in Sekunden
+// S-03: Rate-Limits siehe api/_rate-limit.js (je IP und je E-Mail, Stunde und Tag, Vercel KV).
 
 const MAGIC_PDF = [0x25, 0x50, 0x44, 0x46];
 const MAGIC_JPEG = [0xFF, 0xD8, 0xFF];
@@ -98,8 +101,19 @@ function markNonBinding(info) {
 
 // Fehlerantwort mit stabilem Code (siehe api/_upload-errors.js); message optional fuer Details
 // wie den Dateinamen. Niemals Backend-Texte, Schluessel oder Stacktraces hineingeben.
-function err(code, message) {
-  return errorResponse(code, message);
+function err(code, message, retryAfter) {
+  return errorResponse(code, message, retryAfter);
+}
+
+function rateLimitSecret() {
+  return process.env.RATE_LIMIT_PEPPER || process.env.TURNSTILE_SECRET_KEY || '';
+}
+
+function limitError(result) {
+  if (result.unavailable) return err('RATE_LIMIT_UNAVAILABLE', undefined, result.retryAfter);
+  const daily = result.scope.endsWith('day');
+  console.warn('[rate-limit] Limit erreicht', JSON.stringify({ scope: result.scope, retryAfter: result.retryAfter }));
+  return err(daily ? 'RATE_LIMIT_DAY' : 'RATE_LIMIT', undefined, result.retryAfter);
 }
 
 function matchesMagic(bytes, magic) {
@@ -185,28 +199,24 @@ async function validateFile(file, queueType) {
   return null;
 }
 
-// S-03: IP-basiertes Fixed-Window-Rate-Limiting via Vercel KV.
-// Fenster: 1 Stunde (windowKey = aktuelle Stunde seit Epoch).
-// Voraussetzung: KV-Store provisioniert, env-Vars KV_REST_API_URL + KV_REST_API_TOKEN gesetzt.
-// Ohne KV: Warnung loggen, Upload nicht blind blockieren — Turnstile übernimmt als Fallback.
-async function checkRateLimit(ip) {
-  const windowKey = Math.floor(Date.now() / (RATE_LIMIT_WINDOW_S * 1000));
-  const key = `rl:upload:${ip}:${windowKey}`;
-  try {
-    const count = await kv.incr(key);
-    if (count === 1) {
-      // Erster Hit im Fenster — TTL setzen, damit der Key sich selbst aufräumt.
-      await kv.expire(key, RATE_LIMIT_WINDOW_S * 2);
-    }
-    return count <= RATE_LIMIT;
-  } catch {
-    // KV-Store nicht konfiguriert (env-Vars fehlen) oder vorübergehend nicht erreichbar.
-    console.warn('[rate-limit] rate-limit store not configured — falling back to Turnstile only');
-    return true; // Turnstile bleibt als Schutzschicht aktiv
-  }
+function clientIpOf(request) {
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
 }
 
+// Fehlversuche (400/403/413: Herkunft, Turnstile, Formular, Dateien) je IP zaehlen,
+// damit auch erfolglose Missbrauchsversuche begrenzt werden.
+const COUNTED_FAILURES = [400, 403, 413];
+
 export default async function handler(request) {
+  const response = await handleUpload(request);
+  if (COUNTED_FAILURES.includes(response.status)) {
+    const ip = clientIpOf(request);
+    if (ip) await recordFailure({ store: kv, ip, secret: rateLimitSecret() });
+  }
+  return response;
+}
+
+async function handleUpload(request) {
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Methode nicht erlaubt.', code: 'METHOD_NOT_ALLOWED' }), {
       status: 405,
@@ -225,16 +235,22 @@ export default async function handler(request) {
   }
 
   // S-03: IP aus x-forwarded-for extrahieren (Vercel setzt diesen Header zuverlässig).
-  const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
+  const clientIp = clientIpOf(request);
   if (!clientIp) {
     return err('FORM_INVALID');
   }
 
-  // S-03: Rate-Limit prüfen — vor Turnstile, um externe siteverify-Calls bei Treffern zu sparen.
-  // Kein KV konfiguriert: checkRateLimit gibt true zurück, Turnstile greift als Fallback.
-  const rateLimitOk = await checkRateLimit(clientIp);
-  if (!rateLimitOk) {
-    return err('RATE_LIMIT');
+  // S-03 Stufe 1: Flutschutz je IP (alle Versuche) — vor Turnstile, spart siteverify-Calls.
+  const limits = readLimits();
+  const attempts = await checkAttempts({ store: kv, ip: clientIp, limits, secret: rateLimitSecret() });
+  if (!attempts.ok) {
+    return limitError(attempts);
+  }
+
+  // Gesamtgroesse vor dem Parsen: Content-Length inkl. Multipart-Overhead
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return err('PAYLOAD_TOO_LARGE');
   }
 
   const apiKey = process.env.HUB_API_KEY;
@@ -291,6 +307,9 @@ export default async function handler(request) {
 
   if (files.length > MAX_FILES) {
     return err('TOO_MANY_FILES', `Maximal ${MAX_FILES} Dateien pro Anfrage erlaubt.`);
+  }
+  if (files.reduce((sum, f) => sum + f.size, 0) > MAX_TOTAL_FILE_BYTES) {
+    return err('PAYLOAD_TOO_LARGE', 'Die Dateien sind zusammen größer als 4 MB.');
   }
 
   for (const file of files) {
@@ -372,6 +391,13 @@ export default async function handler(request) {
     upstreamData.set('userInfo', JSON.stringify(info));
   }
 
+  // S-03 Stufe 2: Kontingent je IP und je E-Mail (Stunde/Tag), atomar in Vercel KV.
+  // Erst hier, nach allen Pruefungen: Fehlversuche verbrauchen kein Kontingent.
+  const quota = await checkUploadQuota({ store: kv, ip: clientIp, email: uploadEmail, limits, secret: rateLimitSecret() });
+  if (!quota.ok) {
+    return limitError(quota);
+  }
+
   let upstream;
   try {
     upstream = await fetch(
@@ -403,5 +429,5 @@ export default async function handler(request) {
     // Schluessel selbst nie loggen; nur der Hinweis fuer das Team
     console.error('[upload] ALARM: HUB_API_KEY wird vom Backend abgelehnt (401). Vercel-Variable und LANDING_PAGE_UPLOAD_API_KEY abgleichen.');
   }
-  return err(code);
+  return err(code, undefined, code.startsWith('RATE_LIMIT') ? readRetryAfter(upstream.headers.get('retry-after')) : undefined);
 }
