@@ -30,6 +30,15 @@
     return CONFIG.productionHosts.indexOf(host) !== -1 ? CONFIG.productionSitekey : CONFIG.testSitekey;
   }
 
+  // action je Formular, vom Server geprueft: Kontaktformulare (api/contact.js) „contact“,
+  // Dokumenten-Uploads (api/upload.js) „upload“. Explizit per data-eiq-turnstile-action moeglich.
+  function actionFor(el) {
+    var explicit = el.getAttribute && el.getAttribute('data-eiq-turnstile-action');
+    if (explicit) return explicit;
+    var form = el.closest ? el.closest('form') : null;
+    return form && form.classList && form.classList.contains('js-contact-form') ? 'contact' : 'upload';
+  }
+
   var MESSAGES = {
     pending: 'Bitte warten Sie einen Moment, bis die Sicherheitsprüfung abgeschlossen ist, und senden Sie dann erneut.',
     expired: 'Die Sicherheitsprüfung ist abgelaufen und wird erneuert. Bitte senden Sie danach erneut.',
@@ -42,7 +51,7 @@
   var BLOCKING = { pending: 1, expired: 1, timeout: 1, error: 1 };
 
   if (typeof window !== 'undefined') {
-    window.ElevonIQTurnstile = { sitekeyFor: sitekeyFor, config: CONFIG };
+    window.ElevonIQTurnstile = { sitekeyFor: sitekeyFor, actionFor: actionFor, config: CONFIG };
   }
   if (typeof document === 'undefined') return;
 
@@ -101,6 +110,7 @@
     setState(w, 'pending');
     w.id = window.turnstile.render(el, {
       sitekey: sitekeyFor(window.location.hostname),
+      action: actionFor(el),
       language: 'de',
       theme: el.getAttribute('data-theme') || 'light',
       'refresh-expired': 'auto',

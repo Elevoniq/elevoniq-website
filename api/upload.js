@@ -228,7 +228,10 @@ async function handleUpload(request) {
   const referer = request.headers.get('referer') || '';
 
   const originAllowed = ALLOWED_ORIGINS.includes(origin);
-  const refererAllowed = ALLOWED_ORIGINS.some(o => referer.startsWith(o));
+  // Referer nur nach exakter Herkunft vergleichen (startsWith liesse elevoniq.de.example.com zu)
+  let refererOrigin = '';
+  try { refererOrigin = referer ? new URL(referer).origin : ''; } catch { refererOrigin = ''; }
+  const refererAllowed = ALLOWED_ORIGINS.includes(refererOrigin);
 
   if (!originAllowed && !refererAllowed) {
     return err('ORIGIN_DENIED');
@@ -276,7 +279,7 @@ async function handleUpload(request) {
     return err('SERVER_CONFIG');
   }
 
-  const turnstile = await verifyTurnstile({ secret: turnstileSecret, token: turnstileToken, context: 'upload' });
+  const turnstile = await verifyTurnstile({ secret: turnstileSecret, token: turnstileToken, remoteip: clientIp, context: 'upload', expectedAction: 'upload' });
   if (!turnstile.reachable) {
     return err('TURNSTILE_UNAVAILABLE', 'Sicherheitsverifikation konnte nicht geprüft werden. Bitte erneut versuchen.');
   }

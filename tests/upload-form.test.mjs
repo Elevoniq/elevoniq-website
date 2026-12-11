@@ -126,7 +126,7 @@ test("Umgewandeltes Foto besteht die Serverprüfung und geht als PDF ans Backend
   process.env.TURNSTILE_SECRET_KEY = "dummy";
   let forwarded;
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true }), { status: 200 });
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true, hostname: "elevoniq.de", action: "upload" }), { status: 200 });
     forwarded = init.body.getAll("files");
     return new Response("{}", { status: 201 });
   };
