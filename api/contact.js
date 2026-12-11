@@ -129,7 +129,10 @@ export default async function handler(request) {
   const referer = request.headers.get('referer') || '';
 
   const originAllowed = ALLOWED_ORIGINS.includes(origin);
-  const refererAllowed = ALLOWED_ORIGINS.some(o => referer.startsWith(o));
+  // Referer nur nach exakter Herkunft vergleichen (startsWith liesse elevoniq.de.example.com zu)
+  let refererOrigin = '';
+  try { refererOrigin = referer ? new URL(referer).origin : ''; } catch { refererOrigin = ''; }
+  const refererAllowed = ALLOWED_ORIGINS.includes(refererOrigin);
 
   if (!originAllowed && !refererAllowed) {
     return err(403, 'Anfragen von dieser Quelle werden nicht akzeptiert.');
@@ -178,7 +181,7 @@ export default async function handler(request) {
     return err(400, 'Sicherheitsverifikation fehlt. Bitte Seite neu laden und erneut versuchen.');
   }
 
-  const turnstile = await verifyTurnstile({ secret: turnstileSecret, token: turnstileToken, context: 'contact' });
+  const turnstile = await verifyTurnstile({ secret: turnstileSecret, token: turnstileToken, remoteip: clientIp, context: 'contact', expectedAction: 'contact' });
   if (!turnstile.reachable) {
     return err(502, 'Sicherheitsverifikation konnte nicht geprüft werden. Bitte erneut versuchen.');
   }

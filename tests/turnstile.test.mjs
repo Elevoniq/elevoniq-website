@@ -98,7 +98,7 @@ test("siteverify: Erfolg ohne Log", () => withFetch({ success: true, hostname: "
 
 test("siteverify: Ablehnung wird mit Fehlercodes geloggt, ohne Token und Secret", () =>
   withFetch({ success: false, "error-codes": ["invalid-input-response"], hostname: "www.elevoniq.de" }, async (logs) => {
-    assert.deepEqual(await verifyTurnstile(ARGS), { ok: false, reachable: true });
+    assert.deepEqual(await verifyTurnstile(ARGS), { ok: false, reachable: true, reason: "rejected" });
     assert.equal(logs.length, 1);
     assert.match(logs[0], /\[turnstile\] Token abgelehnt/);
     assert.match(logs[0], /invalid-input-response/);
@@ -129,3 +129,77 @@ test("siteverify: Logwerte werden bereinigt (keine Steuerzeichen, begrenzte Laen
     assert.doesNotMatch(logs[0], /<script>|\\n/);
     assert.ok(logs[0].length < 400);
   }));
+
+// --- Hostname und action (Abschlussprüfung 11.12.2026) ---------------------------------------
+
+const PROD = { ...ARGS, expectedAction: "upload", now: Date.parse("2026-12-20T00:00:00Z") };
+
+for (const host of ["elevoniq.de", "www.elevoniq.de"]) {
+  test(`siteverify: Hostname ${host} mit passender action wird angenommen`, () =>
+    withFetch({ success: true, hostname: host, action: "upload" }, async (logs) => {
+      assert.deepEqual(await verifyTurnstile(PROD), { ok: true, reachable: true });
+      assert.equal(logs.length, 0);
+    }));
+}
+
+for (const host of ["localhost", "127.0.0.1", "elevoniq-website.vercel.app", "elevoniq.de.example.com", ""]) {
+  test(`siteverify: fremder Hostname „${host || "leer"}“ wird abgelehnt`, () =>
+    withFetch({ success: true, hostname: host, action: "upload" }, async (logs) => {
+      assert.deepEqual(await verifyTurnstile(PROD), { ok: false, reachable: true, reason: "hostname" });
+      assert.match(logs[0], /Hostname nicht erlaubt/);
+    }));
+}
+
+test("siteverify: falsche action (Kontakt-Token am Upload) wird abgelehnt", () =>
+  withFetch({ success: true, hostname: "elevoniq.de", action: "contact" }, async (logs) => {
+    assert.deepEqual(await verifyTurnstile(PROD), { ok: false, reachable: true, reason: "action" });
+    assert.match(logs[0], /action passt nicht/);
+  }));
+
+test("siteverify: fehlende action nur in der Übergangsfrist bis 18.12.2026 erlaubt", async () => {
+  await withFetch({ success: true, hostname: "elevoniq.de" }, async (logs) => {
+    assert.equal((await verifyTurnstile({ ...PROD, now: Date.parse("2026-12-12T00:00:00Z") })).ok, true);
+    assert.match(logs[0], /action fehlt/);
+  });
+  await withFetch({ success: true, hostname: "elevoniq.de" }, async () => {
+    assert.equal((await verifyTurnstile(PROD)).ok, false);
+  });
+});
+
+test("siteverify: Cloudflare-Test-Secret prüft nur success (Preview, Entwicklung)", () =>
+  withFetch({ success: true, hostname: "example.com" }, async () => {
+    assert.equal((await verifyTurnstile({ ...PROD, secret: "1x0000000000000000000000000000000AA" })).ok, true);
+  }));
+
+test("siteverify: IP des Clients wird mitgeschickt", () =>
+  withFetch({ success: true, hostname: "elevoniq.de", action: "upload" }, async (logs, sent) => {
+    await verifyTurnstile({ ...PROD, remoteip: "203.0.113.5" });
+    assert.equal(sent[0].remoteip, "203.0.113.5");
+  }));
+
+test("Client: action je Formular passt zur API (upload bzw. contact)", () => {
+  assert.match(src, /action: actionFor\(el\)/);
+  const pages = execSync("git ls-files '*.html'", { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean)
+    .filter((f) => !f.startsWith("docs/") && read(f).includes("data-eiq-turnstile"));
+  for (const f of pages) {
+    const html = read(f);
+    const usesUpload = /EIQUpload\.submit|window\.EIQUpload/.test(html);
+    const contactForm = /<form[^>]*class="[^"]*js-contact-form/.test(html);
+    assert.ok(usesUpload !== contactForm, `${f}: genau eine API erwartet`);
+  }
+  // actionFor: Formular mit js-contact-form -> contact, sonst upload
+  const t = load();
+  const fake = (cls) => ({ getAttribute: () => null, closest: () => ({ classList: { contains: (c) => c === cls } }) });
+  assert.equal(t.actionFor(fake("js-contact-form")), "contact");
+  assert.equal(t.actionFor(fake("andere")), "upload");
+});
+
+test("Server: Referer-Prüfung vergleicht die exakte Herkunft", () => {
+  for (const f of ["api/upload.js", "api/contact.js"]) {
+    const s = read(f);
+    assert.doesNotMatch(s, /referer\.startsWith/, f);
+    assert.match(s, /new URL\(referer\)\.origin/, f);
+    assert.match(s, /expectedAction: '(upload|contact)'/, f);
+    assert.match(s, /remoteip: clientIp/, f);
+  }
+});

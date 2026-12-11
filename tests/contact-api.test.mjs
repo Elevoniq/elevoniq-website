@@ -46,7 +46,7 @@ async function run(fields) {
   const mails = [];
   const orig = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true }));
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true, hostname: "elevoniq.de", action: "contact" }));
     if (String(url).includes("/emails/send")) {
       mails.push(JSON.parse(init.body));
       return new Response("{}", { status: 200 });
@@ -206,7 +206,7 @@ async function runWithMailResult(mailResult) {
   const origErr = console.error;
   console.error = (...a) => logs.push(a.join(" "));
   globalThis.fetch = async (url) => {
-    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true }));
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true, hostname: "elevoniq.de", action: "contact" }));
     if (String(url).includes("/emails/send")) return mailResult();
     throw new Error("unerwarteter Netzaufruf: " + url);
   };

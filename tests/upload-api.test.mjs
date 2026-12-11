@@ -74,7 +74,7 @@ function withMockedNetwork(run, upstreamResponse) {
     globalThis.fetch = async (url, init) => {
       const target = String(url);
       if (target === TURNSTILE_URL) {
-        return new Response(JSON.stringify({ success: true }), { status: 200 });
+        return new Response(JSON.stringify({ success: true, hostname: "elevoniq.de", action: "upload" }), { status: 200 });
       }
       if (target.startsWith(UPSTREAM_BASE)) {
         upstreamCalls.push({ url: target, body: init.body, headers: new Headers(init.headers) });
@@ -664,4 +664,25 @@ test("Datei über 4.000.000 Byte wird vor dem Backend abgelehnt", withMockedNetw
   assert.equal(response.status, 413);
   assert.equal((await response.json()).code, "FILE_TOO_LARGE");
   assert.equal(calls.length, 0);
+}));
+
+test("Herkunft: Referer elevoniq.de.example.com ohne gültigen Origin wird abgelehnt", withMockedNetwork(async (calls) => {
+  const res = await handler(new Request("https://elevoniq.de/api/upload", {
+    method: "POST",
+    headers: { origin: "https://elevoniq.de.example.com", referer: "https://elevoniq.de.example.com/einzelleistungen/", "x-forwarded-for": "203.0.113.66" },
+    body: "x",
+  }));
+  assert.equal(res.status, 403);
+  assert.equal(calls.length, 0);
+}));
+
+test("Herkunft: www.elevoniq.de wird angenommen", withMockedNetwork(async () => {
+  const req = browserRequest([
+    { name: "sf_pruefbericht_datei", filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES },
+    { name: "sf_email", value: "max@example.com" },
+    TURNSTILE_PART,
+    { name: "queueType", value: "assessment-report" },
+  ]);
+  const www = new Request(req, { headers: new Headers([...req.headers].map(([k, v]) => [k, k === "origin" ? "https://www.elevoniq.de" : v])) });
+  assert.equal((await handler(www)).status, 201);
 }));
