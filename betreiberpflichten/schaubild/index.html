@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Betreiberpflichten Aufzug — Schaubild | ElevonIQ</title>
-  <meta name="description" content="Das ElevonIQ-Schaubild zeigt alle Betreiberpflichten nach BetrSichV auf einen Blick: ZÜS, Wartung, Notruf, Inaugenscheinnahme, Dokumentation — mit Akteuren und Fristen.">
+  <title>Betreiberpflichten Aufzug: Übersicht zum Ausdrucken | ElevonIQ</title>
+  <meta name="description" content="Alle Betreiberpflichten für Aufzugsanlagen auf einer Seite: Wann, welche Unterlagen, welche Rechtsgrundlage. Kostenlos zum Ausdrucken, ohne Registrierung.">
   <link rel="canonical" href="https://elevoniq.de/betreiberpflichten/schaubild/">
   <!-- Open Graph -->
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Betreiberpflichten Aufzug — Schaubild | ElevonIQ">
-  <meta property="og:description" content="Alle Betreiberpflichten nach BetrSichV auf einen Blick. Wer macht was? Was ist gesetzlich vorgeschrieben? Wo hilft ElevonIQ?">
+  <meta property="og:title" content="Betreiberpflichten Aufzug: Übersicht zum Ausdrucken | ElevonIQ">
+  <meta property="og:description" content="Alle Betreiberpflichten für Aufzugsanlagen auf einer Seite: Wann, welche Unterlagen, welche Rechtsgrundlage. Kostenlos zum Ausdrucken, ohne Registrierung.">
   <meta property="og:url" content="https://elevoniq.de/betreiberpflichten/schaubild/">
   <meta property="og:locale" content="de_DE">
   <meta property="og:site_name" content="ElevonIQ">
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Betreiberpflichten Aufzug — Schaubild | ElevonIQ">
+  <meta name="twitter:title" content="Betreiberpflichten Aufzug: Übersicht zum Ausdrucken | ElevonIQ">
   <!-- Schema.org: BreadcrumbList -->
   <script type="application/ld+json">
   {
@@ -238,6 +238,52 @@
     @media (max-width: 768px) {
       .law-strip--bleed { margin-left: -1.25rem !important; margin-right: -1.25rem !important; padding-inline: 1.25rem !important; }
     }
+
+  /* ─── Druckbare Übersicht (Katalog) ─── */
+  .sb-actions { display:flex; gap:1rem; flex-wrap:wrap; }
+  .sb-btn-light { background:#fff; }
+  .sb-table-wrap { overflow-x:auto; border:1px solid rgba(0,0,0,0.1); border-radius:10px; }
+  .sb-table { width:100%; border-collapse:collapse; font-size:14px; line-height:1.5; min-width:820px; }
+  .sb-table caption { text-align:left; padding:12px 14px; font-weight:700; color:#1E2761; }
+  .sb-table th, .sb-table td { text-align:left; vertical-align:top; padding:12px 14px; border-top:1px solid rgba(0,0,0,0.08); }
+  .sb-table thead th { background:#F4F7F6; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#1E2761; }
+  .sb-table tbody th { width:26%; font-weight:700; }
+  .sb-table tbody th a { color:#1A1A1A; }
+  .sb-nr { color:#C83B3C; font-weight:800; margin-right:4px; }
+  .sb-kurz { display:block; font-weight:400; color:#6B7280; margin-top:4px; }
+  .sb-print-head { margin-bottom:1.25rem; }
+  .bp-stand { font-size:13px; color:#374151; margin-top:1.25rem; }
+  .bp-quellen { font-size:13px; }
+  .sb-print-only { display:none; }
+  /* Mobil: jede Pflicht als Karte, alle Angaben untereinander mit Bezeichnung (kein seitliches Wischen) */
+  @media screen and (max-width: 720px) {
+    .sb-table-wrap { overflow:visible; border:none; }
+    .sb-table { min-width:0; }
+    .sb-table caption { display:block; width:auto; padding:0 0 10px; }
+    .sb-table thead { display:none; }
+    .sb-table, .sb-table tbody, .sb-table tr, .sb-table th, .sb-table td { display:block; width:auto; }
+    .sb-table tr { border:1px solid rgba(0,0,0,0.1); border-radius:10px; margin-bottom:14px; padding:4px 0; }
+    .sb-table tbody th { width:auto; border-top:none; }
+    .sb-table td { border-top:1px solid rgba(0,0,0,0.06); padding:8px 14px; }
+    .sb-table td::before { content: attr(data-label); display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#1E2761; margin-bottom:2px; }
+  }
+  @media print {
+    header, nav, footer, .site-nav, .mobile-nav, .breadcrumb, .section-navy, .cta-section, #cookie-banner, .cookie-banner { display:none !important; }
+    .sb-print-area { padding:0 !important; }
+    .sb-table-wrap { overflow:visible; border:none; }
+    .sb-table { min-width:0; font-size:8.5pt; line-height:1.3; }
+    .sb-table th, .sb-table td { padding:4pt 6pt; }
+    .sb-table tr { break-inside: avoid; }
+    .sb-kurz { display:none; }
+    .sb-print-head .section-title { font-size:15pt; margin:0 0 4pt; }
+    .sb-print-head .section-lead { font-size:9pt; margin:0; }
+    .sb-print-head { margin-bottom:6pt; }
+    .bp-stand, .bp-quellen { font-size:8pt; margin-top:6pt; }
+    .container { max-width:none !important; padding:0 !important; }
+    .sb-table a { color:#000; text-decoration:none; }
+    .sb-print-only { display:block; font-size:9pt; color:#555; margin-top:8pt; }
+    @page { size: A4 landscape; margin: 10mm; }
+  }
   </style>
 </head>
 <body>
@@ -353,7 +399,7 @@
   <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="/">Startseite</a>
     <span aria-hidden="true">›</span>
-    <a href="../index.html">Betreiberpflichten</a>
+    <a href="/betreiberpflichten/">Betreiberpflichten</a>
     <span aria-hidden="true">›</span>
     <span aria-current="page">Schaubild</span>
   </nav>
@@ -362,323 +408,110 @@
 <!-- ── HERO ───────────────────────────────────────────────────── -->
 <section class="section-navy" aria-label="Einleitung">
   <div class="container" style="padding-top:3rem;padding-bottom:3rem;">
-    <span class="section-eyebrow">Betreiberpflichten Aufzug</span>
+    <span class="section-eyebrow">Schaubild Betreiberpflichten</span>
     <h1 class="section-title" style="color:#fff;max-width:760px;margin-bottom:1rem;">
-      Was der Gesetzgeber verlangt — und wer sich darum kümmert.
+      Betreiberpflichten für Aufzüge auf einen Blick
     </h1>
     <p class="section-lead" style="max-width:640px;margin-bottom:1.5rem;">
-      Als Betreiber eines Aufzugs tragen Sie acht gesetzliche Pflichten gleichzeitig. Jede hat eine eigene Rechtsgrundlage, einen eigenen Rhythmus und einen eigenen Verantwortungsträger. Dieses Schaubild gibt den Überblick.
+      Alle Pflichten aus der Betriebssicherheitsverordnung auf einer Seite: wann, welche Unterlagen, welche Rechtsgrundlage. Kostenlos und ohne Registrierung, zum Ausdrucken für Objektakte, Beirat oder Eigentümerversammlung.
     </p>
-    <div class="law-strip law-strip--bleed" style="margin:-1rem -2rem;padding:0.875rem 2rem;margin-bottom:0;border-radius:0;">
-      <span class="law-strip-label">Rechtsgrundlagen</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <span class="law-tag">BetrSichV</span>
-        <span class="law-tag">TRBS 1201</span>
-        <span class="law-tag">TRBS 3121</span>
-        <span class="law-tag">DIN EN 13015</span>
-        <span class="law-tag">DIN EN 81-28</span>
-        <span class="law-tag">ArbSchG §5</span>
-        <span class="law-tag">DGUV 208-054</span>
-      </div>
+    <div class="sb-actions">
+      <button type="button" class="btn-primary" id="sb-print" data-bp-cta="schaubild-drucken" data-bp-ziel="drucken">Übersicht drucken</button>
+      <a href="/betreiberpflichten/" class="btn-secondary sb-btn-light" data-bp-cta="schaubild" data-bp-ziel="hauptseite">Ausführliche Erklärungen</a>
     </div>
   </div>
 </section>
 
-<!-- ── SCHAUBILD ─────────────────────────────────────────────── -->
-<section class="section" aria-labelledby="schaubild-heading">
+<!-- ── SCHAUBILD (aus scripts/betreiberpflichten/katalog.mjs) ──── -->
+<section class="section sb-print-area" aria-labelledby="schaubild-heading">
   <div class="container">
-    <div class="section-header centered">
-      <span class="section-eyebrow">Compliance-Übersicht</span>
-      <h2 class="section-title" id="schaubild-heading">Alle Betreiberpflichten auf einen Blick.</h2>
-      <p class="section-lead">Jede Pflicht mit Rhythmus, Verantwortlichen, Rechtsgrundlage, Konsequenz bei Versäumnis und ElevonIQ-Rolle.</p>
+    <div class="sb-print-head">
+      <h2 class="section-title" id="schaubild-heading">Betreiberpflichten für Aufzugsanlagen</h2>
+      <p class="section-lead">Gilt für Aufzugsanlagen im Sinne der BetrSichV. Konkrete Fristen ergeben sich aus der Gefährdungsbeurteilung. Die Verantwortung bleibt beim Betreiber, auch wenn er Aufgaben vergibt.</p>
     </div>
-
-    <div class="schaubild-grid" role="list" aria-label="Betreiberpflichten Übersicht">
-
-      <!-- 01 ZÜS-Prüfung -->
-      <div class="sb-pflicht-card color-teal" role="listitem">
-        <div class="sb-num">01</div>
-        <div class="sb-title">ZÜS-Prüfung <span class="sb-sub">TÜV / DEKRA</span></div>
-        <div class="sb-what">Amtliche Bestätigung der Betriebssicherheit durch eine zugelassene Überwachungsstelle. Hauptprüfung alle 2 Jahre, Zwischenprüfung jährlich versetzt.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Beauftragung)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">TÜV / DEKRA / zugelassene ZÜS</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Jährlich (abwechselnd)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">§16 BetrSichV</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Betriebsuntersagung, Haftungsrisiko</div>
-          <div class="sb-elevoniq-note">Fristen überwachen, Termin koordinieren, Ergebnis dokumentieren</div>
-        </div>
-      </div>
-
-      <!-- 02 Wartung -->
-      <div class="sb-pflicht-card color-teal" role="listitem">
-        <div class="sb-num">02</div>
-        <div class="sb-title">Wartung</div>
-        <div class="sb-what">Regelmäßige technische Inspektion und Instandhaltung durch einen zugelassenen Fachbetrieb. Auch bei Vollwartungsvertrag bleibt die Verantwortung beim Betreiber.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Pflicht)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Zugelassener Wartungsbetrieb</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">2–4× pro Jahr (je nach GBU)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">§4 BetrSichV</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Versicherungsschutz kann entfallen</div>
-          <div class="sb-elevoniq-note">Wartungsvertrag prüfen, Protokolle archivieren, Mängel verfolgen</div>
-        </div>
-      </div>
-
-      <!-- 03 Betriebskontrolle -->
-      <div class="sb-pflicht-card color-coral" role="listitem">
-        <div class="sb-num">03</div>
-        <div class="sb-title">Betriebskontrolle <span class="sb-sub">Aufzugswärter</span></div>
-        <div class="sb-what">Regelmäßige Sichtkontrolle durch eine schriftlich bestellte und unterwiesene Person nach 12 definierten Punkten (TRBS 3121, Abschnitt 3.3.2). Kein Fachmann erforderlich, aber Dokumentation Pflicht.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Benennung + Unterweisung)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Beauftragte Person (Hausmeister o.ä.)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Nach Nutzung und anlagenspezifischen Anforderungen</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">Anhang 1 Nr. 4.6 BetrSichV, TRBS 3121</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Erhöhte Haftung bei Einschluss</div>
-          <div class="sb-elevoniq-note">Aufzugswärter benennen, schulen, Protokolle führen</div>
-        </div>
-      </div>
-
-      <!-- 04 Notruf -->
-      <div class="sb-pflicht-card color-coral" role="listitem">
-        <div class="sb-num">04</div>
-        <div class="sb-title">Notruf 24/7</div>
-        <div class="sb-what">Dauernd erreichbare Zwei-Wege-Kommunikation aus dem Fahrkorb. Seit 2020 ist analoge Übertragung nicht mehr zulässig. Monatliche Funktionsprüfung mit Nachweis.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Bereitstellung + Betrieb)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Notrufanbieter (24/7-Leitstelle)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Dauerbetrieb; monatl. Prüfung</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">BetrSichV Anh. 2 / DIN EN 81-28</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Haftung bei Personenschaden</div>
-          <div class="sb-elevoniq-note">Dienstleister auswählen, Erreichbarkeit prüfen, Nachweise archivieren</div>
-        </div>
-      </div>
-
-      <!-- 05 Notbefreiung -->
-      <div class="sb-pflicht-card color-navy" role="listitem">
-        <div class="sb-num">05</div>
-        <div class="sb-title">Notbefreiung &amp; Anleitung</div>
-        <div class="sb-what">Dokumentiertes Verfahren zur sicheren Befreiung eingeschlossener Personen. Die Notbefreiungsanleitung muss physisch am Aufzug aushängen und bei Personalwechsel aktualisiert werden.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Erstellung + Aushang)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Wartungsfirma oder Fachkundiger</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Dauerhaft verfügbar</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">BetrSichV / TRBS 3121</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Haftungsexposition bei Personenschaden</div>
-          <div class="sb-elevoniq-note">Anleitung prüfen, Unterweisungen dokumentieren</div>
-        </div>
-      </div>
-
-      <!-- 06 Notfallplan -->
-      <div class="sb-pflicht-card color-navy" role="listitem">
-        <div class="sb-num">06</div>
-        <div class="sb-title">Notfallplan</div>
-        <div class="sb-what">Schriftlich festgelegter Ablaufplan: Wer tut was im Störungsfall — von der ersten Meldung bis zur Wiederherstellung. Muss allen Beteiligten bekannt sein.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Erstellung + Bekanntmachung)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Betreiber + Fachkundiger / Berater</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Einmalig; Revision bei Änderungen</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">TRBS 3121 §3.6 i.V.m. BetrSichV Anhang 2 Abschn. 2 Nr. 2a</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Unkoordinierte Reaktion, längere Ausfallzeiten</div>
-          <div class="sb-elevoniq-note">Notfallplan erstellen, Eskalationskette sichern</div>
-        </div>
-      </div>
-
-      <!-- 07 GBU -->
-      <div class="sb-pflicht-card color-amber" role="listitem">
-        <div class="sb-num">07</div>
-        <div class="sb-title">Gefährdungsbeurteilung <span class="sb-sub">GBU</span></div>
-        <div class="sb-what">Systematische Risikoanalyse — Grundlage für alle Wartungsintervalle und Betriebsmaßnahmen. Einmalig zur Inbetriebnahme, dann regelmäßig sowie bei wesentlichen Änderungen überprüfen. Keine feste gesetzliche Frist; ElevonIQ empfiehlt Überprüfung alle zwei Jahre, Erneuerung spätestens alle fünf Jahre.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Fachkundiger / Sachverständiger</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Erstinbetriebnahme; regelmäßig / bei Änderungen (Empfehlung: Prüfung alle 2, Erneuerung spätestens alle 5 Jahre)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">BetrSichV §3</span>
-          </div>
-          <div class="sb-risk">Versäumnis: OWiG-Verfahren, erhöhte Haftung</div>
-          <div class="sb-elevoniq-note">GBU beauftragen, dokumentieren, in Wartungsplanung überführen</div>
-        </div>
-      </div>
-
-      <!-- 08 Dokumentation -->
-      <div class="sb-pflicht-card color-amber" role="listitem">
-        <div class="sb-num">08</div>
-        <div class="sb-title">Dokumentation &amp; Prüfbuch</div>
-        <div class="sb-what">Vollständige Ablage aller Prüfergebnisse, Wartungsprotokolle und Mängelmeldungen als Nachweis ordnungsgemäßen Betriebs. Aufbewahrungspflicht für die gesamte Betriebsdauer.</div>
-        <div class="sb-meta">
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Verantwortung</span>
-            <span class="sb-meta-value">Betreiber (Aufbewahrung + Vorlage)</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Durchführung</span>
-            <span class="sb-meta-value">Betreiber / Dienstleister / ElevonIQ</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Rhythmus</span>
-            <span class="sb-meta-value">Laufend; dauerhaft aufbewahren</span>
-          </div>
-          <div class="sb-meta-row">
-            <span class="sb-meta-label">Grundlage</span>
-            <span class="sb-meta-value">BetrSichV §14</span>
-          </div>
-          <div class="sb-risk">Versäumnis: Bußgelder, Versicherungsschutz gefährdet</div>
-          <div class="sb-elevoniq-note">Zentrale digitale Ablage, Vollständigkeit sichern</div>
-        </div>
-      </div>
-
+    <!-- BP:schaubild:START -->
+    <div class="sb-table-wrap">
+      <table class="sb-table">
+        <caption>Betreiberpflichten für Aufzugsanlagen nach BetrSichV, Stand 11.12.2026</caption>
+        <thead>
+          <tr><th scope="col">Pflicht</th><th scope="col">Wann?</th><th scope="col">Unterlagen</th><th scope="col">Rechtsgrundlage</th><th scope="col">Passende ElevonIQ-Leistung</th></tr>
+        </thead>
+        <tbody>
+        <tr>
+          <th scope="row"><span class="sb-nr">01</span> <a href="/betreiberpflichten/#gefaehrdungsbeurteilung">Gefährdungsbeurteilung</a><span class="sb-kurz">Risiken der Anlage ermitteln, Schutzmaßnahmen und Prüffristen festlegen.</span></th>
+          <td data-label="Wann?">Vor der ersten Verwendung, danach aktuell halten und anlassbezogen aktualisieren, etwa bei wesentlichen Änderungen.</td>
+          <td data-label="Unterlagen">Dokumentierte Gefährdungsbeurteilung</td>
+          <td data-label="Rechtsgrundlage">§ 3 BetrSichV, Dokumentation § 3 Abs. 8; Gleichstellung mit dem Arbeitgeber § 2 Abs. 3 BetrSichV</td>
+          <td data-label="Passende Leistung"><a href="/einzelleistungen/gefaehrdungsbeurteilung/" data-bp-cta="schaubild" data-bp-ziel="gbu">Gefährdungsbeurteilung inkl. Cybersecurity</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">02</span> <a href="/betreiberpflichten/#pruefung-vor-inbetriebnahme">Prüfung vor Inbetriebnahme und nach prüfpflichtigen Änderungen</a><span class="sb-kurz">Neue oder wesentlich geänderte Anlagen erst nach ZÜS-Prüfung betreiben.</span></th>
+          <td data-label="Wann?">Vor der ersten Inbetriebnahme und vor der Wiederinbetriebnahme nach prüfpflichtigen Änderungen.</td>
+          <td data-label="Unterlagen">Prüfbescheinigung der ZÜS</td>
+          <td data-label="Rechtsgrundlage">§ 15 BetrSichV, Anhang 2 Abschnitt 2 Nr. 3</td>
+          <td data-label="Passende Leistung"><a href="/einzelleistungen/modernisierung/" data-bp-cta="schaubild" data-bp-ziel="modernisierung">Neubau und Modernisierung</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">03</span> <a href="/betreiberpflichten/#wiederkehrende-pruefungen">Wiederkehrende Prüfungen durch die ZÜS</a><span class="sb-kurz">Haupt- und Zwischenprüfung jährlich im Wechsel.</span></th>
+          <td data-label="Wann?">Hauptprüfung und Zwischenprüfung finden jährlich im Wechsel statt: Die Hauptprüfung spätestens nach zwei Jahren, dazwischen die Zwischenprüfung. Jede der beiden Prüfungen kommt also alle zwei Jahre. Kürzere Fristen sind möglich, wenn die Gefährdungsbeurteilung sie ergibt.</td>
+          <td data-label="Unterlagen">Prüfbescheinigungen der ZÜS</td>
+          <td data-label="Rechtsgrundlage">§ 16 BetrSichV, Anhang 2 Abschnitt 2 Nr. 4</td>
+          <td data-label="Passende Leistung"><a href="/laufende-betreuung/elevator-hub/" data-bp-cta="schaubild" data-bp-ziel="hub">ELEVATOR HUB®</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">04</span> <a href="/betreiberpflichten/#maengel">Mängel beseitigen, gefährliche Mängel sofort</a><span class="sb-kurz">Festgestellte Mängel beheben; bei gefährlichen Mängeln Anlage außer Betrieb nehmen.</span></th>
+          <td data-label="Wann?">Nach jeder Prüfung; gefährliche Mängel sofort.</td>
+          <td data-label="Unterlagen">Prüfbescheinigung, Nachweis der Mängelbeseitigung</td>
+          <td data-label="Rechtsgrundlage">§§ 16, 17 BetrSichV und Prüfbescheinigung der ZÜS</td>
+          <td data-label="Passende Leistung"><a href="/einzelleistungen/pruefbericht-check/" data-bp-cta="schaubild" data-bp-ziel="pruefbericht">Prüfbericht-Check</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">05</span> <a href="/betreiberpflichten/#instandhaltung">Wartung und Instandhaltung</a><span class="sb-kurz">Regelmäßig und fachkundig nach Nutzung, Bauart und Herstellervorgaben warten.</span></th>
+          <td data-label="Wann?">Regelmäßig, entsprechend Nutzung, Bauart und Herstellervorgaben; Herstellervorgaben sind vorrangig zu berücksichtigen. Die VDI 3810 Blatt 6 (Ausgabe Januar 2022, Anhang A) nennt als Erfahrungswerte: hochfrequentierte und sicherheitsrelevante Anlagen monatlich, stark frequentierte Anlagen alle zwei Monate, normal frequentierte Anlagen alle drei Monate, gering frequentierte Anlagen alle sechs Monate.</td>
+          <td data-label="Unterlagen">Wartungsvertrag, Wartungsnachweise</td>
+          <td data-label="Rechtsgrundlage">§ 10 BetrSichV, Anhang 1 Nr. 4.2 BetrSichV, TRBS 3121 Abschnitt 3.4.1; Erfahrungswerte: VDI 3810 Blatt 6 (01/2022), Anhang A</td>
+          <td data-label="Passende Leistung"><a href="/einzelleistungen/vertragscheck/" data-bp-cta="schaubild" data-bp-ziel="vertragscheck">Wartungsvertragscheck</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">06</span> <a href="/betreiberpflichten/#betriebskontrolle">Betriebskontrolle durch eine beauftragte Person</a><span class="sb-kurz">Regelmäßig auf offensichtliche Mängel und Funktionsfähigkeit kontrollieren lassen.</span></th>
+          <td data-label="Wann?">Regelmäßig. Die Kontrollintervalle richten sich nach Art und Umfang der Verwendung der Aufzugsanlage.</td>
+          <td data-label="Unterlagen">Beauftragung und Einweisung der Person; Kontrollnachweise (Dokumentation empfohlen)</td>
+          <td data-label="Rechtsgrundlage">Anhang 1 Nr. 4.6 i. V. m. § 4 Abs. 5 BetrSichV; TRBS 3121 Abschnitt 3.3.2</td>
+          <td data-label="Passende Leistung"><a href="/laufende-betreuung/betriebskontrolle/" data-bp-cta="schaubild" data-bp-ziel="betriebskontrolle">Betriebskontrolle / Aufzugswärter</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">07</span> <a href="/betreiberpflichten/#notruf-notfallplan">Notruf und Notfallplan</a><span class="sb-kurz">Wirksames Zweiwege-Notrufsystem und Notfallplan für die Befreiung.</span></th>
+          <td data-label="Wann?">Dauerhaft während des Betriebs; Notfallplan bei Änderungen anpassen.</td>
+          <td data-label="Unterlagen">Notfallplan, Nachweis der Aufschaltung auf die Notrufleitstelle</td>
+          <td data-label="Rechtsgrundlage">Anhang 1 Nr. 4.1 BetrSichV</td>
+          <td data-label="Passende Leistung"><a href="/einzelleistungen/notruf-umruestung/" data-bp-cta="schaubild" data-bp-ziel="notruf">Notruf-Umrüstung</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">08</span> <a href="/betreiberpflichten/#dokumentation">Prüfbescheinigungen und Dokumentation</a><span class="sb-kurz">Prüfbescheinigungen und Gefährdungsbeurteilung aufbewahren und vorlegen können.</span></th>
+          <td data-label="Wann?">Laufend, nach jeder Prüfung und jeder Änderung.</td>
+          <td data-label="Unterlagen">Prüfbescheinigungen, Prüfaufzeichnungen, Gefährdungsbeurteilung, VDE-Prüfprotokolle, Schaltpläne, elektrische Unterlagen, Konformitätserklärung</td>
+          <td data-label="Rechtsgrundlage">§ 17 BetrSichV; Dokumentation der Gefährdungsbeurteilung § 3 Abs. 8</td>
+          <td data-label="Passende Leistung"><a href="/laufende-betreuung/elevator-hub/" data-bp-cta="schaubild" data-bp-ziel="hub">ELEVATOR HUB®</a></td>
+        </tr>
+        <tr>
+          <th scope="row"><span class="sb-nr">09</span> <a href="/betreiberpflichten/#unfallmeldung">Unfälle und Schadensfälle melden</a><span class="sb-kurz">Schwere Unfälle und bestimmte Schadensfälle der Behörde melden.</span></th>
+          <td data-label="Wann?">Unverzüglich nach dem Ereignis.</td>
+          <td data-label="Unterlagen">Meldung an die Behörde, Dokumentation des Ereignisses</td>
+          <td data-label="Rechtsgrundlage">§ 19 BetrSichV</td>
+          <td data-label="Passende Leistung"><a href="/laufende-betreuung/all-inclusive/" data-bp-cta="schaubild" data-bp-ziel="essentials">Essentials Aufzugsmanagement</a></td>
+        </tr>
+        </tbody>
+      </table>
     </div>
-  </div>
-</section>
-
-<!-- ── PERSPEKTIVEN ──────────────────────────────────────────── -->
-<section class="section" style="background:var(--color-bg-subtle);" aria-labelledby="perspektiven-heading">
-  <div class="container">
-    <div class="section-header centered">
-      <span class="section-eyebrow">Wer hat welches Interesse?</span>
-      <h2 class="section-title" id="perspektiven-heading">Perspektiven aller Beteiligten.</h2>
-    </div>
-    <div class="perspective-grid" role="list">
-      <div class="perspective-item" role="listitem">
-        <div class="perspective-who">
-          <span class="perspective-dot" style="background:#69B0AB;"></span>
-          Betreiber / Eigentümer
-        </div>
-        <p>Rechtssicher betreiben, Kosten kontrollieren, Haftungsrisiken minimieren — ohne ständig selbst den Überblick zu behalten.</p>
-      </div>
-      <div class="perspective-item" role="listitem">
-        <div class="perspective-who">
-          <span class="perspective-dot" style="background:#6B7280;"></span>
-          Nutzer / Mieter
-        </div>
-        <p>Sicherer Betrieb, zuverlässige Notrufverbindung, kurze Ausfallzeiten und ein funktionierender Aufzug im Alltag.</p>
-      </div>
-      <div class="perspective-item" role="listitem">
-        <div class="perspective-who">
-          <span class="perspective-dot" style="background:#69B0AB;"></span>
-          ZÜS / Behörde
-        </div>
-        <p>Compliance mit BetrSichV, vollständige Dokumentation und nachweisbare Erfüllung aller Betreiberpflichten bei jeder Prüfung.</p>
-      </div>
-      <div class="perspective-item" role="listitem">
-        <div class="perspective-who">
-          <span class="perspective-dot" style="background:#C8873A;"></span>
-          Wartungsfirma
-        </div>
-        <p>Klare Auftragserteilung, dokumentierte Zustandsübergabe und verlässliche Ansprechpartner auf Betreiberseite.</p>
-      </div>
-      <div class="perspective-item elevoniq-persp" role="listitem">
-        <div class="perspective-who">
-          <span class="perspective-dot" style="background:#FF5B5C;"></span>
-          ElevonIQ
-        </div>
-        <p>Wir koordinieren alle Akteure herstellerneutral, überwachen Fristen, dokumentieren vollständig und sichern Ihre Compliance — dauerhaft.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ── ERKLÄRUNG & BACK-LINK ─────────────────────────────────── -->
-<section class="section" aria-labelledby="erklaerung-heading">
-  <div class="container" style="max-width:760px;">
-    <h2 class="section-title" id="erklaerung-heading" style="margin-bottom:1rem;">Was dieses Schaubild zeigt.</h2>
-    <p style="font-size:15px;color:#444;line-height:1.75;margin-bottom:1.25rem;">
-      Jede Pflicht hat einen anderen Akteur, eine andere Häufigkeit und eine andere Konsequenz. Was alle gemeinsam haben: Die Verantwortung bleibt dauerhaft beim Betreiber — unabhängig davon, wen er beauftragt oder welche Verträge bestehen.
-    </p>
-    <p style="font-size:15px;color:#444;line-height:1.75;margin-bottom:2rem;">
-      ElevonIQ übernimmt die operative Steuerung: Fristenmanagement, Prüfbericht-Analyse, Dokumentation, Koordination mit ZÜS und Wartungsfirmen. Herstellerneutral. Anteilig umlagefähig nach § 2 Nr. 7 BetrKV, abhängig von Leistungsumfang und Mietvertrag.
-    </p>
-    <div style="display:flex;gap:1rem;flex-wrap:wrap;">
-      <a href="../index.html" class="btn-secondary">Vollständige Betreiberpflichten-Seite</a>
-      <a href="https://outlook.office.com/bookwithme/user/9dab19aff8b8483abddcaff87f267a9f@elevoniq.de/meetingtype/A_6IXzXinEymwIUZ-G7NXQ2?anonymous&ismsaljsauthenabled&ep=mLinkFromTile"
-         target="_blank" rel="noopener" class="btn-primary">
-        Kostenlose Erstberatung buchen
-      </a>
-    </div>
+    <!-- BP:schaubild:END -->
+    <!-- BP:quellen:START -->
+    <p class="bp-stand">Stand: 11.12.2026. Diese Übersicht ersetzt keine Rechtsberatung und keine Gefährdungsbeurteilung im Einzelfall. Amtliche Quellen:</p>
+    <ul class="bp-quellen">
+      <li><a href="https://www.gesetze-im-internet.de/betrsichv_2015/" target="_blank" rel="noopener">Betriebssicherheitsverordnung (BetrSichV)</a></li>
+      <li><a href="https://www.baua.de/DE/Angebote/Regelwerk/TRBS/TRBS-3121" target="_blank" rel="noopener">Technische Regel für Betriebssicherheit TRBS 3121 „Betrieb von Aufzugsanlagen“</a></li>
+    </ul>
+    <!-- BP:quellen:END -->
+    <p class="sb-print-only">ElevonIQ GmbH · elevoniq.de/betreiberpflichten</p>
   </div>
 </section>
 
@@ -686,12 +519,15 @@
 <section class="cta-section" aria-labelledby="cta-heading">
   <div class="container">
     <p class="section-eyebrow" style="color:var(--color-teal);margin-bottom:1rem;">Jetzt starten</p>
-    <h2 id="cta-heading">Pflichten kennen. Pflichten erfüllen. Haftung vermeiden.</h2>
-    <p>15 Minuten Erstgespräch — wir zeigen, wo Ihre Anlage steht und was konkret zu tun ist.</p>
-    <a href="https://outlook.office.com/bookwithme/user/9dab19aff8b8483abddcaff87f267a9f@elevoniq.de/meetingtype/A_6IXzXinEymwIUZ-G7NXQ2?anonymous&ismsaljsauthenabled&ep=mLinkFromTile"
-       target="_blank" rel="noopener" class="btn-primary">
+    <h2 id="cta-heading">Pflichten kennen. Aufgaben vergeben.</h2>
+    <p>Starten Sie mit dem kostenlosen Prüfbericht-Check oder sprechen Sie 15 Minuten mit uns über Ihre Anlagen.</p>
+    <div style="display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;">
+      <a href="/einzelleistungen/pruefbericht-check/" class="btn-primary" data-bp-cta="schaubild-abschluss" data-bp-ziel="pruefbericht">Prüfbericht kostenlos auswerten</a>
+      <a href="https://outlook.office.com/bookwithme/user/9dab19aff8b8483abddcaff87f267a9f@elevoniq.de/meetingtype/A_6IXzXinEymwIUZ-G7NXQ2?anonymous&ismsaljsauthenabled&ep=mLinkFromTile"
+       target="_blank" rel="noopener" class="btn-secondary" data-bp-cta="schaubild-abschluss" data-bp-ziel="erstgespraech">
       Kostenloses Erstgespräch buchen
     </a>
+    </div>
   </div>
 </section>
 
@@ -792,6 +628,23 @@
   } else {
     document.addEventListener('DOMContentLoaded', registerConsentHook);
   }
+})();
+</script>
+<script>
+(function() {
+  var b = document.getElementById('sb-print');
+  if (b) b.addEventListener('click', function() { window.print(); });
+  document.addEventListener('click', function(e) {
+    var el = e.target;
+    while (el && el.nodeType === 1 && !el.hasAttribute('data-bp-cta')) { el = el.parentNode; }
+    if (!el || el.nodeType !== 1) return;
+    if (!window.elevoniqConsent || !window.elevoniqConsent.hasAnalytics()) return;
+    window.dataLayer = window.dataLayer || [];
+    (function () { window.dataLayer.push(arguments); })('event', 'betreiberpflichten_cta_click', {
+      cta_position: el.getAttribute('data-bp-cta'),
+      ziel: el.getAttribute('data-bp-ziel') || ''
+    });
+  });
 })();
 </script>
 </body>
