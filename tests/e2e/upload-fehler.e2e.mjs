@@ -188,6 +188,10 @@ for (const key of Object.keys(FORMS)) {
     assert.equal(s.uploads.length, 1);
     assert.match(s.uploads[0], /filename="typenschild\.pdf"\r\nContent-Type: application\/pdf\r\n\r\n%PDF-1\.4/);
     assert.doesNotMatch(s.uploads[0], /\x89PNG/);
+    // Erzeugtes PDF haelt die Backend-Grenze ein und enthaelt keine aktiven Inhalte
+    const pdfPart = s.uploads[0].split(/filename="typenschild\.pdf"\r\nContent-Type: application\/pdf\r\n\r\n/)[1].split("\r\n------")[0];
+    assert.ok(pdfPart.length > 1000 && pdfPart.length <= 4000000, `PDF-Größe ${pdfPart.length}`);
+    assert.doesNotMatch(pdfPart, /\/JavaScript|\/JS\b|\/OpenAction|\/Launch/);
     const ev = await s.events();
     assert.equal(ev.filter((e) => e.name === "form_submit_kontakt").length, 1);
     assert.equal(ev.filter((e) => e.name === "form_upload_fehler").length, 0);

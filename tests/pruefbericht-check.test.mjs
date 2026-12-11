@@ -111,7 +111,9 @@ test("Tracking: Conversion nur nach erfolgreicher Antwort, mit produkt=pruefberi
 test("Danke-Seite: eigener Text für den Prüfbericht-Check ohne 24-Stunden-Zusage", () => {
   const danke = read("danke/index.html");
   assert.match(danke, /'pruefbericht-check': \{\s*text: 'Wir haben Ihren Prüfbericht erhalten\.'/);
-  assert.match(danke, /'Die Auswertung stellen wir Ihnen im ELEVATOR HUB® bereit\.'/);
+  assert.match(danke, /'Fertige Auswertung: Sie steht anschließend im ELEVATOR HUB® bereit\./);
+  // Eingangsbestaetigung und fertige Auswertung sind getrennt benannt
+  assert.match(danke, /Eingangsbestätigung: [^']*Sie ist noch keine Auswertung\./);
   const block = danke.slice(danke.indexOf("'pruefbericht-check': {"), danke.indexOf("'angebotspruefung': {"));
   assert.doesNotMatch(block, /24 Stunden/);
 });
