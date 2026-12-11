@@ -49,8 +49,13 @@ test("Auswahl: Fehler werden vor dem Absenden erkannt, mit Dateiname und Lösung
   assert.equal(U.checkSelection([item("x.txt", "unknown")]).code, "FILE_TYPE");
   assert.equal(U.checkSelection(Array.from({ length: 6 }, (_, i) => item(`${i}.pdf`, "pdf"))).code, "TOO_MANY_FILES");
   const big = U.checkSelection([item("gross.pdf", "pdf", 6.2 * 1048576)]);
-  assert.equal(big.code, "PAYLOAD_TOO_LARGE");
-  assert.match(big.message, /6,2 MB/);
+  assert.equal(big.code, "FILE_TOO_LARGE");
+  assert.match(big.message, /„gross\.pdf“ hat 6,2 MB/);
+  assert.equal(U.checkSelection([item("genau.pdf", "pdf", 4000000)]), null, "4.000.000 Byte sind erlaubt");
+  assert.equal(U.checkSelection([item("drueber.pdf", "pdf", 4000001)]).code, "FILE_TOO_LARGE");
+  const sum = U.checkSelection([item("a.pdf", "pdf", 2.5 * 1048576), item("b.pdf", "pdf", 2.5 * 1048576)]);
+  assert.equal(sum.code, "PAYLOAD_TOO_LARGE");
+  assert.match(sum.message, /zusammen 5,0 MB/);
   // Fotos zaehlen vor der Umwandlung nicht gegen das Limit: sie werden verkleinert
   assert.equal(U.checkSelection([item("foto.jpg", "jpeg", 8 * 1048576)]), null);
 });

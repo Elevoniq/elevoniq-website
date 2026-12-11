@@ -18,6 +18,7 @@
 
   var MAX_FILES = 5;
   var MAX_TOTAL_BYTES = 4 * 1024 * 1024; // Vercel nimmt max. 4,5 MB je Anfrage an
+  var MAX_FILE_BYTES = 4000000;          // Backend: DOCUMENT_TOO_LARGE ab 4.000.000 Byte je Datei
   var MAX_IMAGE_PX = 2400;               // lange Kante des umgewandelten Fotos
   var JPEG_QUALITY = 0.85;
   var MAIL = 'documents@elevoniq.de';
@@ -33,7 +34,7 @@
     FILE_EMPTY: { field: 'file', message: 'Die ausgewählte Datei ist leer.', fix: 'Bitte wählen Sie die Datei erneut aus.' },
     FILE_REQUIRED: { field: 'file', message: 'Bitte wählen Sie eine Datei aus.', fix: 'Tippen Sie auf das Upload-Feld und wählen Sie ein PDF oder Foto aus.' },
     TOO_MANY_FILES: { field: 'file', message: 'Es sind zu viele Dateien ausgewählt.', fix: 'Möglich sind bis zu 5 Dateien. Wählen Sie die wichtigsten aus; weitere können Sie per E-Mail senden.', mail: true },
-    FILE_TOO_LARGE: { field: 'file', message: 'Eine Datei ist zu groß.', fix: 'Fotos verkleinern wir automatisch. Bei großen PDFs laden Sie bitte nur die nötigen Seiten hoch oder senden die Unterlagen per E-Mail.', mail: true },
+    FILE_TOO_LARGE: { field: 'file', message: 'Eine Datei ist größer als 4 MB.', fix: 'Fotos verkleinern wir automatisch. Bei großen PDFs laden Sie bitte nur die nötigen Seiten hoch oder senden die Unterlagen per E-Mail.', mail: true },
     PAYLOAD_TOO_LARGE: { field: 'file', message: 'Die Dateien sind zusammen zu groß.', fix: 'Möglich sind 4 MB. Fotos verkleinern wir automatisch. Bei großen PDFs laden Sie bitte nur die nötigen Seiten hoch oder senden die Unterlagen per E-Mail.', mail: true },
     PDF_ACTIVE_CONTENT: { field: 'file', message: 'Das PDF enthält aktive Inhalte (zum Beispiel Skripte) und wurde aus Sicherheitsgründen abgelehnt.', fix: 'Öffnen Sie das PDF und speichern Sie es über „Drucken > Als PDF speichern“ neu. Diese Kopie können Sie hochladen.' },
     EMAIL_INVALID: { field: 'email', message: 'Die E-Mail-Adresse ist nicht gültig.', fix: 'Bitte prüfen Sie die Schreibweise, zum Beispiel name@firma.de.' },
@@ -41,6 +42,8 @@
     TURNSTILE_FAILED: { field: 'security', message: 'Die Sicherheitsprüfung ist abgelaufen oder fehlgeschlagen.', fix: 'Bitte bestätigen Sie die Sicherheitsprüfung erneut und senden Sie noch einmal.' + KEEP },
     TURNSTILE_UNAVAILABLE: { field: 'security', message: 'Die Sicherheitsprüfung ist gerade nicht erreichbar.', fix: 'Bitte senden Sie in einigen Minuten erneut.' + KEEP },
     RATE_LIMIT: { field: 'form', message: 'Von Ihrem Anschluss kamen zuletzt sehr viele Anfragen.', fix: 'Bitte senden Sie in etwa einer Stunde erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
+    RATE_LIMIT_SHORT: { field: 'form', message: 'Es wurden gerade sehr viele Uploads gesendet.', fix: 'Bitte warten Sie eine Minute und senden Sie dann erneut.' + KEEP },
+    UPLOAD_IN_PROGRESS: { field: 'form', message: 'Ihr Upload wird noch verarbeitet.', fix: 'Bitte warten Sie einen Moment. Senden Sie nur erneut, wenn sich nach einer Minute nichts tut.' + KEEP },
     NETWORK: { field: 'form', message: 'Die Verbindung ist abgebrochen.', fix: 'Bitte prüfen Sie Ihre Internetverbindung und senden Sie erneut.' + KEEP },
     UPSTREAM_UNAVAILABLE: { field: 'form', message: 'Der Dokumenten-Service ist vorübergehend nicht erreichbar.', fix: 'Bitte senden Sie in einigen Minuten erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
     UPSTREAM_REJECTED: { field: 'form', message: 'Die Unterlagen konnten gerade nicht angenommen werden.', fix: 'Bitte senden Sie erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
@@ -122,7 +125,10 @@
       if (it.kind === 'empty') return describe('FILE_EMPTY', name);
       if (it.kind === 'office') return describe('FILE_TYPE_OFFICE', name);
       if (it.kind === 'unknown') return describe('FILE_TYPE', name);
-      if (it.kind === 'pdf') pdfBytes += it.file.size;
+      if (it.kind === 'pdf') {
+        if (it.file.size > MAX_FILE_BYTES) return describe('FILE_TOO_LARGE', name + ' hat ' + formatMb(it.file.size) + ' MB');
+        pdfBytes += it.file.size;
+      }
     }
     if (pdfBytes > MAX_TOTAL_BYTES) return describe('PAYLOAD_TOO_LARGE', 'zusammen ' + formatMb(pdfBytes) + ' MB');
     return null;
@@ -415,9 +421,14 @@
         return prepare(p.items).then(function (r) { p.prepared = r; return p; });
       })).then(function () {
         var total = 0;
+        var tooBig = null;
         for (var j = 0; j < perInput.length; j++) {
           if (perInput[j].prepared.error) { fail(perInput[j].prepared.error, perInput[j].input, 'client'); return; }
-          perInput[j].prepared.files.forEach(function (f) { total += f.size; });
+          perInput[j].prepared.files.forEach(function (f) { total += f.size; if (f.size > MAX_FILE_BYTES && !tooBig) tooBig = { f: f, input: perInput[j].input }; });
+        }
+        if (tooBig) {
+          fail(describe('FILE_TOO_LARGE', '„' + tooBig.f.name + '“ hat ' + formatMb(tooBig.f.size) + ' MB'), tooBig.input, 'client');
+          return;
         }
         if (total > MAX_TOTAL_BYTES) {
           fail(describe('PAYLOAD_TOO_LARGE', 'zusammen ' + formatMb(total) + ' MB'), fileInputs[0], 'client');
@@ -436,7 +447,7 @@
           if (r.ok) { if (typeof opts.onSuccess === 'function') opts.onSuccess(); return; }
           return r.json().catch(function () { return {}; }).then(function (body) {
             var code = body && typeof body.code === 'string' ? body.code : '';
-            if (!code) code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : r.status === 429 ? 'RATE_LIMIT' : 'UNKNOWN';
+            if (!code) code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : r.status === 429 ? 'RATE_LIMIT_SHORT' : 'UNKNOWN';
             fail(describe(code), null, 'server');
           });
         }, function () {

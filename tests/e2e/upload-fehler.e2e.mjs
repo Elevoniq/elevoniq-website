@@ -226,7 +226,7 @@ for (const key of Object.keys(FORMS)) {
     await s.page.setInputFiles(s.cfg.file, [pdfFile("scan.pdf", 5 * 1024 * 1024)]);
     await s.fieldError().waitFor({ state: "visible" });
     const text = await s.fieldError().textContent();
-    assert.match(text, /zusammen 5,0 MB[\s\S]*Möglich sind 4 MB[\s\S]*documents@elevoniq\.de/);
+    assert.match(text, /größer als 4 MB: „scan\.pdf“ hat 5,0 MB[\s\S]*nötigen Seiten[\s\S]*documents@elevoniq\.de/);
     await s.submit();
     await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
     assert.equal(s.uploads.length, 0);

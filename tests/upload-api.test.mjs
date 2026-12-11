@@ -377,9 +377,9 @@ test(
 );
 
 test(
-  "PDF-Filter: 4 MB Zufallsbytes mit %PDF-Header (fester Seed) gehen durch",
+  "PDF-Filter: knapp 4 MB Zufallsbytes mit %PDF-Header (fester Seed) gehen durch",
   withMockedNetwork(async (upstreamCalls) => {
-    const size = 4 * 1024 * 1024;
+    const size = 4_000_000; // Backend-Grenze je Datei, genau an der Grenze
     const pdf = seededBytes(size, 20260929);
     pdf.set(Buffer.from("%PDF-1.7\n", "latin1"), 0);
     await assertAccepted(await uploadPdf(pdf), upstreamCalls);
@@ -612,8 +612,16 @@ test("Backend PDF_REQUIRED: eigener Code, kein Backend-Text, sicheres Log ohne E
 for (const [label, status, body, expectedStatus, expectedCode] of [
   ["unbekannter Code", 400, JSON.stringify({ errorCode: "SOME_INTERNAL_RULE", message: "db constraint x" }), 502, "UPSTREAM_REJECTED"],
   ["Serverfehler", 500, "<html>Internal Server Error at /srv/app.js:12</html>", 502, "UPSTREAM_UNAVAILABLE"],
-  ["zu groß", 413, "", 413, "PAYLOAD_TOO_LARGE"],
-  ["Rate-Limit", 429, "", 429, "RATE_LIMIT"],
+  ["zu groß ohne Code", 413, "", 413, "FILE_TOO_LARGE"],
+  ["Rate-Limit ohne Code", 429, "", 429, "RATE_LIMIT_SHORT"],
+  ["DOCUMENT_TOO_LARGE", 413, JSON.stringify({ errorCode: "DOCUMENT_TOO_LARGE", status: 413, message: "File too large" }), 413, "FILE_TOO_LARGE"],
+  ["UPLOAD_LIMIT_EXCEEDED", 400, JSON.stringify({ errorCode: "UPLOAD_LIMIT_EXCEEDED", status: 400 }), 400, "TOO_MANY_FILES"],
+  ["UPLOAD_RATE_LIMIT_EXCEEDED", 429, JSON.stringify({ errorCode: "UPLOAD_RATE_LIMIT_EXCEEDED", status: 429 }), 429, "RATE_LIMIT_SHORT"],
+  ["UPLOAD_IN_PROGRESS", 400, JSON.stringify({ errorCode: "UPLOAD_IN_PROGRESS", status: 400 }), 409, "UPLOAD_IN_PROGRESS"],
+  ["CUSTOMER_EMAIL_REQUIRED", 400, JSON.stringify({ errorCode: "CUSTOMER_EMAIL_REQUIRED", status: 400 }), 400, "EMAIL_INVALID"],
+  ["UPLOAD_IDENTITY_MISMATCH (unser Fehler)", 403, JSON.stringify({ errorCode: "UPLOAD_IDENTITY_MISMATCH", status: 403, errorClass: "Forbidden" }), 502, "UPSTREAM_REJECTED"],
+  ["Code \"?\" mit 422", 422, JSON.stringify({ errorCode: "?", status: 422, message: "Unknown upload type" }), 502, "UPSTREAM_REJECTED"],
+  ["401 falscher Schlüssel", 401, JSON.stringify({ errorCode: "?", status: 401, message: "Invalid upload service credential" }), 500, "SERVER_CONFIG"],
   ["Code mit Sonderzeichen", 400, JSON.stringify({ errorCode: "<script>x</script>" }), 502, "UPSTREAM_REJECTED"],
 ]) {
   test(`Backend-Fehler (${label}) wird auf ${expectedCode} abgebildet, ohne Backend-Text`, withMockedNetwork(async () => {
@@ -626,7 +634,7 @@ for (const [label, status, body, expectedStatus, expectedCode] of [
     const parsed = JSON.parse(text);
     assert.equal(parsed.code, expectedCode);
     assert.deepEqual(Object.keys(parsed).sort(), ["code", "error"]);
-    assert.doesNotMatch(text, /SOME_INTERNAL_RULE|db constraint|srv|script/);
+    assert.doesNotMatch(text, /SOME_INTERNAL_RULE|db constraint|srv|script|credential|Forbidden|Unknown upload/);
   }, () => new Response(body, { status })));
 }
 
@@ -639,4 +647,21 @@ test("Alle Fehlerantworten tragen einen Code", withMockedNetwork(async () => {
   ]));
   assert.equal(response.status, 400);
   assert.equal((await response.json()).code, "EMAIL_INVALID");
+}));
+
+test("Backend 401: Alarm im Log, ohne Schlüssel und ohne E-Mail", withMockedNetwork(async () => {
+  const log = await captureConsole(async () => {
+    await handler(pbRequest({ filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES }));
+  });
+  assert.match(log, /ALARM: HUB_API_KEY/);
+  assert.doesNotMatch(log, /dummy-hub-key|max@example\.com/);
+}, () => new Response(JSON.stringify({ errorCode: "?", status: 401, message: "Invalid upload service credential" }), { status: 401 })));
+
+test("Datei über 4.000.000 Byte wird vor dem Backend abgelehnt", withMockedNetwork(async (calls) => {
+  const big = new Uint8Array(4_000_001);
+  big.set(PDF_BYTES);
+  const response = await handler(pbRequest({ filename: "gross.pdf", type: "application/pdf", content: big }));
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).code, "FILE_TOO_LARGE");
+  assert.equal(calls.length, 0);
 }));

@@ -1,6 +1,6 @@
 # Upload-Fehlerbehandlung (alle Dokumenten-Uploads)
 
-Stand: 11.12.2026 · Anlass: Sha meldet Backend-Fehler `HTTP 400 PDF_REQUIRED "Documents must be PDF files."`
+Stand: 11.12.2026 · Anlass: Backend-Fehler `HTTP 400 PDF_REQUIRED "Documents must be PDF files."` · Quelle der Backend-Codes: „Backend error codes“ (Shaheryar, 11.12.2026, Teams)
 
 ## Formate je Leistung
 
@@ -23,7 +23,27 @@ JPG und PNG bleiben in allen Formularen erlaubt. Der Kunde muss nichts selbst um
 
 ## Fehlercodes
 
-`/api/upload` antwortet bei Fehlern immer mit `{ error, code }`. Antworten des Hub-Backends werden nie ungefiltert weitergegeben. Nur bekannte Backend-Codes (derzeit `PDF_REQUIRED`) gehen 1:1 durch, alles andere wird zu `UPSTREAM_REJECTED` oder `UPSTREAM_UNAVAILABLE`.
+`/api/upload` antwortet bei Fehlern immer mit `{ error, code }`. Antworten des Hub-Backends werden nie ungefiltert weitergegeben; dessen `message` ist laut Backend nur für Entwickler.
+
+### Backend-Codes der Upload-Route und unsere Zuordnung
+
+| Backend | Status | Bedeutung | Unser Code | Für den Kunden |
+|---|---|---|---|---|
+| `?` | 401 | `x-api-key` falsch | `SERVER_CONFIG` + Log `ALARM: HUB_API_KEY` | allgemeine Meldung, E-Mail-Ausweg |
+| `?` | 400 | `x-upload-email` fehlt/ungültig | `UPSTREAM_REJECTED` | allgemein (wir prüfen die E-Mail vorher selbst) |
+| `UPLOAD_RATE_LIMIT_EXCEEDED` | 429 | über 10 Uploads pro Minute je E-Mail | `RATE_LIMIT_SHORT` | eine Minute warten |
+| `?` | 422 | unbekannte Queue, kein multipart | `UPSTREAM_REJECTED` | allgemein |
+| `DOCUMENT_TOO_LARGE` | 413 | Datei über 4.000.000 Byte | `FILE_TOO_LARGE` | am Feld, vorher schon im Browser geprüft |
+| `UPLOAD_LIMIT_EXCEEDED` | 400 | über 5 Dateien | `TOO_MANY_FILES` | am Feld |
+| `UPLOAD_IDENTITY_MISMATCH` | 403 | E-Mail in Header und userInfo verschieden | `UPSTREAM_REJECTED` | allgemein (wäre ein Fehler bei uns) |
+| `PDF_REQUIRED` | 400 | kein PDF | `PDF_REQUIRED` | am Feld |
+| `CUSTOMER_EMAIL_REQUIRED` | 400 | keine gültige Kunden-E-Mail | `EMAIL_INVALID` | am E-Mail-Feld |
+| `UPLOAD_IN_PROGRESS` | 400 | gleicher Upload läuft noch | `UPLOAD_IN_PROGRESS` | kurz warten |
+| `IDEMPOTENCY_CONFLICT` | 400 | Idempotency-Key wiederverwendet | `UPSTREAM_REJECTED` | allgemein (wir senden noch keinen Key) |
+| `?` | 500 | Prüfbericht ohne Datei | `UPSTREAM_UNAVAILABLE` | verhindert: `api/upload.js` verlangt dort eine Datei |
+| sonstige 5xx | | | `UPSTREAM_UNAVAILABLE` | erneut senden oder E-Mail |
+
+Eigene Prüfungen vor dem Backend: 4.000.000 Byte je Datei (wie Backend), höchstens 5 Dateien, nur PDF.
 
 | Code | HTTP | Ursache | Anzeige | Lösungsvorschlag an den Kunden |
 |---|---|---|---|---|
@@ -63,10 +83,15 @@ Jede Meldung nennt das Problem, einen konkreten nächsten Schritt und, wo sinnvo
 
 PR #64 ändert dieselben Stellen am Ende von `api/upload.js` (Backend-Antwort filtern) und setzt 4.000.000 Byte je Datei. Dieser PR übernimmt das Filtern der Backend-Antwort in erweiterter Form (Fehlercodes). Beim Rebase von #64 gilt: Fehlerantworten über `err(code, message)` aus `api/_upload-errors.js`; die P0-Prüfungen (Content-Length, Textfelder, Hostname) kommen mit Codes `PAYLOAD_TOO_LARGE` bzw. `FORM_INVALID` dazu. Sicherheitsprüfungen werden durch diesen PR nicht verändert oder umgangen.
 
-## Offene Fragen an Sha
+## Antworten Backend (Shaheryar, 11.12.2026)
 
-1. Vollständige Liste der Backend-Fehlercodes (Name, HTTP-Status, Bedeutung), damit wir sie verständlich übersetzen können.
-2. Bestätigung: Ist ein im Browser aus einem Foto erzeugtes PDF (Bild als JPEG im PDF, 2.400 px lange Kante) für Typenschildfotos und Prüfberichtsfotos auswertbar? Reicht die Auflösung für OCR?
-3. Soll das Backend Bilder für `other-documents` künftig selbst annehmen und umwandeln? Dann `IMAGE_QUEUES` anpassen.
-4. Gibt es Codes für passwortgeschützte oder beschädigte PDFs? Diese würden wir mit eigener Anleitung anzeigen.
-5. Erfährt der Kunde per E-Mail, wenn die Auswertung im ELEVATOR HUB® bereitsteht? Dann kann die Danke-Seite das sagen.
+1. Fehlercodes: siehe Tabelle oben.
+2. Aus Fotos erzeugte PDFs: funktionieren, solange es ein PDF ist.
+3. Das Backend nimmt derzeit nur PDF an; `IMAGE_QUEUES` bleibt leer.
+4. Keine Codes für beschädigte oder passwortgeschützte PDFs; solche Fälle sind derzeit nicht abgedeckt.
+5. Der Kunde erhält beim Upload eine E-Mail; die Danke-Seite nennt deshalb die Eingangsbestätigung.
+
+## Später
+
+- `Idempotency-Key` je Dateiauswahl senden und bei `UPLOAD_IN_PROGRESS` bzw. 5xx einmal automatisch mit demselben Key wiederholen (Empfehlung Backend).
+- `Retry-After` bei 429 auswerten.

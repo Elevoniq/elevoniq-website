@@ -9,7 +9,7 @@ const ALLOWED_ORIGINS = [
   'https://www.elevoniq.de',
 ];
 
-const MAX_FILE_SIZE = 9 * 1024 * 1024;
+const MAX_FILE_SIZE = 4_000_000; // Backend: DOCUMENT_TOO_LARGE ab 4.000.000 Byte je Datei
 const MAX_FILES = 5;
 
 // S-02: Allowlist — kein angreiferkontrollierter Wert darf in die Backend-URL interpoliert werden.
@@ -163,7 +163,7 @@ function containsPdfJavaScript(bytes) {
 
 async function validateFile(file, queueType) {
   if (file.size > MAX_FILE_SIZE) {
-    return { code: 'FILE_TOO_LARGE', message: `Datei "${file.name}" überschreitet das Limit von 9 MB.` };
+    return { code: 'FILE_TOO_LARGE', message: `Datei "${file.name}" ist größer als 4 MB.` };
   }
 
   const buffer = await file.arrayBuffer();
@@ -399,5 +399,9 @@ export default async function handler(request) {
   const upstreamCode = readUpstreamCode(result);
   const code = mapUpstreamError(upstream.status, upstreamCode);
   console.error('[upload] Backend lehnt ab', JSON.stringify({ queueType, status: upstream.status, upstreamCode, code }));
+  if (upstream.status === 401) {
+    // Schluessel selbst nie loggen; nur der Hinweis fuer das Team
+    console.error('[upload] ALARM: HUB_API_KEY wird vom Backend abgelehnt (401). Vercel-Variable und LANDING_PAGE_UPLOAD_API_KEY abgleichen.');
+  }
   return err(code);
 }
