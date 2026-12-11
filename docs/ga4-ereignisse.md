@@ -24,6 +24,7 @@ Alle Ereignisse werden nur mit Analytics-Consent gesendet. Es werden keine perso
 | `gbu_combined_service_selected` | Ergebnis-Button bei Empfehlung Kombileistung | `result` |
 | `gbu_single_service_selected` | Ergebnis-Button bei Empfehlung Einzelleistung | `result` |
 | `notruf_cta_click` | Klick auf einen CTA mit `data-cta` auf `/einzelleistungen/notruf-umruestung/` | `cta_position`, `cta_variant`, `cta_label`, `page_topic` |
+| `betreiberpflichten_cta_click` | Klick auf einen CTA mit `data-bp-cta` auf `/betreiberpflichten/` und `/betreiberpflichten/schaubild/` (Hero, Pflichtkarten, Verwechslungen, HUB, Leistungen, Abschluss, Drucken). Misst Interesse, **keine** abgeschlossene Anfrage; die Conversion bleibt `form_submit_kontakt` auf der Zielseite | `cta_position`, `ziel` |
 
 Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_view`, `session_start`, `first_visit`, `user_engagement` sowie je nach Einstellung `scroll`, `click` (ausgehend), `file_download`, `form_start`, `form_submit`, `video_*`, `view_search_results`.
 
@@ -40,6 +41,8 @@ Automatisch von GA4 erfasst (Standard/Optimierte Messung, nicht im Code): `page_
 | `aufzuege` | wie oben | `1`, `2_5`, `6_plus`, `k_a` (Klassen, keine exakte Anzahl) |
 | `result` | `gbu_*` (außer `gbu_check_started`) | `A` bis `H` |
 | `cta_position` | `notruf_cta_click` | `hero`, `rechtslage`, `selbsttest`, `leistung`, `abschluss` |
+| `cta_position` | `betreiberpflichten_cta_click` | `hero`, `pflichten-intro`, `pflicht-<id>` (z. B. `pflicht-instandhaltung`), `verwechslungen`, `hub`, `wirtschaftlich`, `abschluss`, `schaubild`, `schaubild-drucken`, `schaubild-abschluss` |
+| `ziel` | `betreiberpflichten_cta_click` | Schlüssel der Leistung aus `scripts/betreiberpflichten/katalog.mjs` (z. B. `gbu`, `pruefbericht`, `hub`) sowie `checkliste`, `schaubild`, `hub-registrierung`, `erstgespraech`, `drucken`, `hauptseite` |
 | `cta_variant` | `notruf_cta_click` | `primary`, `secondary` |
 | `cta_label` | `notruf_cta_click` | Beschriftung des Buttons, max. 60 Zeichen |
 | `page_topic` | `notruf_cta_click` | `notruf-umruestung` |

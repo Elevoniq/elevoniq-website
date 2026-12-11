@@ -48,14 +48,19 @@ test("GBU-Intervalle 2/5 Jahre stehen nur als Empfehlung, nicht als gesetzliche 
   }
 });
 
-test("Betriebskontrolle: keine pauschale Wochen-/Monatspflicht, keine vollständige Umlage, kein § 10 BetrSichV, kein 5,99 € pro Woche", () => {
+test("Betriebskontrolle: keine pauschale Wochen-/Monatspflicht, keine vollständige Umlage, § 10 BetrSichV nicht als Grundlage der Betriebskontrolle, kein 5,99 € pro Woche", () => {
   for (const { f, html } of pages) {
     if (legal.has(f)) continue;
     const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     assert.doesNotMatch(text, /(wöchentlich|monatlich)e? Betriebskontrolle[^.]{0,80}gesetzlich vorgeschrieben/i, f);
     assert.doesNotMatch(text, /Wöchentlich,? (—|–|-)? ?mind(\.|estens)( jedoch einmal pro Monat| monatlich)/i, f);
     assert.doesNotMatch(text, /[Vv]ollständig umlagefähig|100 ?% umlagefähig|100 ?% \(§ ?2 BetrKV\)/, f);
-    assert.doesNotMatch(text, /BetrSichV ?§ ?10|§ ?10 BetrSichV/, f);
+    // § 10 BetrSichV regelt die Instandhaltung (Wartung), nicht die Betriebskontrolle.
+    // Erlaubt fuer Wartung/Instandhaltung, verboten als Grundlage der Betriebskontrolle.
+    if (f === path.join("laufende-betreuung", "betriebskontrolle", "index.html")) assert.doesNotMatch(text, /BetrSichV ?§ ?10|§ ?10 BetrSichV/, f);
+    for (const m of text.matchAll(/[^.]{0,160}(BetrSichV ?§ ?10|§ ?10 BetrSichV)[^.]{0,160}/g)) {
+      assert.doesNotMatch(m[0], /Betriebskontrolle|Inaugenscheinnahme|Aufzugswärter/, `${f}: ${m[0].trim().slice(0, 160)}`);
+    }
     assert.doesNotMatch(text, /5,99 ?€ ?\/ ?(Aufzug ?\/ ?)?Woche|5,99 ?€\/Woche/, f);
   }
 });
