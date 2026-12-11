@@ -69,7 +69,7 @@ async function withEnv(run, { upstream } = {}) {
   process.env.TURNSTILE_SECRET_KEY = "turnstile-secret";
   const forwarded = [];
   globalThis.fetch = async (url, init) => {
-    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true }), { status: 200 });
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: true, hostname: "elevoniq.de", action: "upload" }), { status: 200 });
     forwarded.push(init);
     return upstream ? upstream() : new Response("{}", { status: 201 });
   };
