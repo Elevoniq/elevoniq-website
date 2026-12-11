@@ -106,6 +106,10 @@ for (const [name, vp] of Object.entries(VIEWPORTS)) {
     assert.ok(overflow <= 1, `horizontaler Überlauf ${overflow}px`);
     assert.equal(await page.locator(".sb-table tbody tr").count(), 9);
     assert.ok(await page.locator("#sb-print").isVisible());
+    // Alle Spalten ohne seitliches Wischen sichtbar: jede Zelle liegt vollständig im Viewport-Breitenbereich
+    const cut = await page.$$eval(".sb-table td, .sb-table tbody th", (cells) =>
+      cells.filter((c) => { const r = c.getBoundingClientRect(); return r.right > window.innerWidth + 1 || r.left < -1; }).length);
+    assert.equal(cut, 0, `${cut} Zellen abgeschnitten`);
     if (SHOTS) {
       await page.screenshot({ path: path.join(SHOTS, `schaubild-${name}.png`), fullPage: true });
       if (name === "desktop") {

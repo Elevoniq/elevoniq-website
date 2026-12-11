@@ -88,10 +88,10 @@ export function renderSchaubild() {
     const l = LEISTUNGEN[p.cta[0]];
     return `        <tr>
           <th scope="row"><span class="sb-nr">${nr(i)}</span> <a href="/betreiberpflichten/#${p.id}">${esc(p.titel)}</a><span class="sb-kurz">${esc(p.kurz)}</span></th>
-          <td>${esc(p.wann)}</td>
-          <td>${esc(p.unterlagen)}</td>
-          <td>${esc(p.recht)}</td>
-          <td><a href="${l.url}" data-bp-cta="schaubild" data-bp-ziel="${p.cta[0]}">${esc(l.name)}</a></td>
+          <td data-label="Wann?">${esc(p.wann)}</td>
+          <td data-label="Unterlagen">${esc(p.unterlagen)}</td>
+          <td data-label="Rechtsgrundlage">${esc(p.recht)}</td>
+          <td data-label="Passende Leistung"><a href="${l.url}" data-bp-cta="schaubild" data-bp-ziel="${p.cta[0]}">${esc(l.name)}</a></td>
         </tr>`;
   }).join("\n");
   return `\n    <div class="sb-table-wrap">
