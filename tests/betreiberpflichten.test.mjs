@@ -76,10 +76,28 @@ test("Keine pauschalen oder unbelegten Aussagen mehr (beide Seiten)", () => {
   }
 });
 
-test("Betriebskontrolle: keine pauschale Frequenz oder Anzahl von Prüfpunkten", () => {
-  const bk = PFLICHTEN.find((p) => p.id === "betriebskontrolle");
-  assert.match(bk.wann, /Eine pauschale gesetzliche Frequenz oder Anzahl von Prüfpunkten gibt es nicht/);
-  assert.match(bk.unterlagen, /Dokumentation empfohlen/);
+test("Fachliche Vorgaben 12.12.2026: Intervalle, Notruf, GBU, Dokumentation", () => {
+  const by = Object.fromEntries(PFLICHTEN.map((p) => [p.id, p]));
+  assert.match(by.betriebskontrolle.wann, /^Regelmäßig, mindestens einmal im Monat/);
+  assert.doesNotMatch(by.betriebskontrolle.wann, /\d+ (Prüf)?[Pp]unkte/);
+  assert.match(by.betriebskontrolle.unterlagen, /Dokumentation empfohlen/);
+  assert.match(by.instandhaltung.wann, /bedarfs- und nutzungsabhängig[^.]*mindestens einmal im Jahr/);
+  assert.match(by.instandhaltung.wann, /Eine fixe, gesetzlich vorgegebene Anzahl von Wartungen gibt es nicht/);
+  assert.match(by["wiederkehrende-pruefungen"].wann, /jährlich im Wechsel/);
+  assert.match(by["wiederkehrende-pruefungen"].wann, /Jede der beiden Prüfungen kommt also alle zwei Jahre/);
+  assert.match(by["notruf-notfallplan"].beschreibung, /zertifizierte Notrufleitstelle aufgeschaltet/);
+  assert.match(by.gefaehrdungsbeurteilung.wann, /aktuell halten und anlassbezogen aktualisieren/);
+  for (const w of ["vor Ort vollständig und aktuell", "VDE-Prüfprotokolle", "Schaltpläne", "elektrische Unterlagen", "Konformitätserklärung"]) {
+    assert.ok(by.dokumentation.beschreibung.includes(w), w);
+  }
+});
+
+test("Wissen-Seite: Pflichten-Box widerspricht dem Katalog nicht", () => {
+  const w = read("wissen/index.html");
+  for (const bad of [/2[–-]4x\/Jahr/, /Zwischenprüfung \(jährlich\)/, /Die 8 Pflichten/]) assert.doesNotMatch(w, bad, String(bad));
+  for (const ok of ["jährlich im Wechsel", "mindestens einmal im Jahr", "mindestens einmal im Monat", "zertifizierte Notrufleitstelle", "anlassbezogen aktualisieren", "vollständig und aktuell"]) {
+    assert.ok(w.includes(ok), ok);
+  }
 });
 
 test("Kostenumlage ist kaufmännisches Thema, keine Pflicht", () => {
