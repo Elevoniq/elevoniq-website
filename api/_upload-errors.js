@@ -29,7 +29,8 @@ export const UPLOAD_ERRORS = {
   TURNSTILE_FAILED: { status: 403, message: 'Sicherheitsprüfung fehlgeschlagen.' },
   TURNSTILE_UNAVAILABLE: { status: 502, message: 'Sicherheitsprüfung derzeit nicht erreichbar.' },
   ORIGIN_DENIED: { status: 403, message: 'Anfragen von dieser Quelle werden nicht akzeptiert.' },
-  RATE_LIMIT: { status: 429, message: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.' },
+  RATE_LIMIT: { status: 429, message: 'Zu viele Uploads in dieser Stunde. Bitte versuchen Sie es später erneut.' },
+  RATE_LIMIT_DAY: { status: 429, message: 'Für heute sind keine weiteren Uploads möglich.' },
   RATE_LIMIT_SHORT: { status: 429, message: 'Zu viele Uploads in kurzer Zeit. Bitte warten Sie eine Minute.' },
   UPLOAD_IN_PROGRESS: { status: 409, message: 'Ihr Upload wird noch verarbeitet.' },
   // Server und Backend
@@ -52,12 +53,22 @@ const UPSTREAM_CODE_MAP = {
 
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
 
-export function errorResponse(code, message) {
+export function errorResponse(code, message, retryAfter) {
   const def = UPLOAD_ERRORS[code] || UPLOAD_ERRORS.FORM_INVALID;
-  return new Response(JSON.stringify({ error: message || def.message, code: UPLOAD_ERRORS[code] ? code : 'FORM_INVALID' }), {
-    status: def.status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  const body = { error: message || def.message, code: UPLOAD_ERRORS[code] ? code : 'FORM_INVALID' };
+  const headers = { 'Content-Type': 'application/json' };
+  const seconds = Number(retryAfter);
+  if (def.status === 429 && Number.isInteger(seconds) && seconds > 0) {
+    body.retryAfter = seconds;
+    headers['Retry-After'] = String(seconds);
+  }
+  return new Response(JSON.stringify(body), { status: def.status, headers });
+}
+
+// Retry-After des Backends uebernehmen: nur ganze Sekunden (1 bis 1 Tag), sonst nichts.
+export function readRetryAfter(value) {
+  const n = Number(String(value || '').trim());
+  return Number.isInteger(n) && n > 0 && n <= 86_400 ? n : undefined;
 }
 
 // Liest einen errorCode aus der Backend-Antwort, ohne deren Text weiterzugeben.

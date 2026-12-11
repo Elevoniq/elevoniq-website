@@ -1,6 +1,7 @@
 import { kv } from '@vercel/kv';
 import { verifyTurnstile } from './_turnstile.js';
-import { errorResponse, readUpstreamCode, mapUpstreamError } from './_upload-errors.js';
+import { errorResponse, readUpstreamCode, mapUpstreamError, readRetryAfter } from './_upload-errors.js';
+import { checkAttempts, checkUploadQuota, readLimits } from './_rate-limit.js';
 
 export const config = { runtime: 'edge' };
 
@@ -26,9 +27,7 @@ const FILE_REQUIRED_QUEUES = ['assessment-report', 'quotation'];
 // Erlaubt das Backend spaeter Bilder fuer eine Queue, diese hier eintragen.
 const IMAGE_QUEUES = [];
 
-// S-03: Rate-Limiting-Konfiguration (Vercel KV / Upstash)
-const RATE_LIMIT = 10;            // max. Uploads pro IP und Stunde
-const RATE_LIMIT_WINDOW_S = 3_600; // 1 Stunde in Sekunden
+// S-03: Rate-Limits siehe api/_rate-limit.js (je IP und je E-Mail, Stunde und Tag, Vercel KV).
 
 const MAGIC_PDF = [0x25, 0x50, 0x44, 0x46];
 const MAGIC_JPEG = [0xFF, 0xD8, 0xFF];
@@ -98,8 +97,18 @@ function markNonBinding(info) {
 
 // Fehlerantwort mit stabilem Code (siehe api/_upload-errors.js); message optional fuer Details
 // wie den Dateinamen. Niemals Backend-Texte, Schluessel oder Stacktraces hineingeben.
-function err(code, message) {
-  return errorResponse(code, message);
+function err(code, message, retryAfter) {
+  return errorResponse(code, message, retryAfter);
+}
+
+function rateLimitSecret() {
+  return process.env.RATE_LIMIT_PEPPER || process.env.TURNSTILE_SECRET_KEY || '';
+}
+
+function limitError(result) {
+  const daily = result.scope.endsWith('day');
+  console.warn('[rate-limit] Limit erreicht', JSON.stringify({ scope: result.scope, retryAfter: result.retryAfter }));
+  return err(daily ? 'RATE_LIMIT_DAY' : 'RATE_LIMIT', undefined, result.retryAfter);
 }
 
 function matchesMagic(bytes, magic) {
@@ -185,27 +194,6 @@ async function validateFile(file, queueType) {
   return null;
 }
 
-// S-03: IP-basiertes Fixed-Window-Rate-Limiting via Vercel KV.
-// Fenster: 1 Stunde (windowKey = aktuelle Stunde seit Epoch).
-// Voraussetzung: KV-Store provisioniert, env-Vars KV_REST_API_URL + KV_REST_API_TOKEN gesetzt.
-// Ohne KV: Warnung loggen, Upload nicht blind blockieren — Turnstile übernimmt als Fallback.
-async function checkRateLimit(ip) {
-  const windowKey = Math.floor(Date.now() / (RATE_LIMIT_WINDOW_S * 1000));
-  const key = `rl:upload:${ip}:${windowKey}`;
-  try {
-    const count = await kv.incr(key);
-    if (count === 1) {
-      // Erster Hit im Fenster — TTL setzen, damit der Key sich selbst aufräumt.
-      await kv.expire(key, RATE_LIMIT_WINDOW_S * 2);
-    }
-    return count <= RATE_LIMIT;
-  } catch {
-    // KV-Store nicht konfiguriert (env-Vars fehlen) oder vorübergehend nicht erreichbar.
-    console.warn('[rate-limit] rate-limit store not configured — falling back to Turnstile only');
-    return true; // Turnstile bleibt als Schutzschicht aktiv
-  }
-}
-
 export default async function handler(request) {
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Methode nicht erlaubt.', code: 'METHOD_NOT_ALLOWED' }), {
@@ -230,11 +218,11 @@ export default async function handler(request) {
     return err('FORM_INVALID');
   }
 
-  // S-03: Rate-Limit prüfen — vor Turnstile, um externe siteverify-Calls bei Treffern zu sparen.
-  // Kein KV konfiguriert: checkRateLimit gibt true zurück, Turnstile greift als Fallback.
-  const rateLimitOk = await checkRateLimit(clientIp);
-  if (!rateLimitOk) {
-    return err('RATE_LIMIT');
+  // S-03 Stufe 1: Flutschutz je IP (alle Versuche) — vor Turnstile, spart siteverify-Calls.
+  const limits = readLimits();
+  const attempts = await checkAttempts({ store: kv, ip: clientIp, limits, secret: rateLimitSecret() });
+  if (!attempts.ok) {
+    return limitError(attempts);
   }
 
   const apiKey = process.env.HUB_API_KEY;
@@ -372,6 +360,13 @@ export default async function handler(request) {
     upstreamData.set('userInfo', JSON.stringify(info));
   }
 
+  // S-03 Stufe 2: Kontingent je IP und je E-Mail (Stunde/Tag), atomar in Vercel KV.
+  // Erst hier, nach allen Pruefungen: Fehlversuche verbrauchen kein Kontingent.
+  const quota = await checkUploadQuota({ store: kv, ip: clientIp, email: uploadEmail, limits, secret: rateLimitSecret() });
+  if (!quota.ok) {
+    return limitError(quota);
+  }
+
   let upstream;
   try {
     upstream = await fetch(
@@ -403,5 +398,5 @@ export default async function handler(request) {
     // Schluessel selbst nie loggen; nur der Hinweis fuer das Team
     console.error('[upload] ALARM: HUB_API_KEY wird vom Backend abgelehnt (401). Vercel-Variable und LANDING_PAGE_UPLOAD_API_KEY abgleichen.');
   }
-  return err(code);
+  return err(code, undefined, code.startsWith('RATE_LIMIT') ? readRetryAfter(upstream.headers.get('retry-after')) : undefined);
 }

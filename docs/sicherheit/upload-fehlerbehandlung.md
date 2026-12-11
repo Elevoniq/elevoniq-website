@@ -59,7 +59,7 @@ Eigene Prüfungen vor dem Backend: 4.000.000 Byte je Datei (wie Backend), höchs
 | `PDF_ACTIVE_CONTENT` | 400 | PDF mit `/JavaScript` | Upload-Feld | „Drucken > Als PDF speichern“ und Kopie hochladen |
 | `EMAIL_INVALID` | 400 | E-Mail ungültig | E-Mail-Feld + Button | Schreibweise prüfen |
 | `TURNSTILE_MISSING`, `TURNSTILE_FAILED`, `TURNSTILE_UNAVAILABLE` | 400 / 403 / 502 | Sicherheitsprüfung | Button | erneut bestätigen bzw. später senden |
-| `RATE_LIMIT` | 429 | über 10 Uploads/Stunde und IP | Button | später oder per E-Mail |
+| `RATE_LIMIT`, `RATE_LIMIT_DAY`, `RATE_LIMIT_SHORT` | 429 | Upload-Limits je IP/E-Mail (siehe `upload-rate-limits.md`) oder Backend-Limit | Button, mit Wartezeit aus `Retry-After` | später senden, bis zu 5 Dateien pro Upload, E-Mail-Ausweg |
 | `NETWORK` | Browser | Verbindung abgebrochen | Button | Verbindung prüfen, erneut senden |
 | `UPSTREAM_UNAVAILABLE`, `UPSTREAM_REJECTED`, `SERVER_CONFIG`, `FORM_INVALID`, `ORIGIN_DENIED` | 5xx/4xx | Server/Backend | Button | erneut senden oder per E-Mail |
 

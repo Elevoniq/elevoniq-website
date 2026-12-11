@@ -120,7 +120,7 @@ async function session(key, { api, viewport } = {}) {
       s.uploads.push(route.request().postDataBuffer()?.toString("latin1") || "");
       if (api === "abort") return route.abort("failed");
       const r = api || { status: 201, body: { ok: true } };
-      return route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+      return route.fulfill({ status: r.status, contentType: "application/json", headers: r.headers || {}, body: JSON.stringify(r.body) });
     }
     if (u.host === local || u.protocol === "data:") return route.continue();
     return route.abort();
@@ -262,4 +262,26 @@ test("Mobil (375 px): Fehlermeldungen erzeugen kein seitliches Scrollen", async 
     await shot(s, `${key}-mobil-pdf-required`);
     await s.context.close();
   }
+});
+
+test("Limit erreicht: Wartezeit aus Retry-After, Tipp für mehrere Dateien, Eingaben bleiben", async () => {
+  const s = await session("pb", { api: { status: 429, headers: { "Retry-After": "1200" }, body: { error: "x", code: "RATE_LIMIT", retryAfter: 1200 } } });
+  await s.cfg.fill(s.page);
+  await s.page.setInputFiles(s.cfg.file, [pdfFile("bericht.pdf")]);
+  await s.submit();
+  await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
+  const text = await s.page.textContent(s.cfg.summary);
+  assert.match(text, /in etwa 20 Minuten erneut[\s\S]*bis zu 5 Dateien gleichzeitig/);
+  assert.equal(await s.page.inputValue('input[name="sf_email"]'), "test@example.com");
+  assert.equal((await s.events()).filter((e) => e.name === "form_submit_kontakt").length, 0);
+  await s.context.close();
+});
+
+test("Tageslimit: verständliche Meldung ohne Wartezeit-Rechnerei", async () => {
+  const s = await session("fu", { api: { status: 429, headers: { "Retry-After": "30000" }, body: { error: "x", code: "RATE_LIMIT_DAY", retryAfter: 30000 } } });
+  await s.cfg.fill(s.page);
+  await s.submit();
+  await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
+  assert.match(await s.page.textContent(s.cfg.summary), /Für heute sind keine weiteren Uploads möglich[\s\S]*Morgen geht es wieder/);
+  await s.context.close();
 });
