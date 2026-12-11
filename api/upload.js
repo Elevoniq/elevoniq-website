@@ -90,6 +90,26 @@ function isCompleteOrder(info) {
 }
 const ORDER_FIELD_PATTERN = /beauftrag|bestell|widerruf|agb|rechnungsanschrift|auftraggeber|anlagenstandort/i;
 
+// Pruefbericht-Check (Queue assessment-report): Die kostenlose Auswertung bleibt unveraendert.
+// Die kostenpflichtigen Anliegen (148 € / 249 €) sind voruebergehend nur unverbindliche Anfragen,
+// solange PB_ORDERS_ENABLED nicht genau "true" ist (siehe docs/sicherheit/pb-bestellschalter.md).
+// Die verbindliche Beauftragung bleibt technisch erhalten.
+const PB_QUEUE = 'assessment-report';
+const PB_PAID_ANLIEGEN = ['angebot_pruefen', 'angebote_einholen'];
+
+function pbOrdersEnabled() {
+  return process.env.PB_ORDERS_ENABLED === 'true';
+}
+
+function isCompletePbOrder(info) {
+  const filled = (k) => typeof info[k] === 'string' && info[k].trim() !== '';
+  return pbOrdersEnabled()
+    && PB_PAID_ANLIEGEN.includes(info.sf_anliegen)
+    && filled('sf_agb') && filled('widerrufsverzicht')
+    && ['unternehmer', 'verbraucher'].includes(info.sf_besteller_typ)
+    && (info.sf_besteller_typ !== 'verbraucher' || filled('sf_widerruf'));
+}
+
 function markNonBinding(info) {
   for (const key of Object.keys(info)) {
     if (ORDER_FIELD_PATTERN.test(key)) delete info[key];
@@ -381,6 +401,19 @@ async function handleUpload(request) {
     // Geprüfte Adresse gewinnt gegen ein gleichnamiges Formularfeld aus ...meta
     userInfo.email = uploadEmail;
     upstreamData.set('userInfo', JSON.stringify(userInfo));
+  }
+
+  if (queueType === PB_QUEUE && upstreamData.get('userInfo')) {
+    const info = JSON.parse(upstreamData.get('userInfo'));
+    if (PB_PAID_ANLIEGEN.includes(info.sf_anliegen)) {
+      if (isCompletePbOrder(info)) {
+        info.anfrageart = 'verbindliche Beauftragung';
+        info.verbindlicheBeauftragung = true;
+      } else {
+        markNonBinding(info);
+      }
+      upstreamData.set('userInfo', JSON.stringify(info));
+    }
   }
 
   if (NON_BINDING_QUEUES.includes(queueType)) {

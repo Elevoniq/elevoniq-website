@@ -516,7 +516,7 @@
         <div class="note-box" style="margin-top:20px;">Keine Angaben zu Hersteller, Baujahr, Prüfart oder Mängeln nötig: Wir übernehmen sie aus dem Bericht.</div>
       </div>
       <div class="form-panel">
-        <form id="pruefbericht-form" enctype="multipart/form-data" novalidate>
+        <form id="pruefbericht-form" data-pb-orders="off" enctype="multipart/form-data" novalidate>
           <label class="ev-field-upload" for="pb-file-input">
             <span id="pb-file-title">Prüfbericht hochladen</span>
             <small id="pb-file-hint">PDF, JPG oder PNG · Fotos wandeln wir automatisch in ein PDF um · bis zu 5 Dateien · max. 4 MB gesamt · Größere Unterlagen: documents@elevoniq.de</small>
@@ -532,10 +532,14 @@
           <p id="pb-optional-hint" class="ev-field-hint">Name und Firma sind optional.</p>
           <select name="sf_anliegen" id="pb-anliegen-select" class="ev-field" aria-label="Ihr Anliegen" aria-describedby="pb-anliegen-hint">
             <option value="einordnen" selected>Prüfbericht auswerten: kostenlos</option>
-            <option value="angebot_pruefen">Angebot prüfen: 148 €</option>
-            <option value="angebote_einholen">Angebote einholen: 249 €</option>
+            <option value="angebot_pruefen" data-pb-on="Angebot prüfen: 148 €" data-pb-off="Anfrage Angebot prüfen: 148 € netto">Anfrage Angebot prüfen: 148 € netto</option>
+            <option value="angebote_einholen" data-pb-on="Angebote einholen: 249 €" data-pb-off="Anfrage Angebote einholen: 249 € netto">Anfrage Angebote einholen: 249 € netto</option>
           </select>
-          <p id="pb-anliegen-hint" class="ev-field-hint">Optional, kostenpflichtige Leistungen je Aufzug zzgl. MwSt. Sie können sie auch später im ELEVATOR HUB<sup>®</sup> beauftragen.</p>
+          <p id="pb-anliegen-hint" class="ev-field-hint" data-pb-when="orders-off">Die Auswertung ist kostenlos. „Angebot prüfen“ und „Angebote einholen“ fragen Sie hier unverbindlich an: Sie erhalten zunächst ein Angebot, Kosten entstehen erst nach Ihrer gesonderten Beauftragung. Preise je Aufzug zzgl. MwSt.</p>
+          <p class="ev-field-hint" data-pb-when="orders-on" hidden>Optional, kostenpflichtige Leistungen je Aufzug zzgl. MwSt. Sie können sie auch später im ELEVATOR HUB<sup>®</sup> beauftragen.</p>
+          <!-- Verbindliche Beauftragung: technisch erhalten, voruebergehend deaktiviert (data-pb-orders="off",
+               serverseitig zusaetzlich PB_ORDERS_ENABLED). Siehe docs/sicherheit/pb-bestellschalter.md -->
+          <div id="pb-order-block" data-pb-when="orders-on" hidden>
           <fieldset class="ev-fieldset">
             <legend>Ich bestelle als: *</legend>
             <label class="ev-radio-opt">
@@ -560,8 +564,10 @@
               (<a href="/widerrufsrecht/" style="color:var(--color-teal-dark);text-decoration:underline;">Widerrufsrecht</a>)
             </span>
           </label>
+          </div>
+          <p class="ev-field-hint" data-pb-when="orders-off">Ihre Angaben und Unterlagen verwenden wir zur Bearbeitung, siehe <a href="/datenschutz/">Datenschutzhinweise</a>. Mit dem Absenden geben Sie keine Bestellung ab.</p>
           <div class="cf-turnstile" data-eiq-turnstile style="margin-bottom:12px;"></div>
-          <button type="submit" class="btn-primary" style="width:100%;justify-content:center;border-radius:12px;border:none;cursor:pointer;margin-top:4px;">Prüfbericht kostenlos auswerten</button>
+          <button type="submit" id="pb-submit" class="btn-primary" style="width:100%;justify-content:center;border-radius:12px;border:none;cursor:pointer;margin-top:4px;">Prüfbericht kostenlos auswerten</button>
           <div class="ev-form-msg ev-form-msg--success" id="pb-success">Wir haben Ihren Prüfbericht erhalten.</div>
           <div class="ev-form-msg ev-form-msg--error" id="pb-error" role="alert">Fehler beim Senden – bitte senden Sie uns eine E-Mail an <a href="mailto:documents@elevoniq.de">documents@elevoniq.de</a>.</div>
         </form>
@@ -577,6 +583,7 @@
       <span class="section-eyebrow">Optional</span>
       <h2 class="section-title" id="weiter-heading">Nach der Auswertung: wenn Sie weitermachen möchten</h2>
       <p style="font-size:1.05rem;line-height:1.74;color:var(--color-gray);margin-top:14px;">Die Prüfbericht-Auswertung ist kostenlos. Weitere Leistungen beauftragen Sie nur, wenn Sie sie brauchen, direkt aus dem ELEVATOR HUB<sup>®</sup>.</p>
+      <p style="font-size:.95rem;line-height:1.7;color:var(--color-gray);margin-top:10px;" data-pb-when="orders-off"><strong>Derzeit auf Anfrage:</strong> Beide Leistungen können Sie über das Formular unverbindlich anfragen. Sie erhalten zunächst ein Angebot; Kosten entstehen erst nach Ihrer gesonderten Beauftragung.</p>
     </div>
     <div class="pricing-2">
       <div class="price-card price-card--paid">
@@ -732,9 +739,32 @@
   if(window.EIQUpload) window.EIQUpload.watch(input,status);
 }());
 
+/* Bestellschalter: data-pb-orders="off" (Standard) → kostenpflichtige Anliegen nur als unverbindliche
+   Anfrage, Bestellblock ausgeblendet und deaktiviert (wird nicht gesendet). Serverseitig zusaetzlich PB_ORDERS_ENABLED. */
+(function(){
+  var form=document.getElementById('pruefbericht-form');
+  var ordersOn=form.getAttribute('data-pb-orders')==='on';
+  var select=document.getElementById('pb-anliegen-select');
+  var button=document.getElementById('pb-submit');
+  form.querySelectorAll('[data-pb-when]').forEach(function(el){
+    el.hidden=el.getAttribute('data-pb-when')!==(ordersOn?'orders-on':'orders-off');
+  });
+  var block=document.getElementById('pb-order-block');
+  if(block) block.querySelectorAll('input').forEach(function(i){ i.disabled=!ordersOn; });
+  select.querySelectorAll('option[data-pb-on]').forEach(function(o){
+    o.textContent=o.getAttribute(ordersOn?'data-pb-on':'data-pb-off');
+  });
+  function updateButton(){
+    var paid=select.value!=='einordnen';
+    button.textContent=!paid?'Prüfbericht kostenlos auswerten':(ordersOn?'Prüfbericht auswerten und kostenpflichtig beauftragen':'Prüfbericht auswerten und unverbindlich anfragen');
+  }
+  select.addEventListener('change',updateButton);
+  updateButton();
+}());
+
 /* Pflichtfelder (ohne Datei-Upload, den prueft upload-form.js am Feld) */
 function getFirstInvalidField(form){
-  var requiredFields=form.querySelectorAll('[required]');
+  var requiredFields=form.querySelectorAll('[required]:not(:disabled)');
   var radioGroupsChecked={};
   for(var i=0;i<requiredFields.length;i++){
     var field=requiredFields[i];

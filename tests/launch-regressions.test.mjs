@@ -189,16 +189,16 @@ test("Pruefbericht Anliegen dropdown shows prices without changing option values
     "Expected the free option to be preselected and to state that it is free",
   );
   assert.ok(
-    html.includes('<option value="angebot_pruefen">Angebot prüfen: 148 €</option>'),
+    /<option value="angebot_pruefen"[^>]*>[^<]*Angebot prüfen: 148 €[^<]*<\/option>/.test(html),
     "Expected the Angebot pruefen option to show 148 €",
   );
   assert.ok(
-    html.includes('<option value="angebote_einholen">Angebote einholen: 249 €</option>'),
+    /<option value="angebote_einholen"[^>]*>[^<]*Angebote einholen: 249 €[^<]*<\/option>/.test(html),
     "Expected the Angebote einholen option to show 249 €",
   );
   assert.ok(
     html.includes('aria-describedby="pb-anliegen-hint"') &&
-      /<p id="pb-anliegen-hint" class="ev-field-hint">[^<]*je Aufzug zzgl\. MwSt\./.test(html),
+      /<p id="pb-anliegen-hint" class="ev-field-hint"[^>]*>[^<]*je Aufzug zzgl\. MwSt\./.test(html),
     "Expected the per-elevator and VAT note to be linked to the dropdown",
   );
 });

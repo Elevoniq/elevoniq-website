@@ -78,9 +78,9 @@ const FORMS = {
     fill: async (p) => {
       await p.fill('input[name="sf_email"]', "test@example.com");
       await p.fill('input[name="sf_vorname"]', "Erika");
-      await p.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-      await p.check('input[name="sf_agb"]');
-      await p.check('input[name="widerrufsverzicht"]');
+      if (await p.isVisible('input[name="sf_besteller_typ"][value="unternehmer"]')) await p.check('input[name="sf_besteller_typ"][value="unternehmer"]'); // Bestellblock nur bei data-pb-orders="on"
+      if (await p.isVisible('input[name="sf_agb"]')) await p.check('input[name="sf_agb"]'); // Bestellblock nur bei data-pb-orders="on"
+      if (await p.isVisible('input[name="widerrufsverzicht"]')) await p.check('input[name="widerrufsverzicht"]'); // Bestellblock nur bei data-pb-orders="on"
     },
   },
   ap: {
@@ -90,9 +90,9 @@ const FORMS = {
       await p.fill('input[name="sf_email"]', "test@example.com");
       await p.fill('input[name="sf_vorname"]', "Erika");
       await p.fill('input[name="sf_nachname"]', "Muster");
-      await p.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-      await p.check('input[name="sf_agb"]');
-      await p.check('input[name="widerrufsverzicht"]');
+      if (await p.isVisible('input[name="sf_besteller_typ"][value="unternehmer"]')) await p.check('input[name="sf_besteller_typ"][value="unternehmer"]'); // Bestellblock nur bei data-pb-orders="on"
+      if (await p.isVisible('input[name="sf_agb"]')) await p.check('input[name="sf_agb"]'); // Bestellblock nur bei data-pb-orders="on"
+      if (await p.isVisible('input[name="widerrufsverzicht"]')) await p.check('input[name="widerrufsverzicht"]'); // Bestellblock nur bei data-pb-orders="on"
     },
   },
   fu: {

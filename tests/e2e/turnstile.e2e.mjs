@@ -110,9 +110,9 @@ async function openPb(s, origin = baseUrl) {
   if (await decline.isVisible().catch(() => false)) await decline.click();
   await s.page.fill('input[name="sf_email"]', "test@example.com");
   await s.page.fill('input[name="sf_vorname"]', "Erika");
-  await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]');
-  await s.page.check('input[name="sf_agb"]');
-  await s.page.check('input[name="widerrufsverzicht"]');
+  if (await s.page.isVisible('input[name="sf_besteller_typ"][value="unternehmer"]')) await s.page.check('input[name="sf_besteller_typ"][value="unternehmer"]'); // Bestellblock nur bei data-pb-orders="on"
+  if (await s.page.isVisible('input[name="sf_agb"]')) await s.page.check('input[name="sf_agb"]'); // Bestellblock nur bei data-pb-orders="on"
+  if (await s.page.isVisible('input[name="widerrufsverzicht"]')) await s.page.check('input[name="widerrufsverzicht"]'); // Bestellblock nur bei data-pb-orders="on"
   await s.page.setInputFiles("#pb-file-input", [{ name: "test.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Test\n%%EOF\n") }]);
 }
 
