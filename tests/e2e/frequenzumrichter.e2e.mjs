@@ -8,6 +8,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pngFile } from "./helpers/testbilder.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PAGE = "/einzelleistungen/frequenzumrichter/";
@@ -133,11 +134,15 @@ test("Nur E-Mail und Pflichtangaben: Upload mit Zusatzfeldern, genau eine Conver
   await s.fill();
   await s.page.fill("#sf_telefon", "030 123456");
   await s.page.selectOption("#sf_anlagenstatus", "stillstand");
-  await s.page.setInputFiles("#files", [pdf("angebot.pdf"), { name: "typenschild.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]) }]);
+  await s.page.setInputFiles("#files", [pdf("angebot.pdf"), pngFile("typenschild.png", 320, 240)]);
   await s.page.click("#frequenzumrichter-form button[type=submit]");
   await s.page.waitForURL(/\/danke\/\?produkt=frequenzumrichter$/, { timeout: 5000 });
   assert.equal(s.uploads.length, 1);
   assert.match(s.uploads[0], /name="queueType"\r\n\r\nother-documents/);
+  // Typenschildfoto kommt als PDF an (Backend nimmt nur PDF), das Original-PDF unveraendert
+  assert.match(s.uploads[0], /filename="typenschild\.pdf"\r\nContent-Type: application\/pdf\r\n\r\n%PDF-1\.4/);
+  assert.match(s.uploads[0], /filename="angebot\.pdf"/);
+  assert.doesNotMatch(s.uploads[0], /image\/png|\x89PNG/);
   const info = userInfoOf(s.uploads[0]);
   assert.equal(info.email, "test@example.com");
   assert.equal(info.leistung, "express-angebot");
@@ -154,12 +159,14 @@ test("Nur E-Mail und Pflichtangaben: Upload mit Zusatzfeldern, genau eine Conver
 });
 
 test("Serverfehler 400: Meldung des Servers mit documents@, keine Conversion, Eingaben bleiben", async () => {
-  const s = await session({ apiStatus: 400, apiBody: { error: "Bitte geben Sie eine gültige E-Mail-Adresse an." } });
+  const s = await session({ apiStatus: 400, apiBody: { error: "Bitte geben Sie eine gültige E-Mail-Adresse an.", code: "EMAIL_INVALID" } });
   await s.fill();
   await s.page.click("#frequenzumrichter-form button[type=submit]");
   await s.page.waitForSelector("#fu-error", { state: "visible" });
-  assert.match(await s.page.textContent("#fu-error"), /gültige E-Mail-Adresse[\s\S]*documents@elevoniq\.de/);
-  assert.equal(await s.page.getAttribute("#fu-error a", "href"), "mailto:documents@elevoniq.de");
+  assert.match(await s.page.textContent("#fu-error"), /E-Mail-Adresse ist nicht gültig[\s\S]*name@firma\.de/);
+  // Fehler zusaetzlich direkt am E-Mail-Feld
+  assert.equal(await s.page.getAttribute('input[name="sf_email"]', "aria-invalid"), "true");
+  assert.match(await s.page.textContent("#sf_email-eiq-error"), /nicht gültig/);
   assert.equal((await s.events()).length, 0);
   assert.equal(new URL(s.page.url()).pathname, PAGE);
   assert.equal(await s.page.inputValue('input[name="sf_email"]'), "test@example.com");

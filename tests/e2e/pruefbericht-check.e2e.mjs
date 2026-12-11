@@ -149,7 +149,9 @@ test("Erfolg: CTA-Klick, Upload-Start einmal, genau eine Conversion ohne PII, da
   assert.equal(conv[0].params.produkt, "pruefbericht-check");
   assert.doesNotMatch(JSON.stringify(all), /example\.com|pruefbericht[-.0-9]*\.pdf/);
   await s.page.waitForTimeout(100);
-  assert.match(await s.page.textContent("#danke-subline"), /im ELEVATOR HUB® bereit/);
+  assert.match(await s.page.textContent("#danke-subline"), /Prüfbericht erhalten/);
+  assert.match(await s.page.textContent("#danke-steps"), /im ELEVATOR HUB® bereit/);
+  assert.equal(await s.page.getAttribute("#danke-hub", "href"), "https://customer.elevoniq.de/");
   await s.context.close();
 });
 

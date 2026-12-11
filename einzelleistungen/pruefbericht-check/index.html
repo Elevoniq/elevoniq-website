@@ -519,7 +519,7 @@
         <form id="pruefbericht-form" enctype="multipart/form-data" novalidate>
           <label class="ev-field-upload" for="pb-file-input">
             <span id="pb-file-title">Prüfbericht hochladen</span>
-            <small id="pb-file-hint">PDF, JPG oder PNG · bis zu 5 Dateien · max. 4 MB gesamt · Größere Unterlagen: documents@elevoniq.de</small>
+            <small id="pb-file-hint">PDF, JPG oder PNG · Fotos wandeln wir automatisch in ein PDF um · bis zu 5 Dateien · max. 4 MB gesamt · Größere Unterlagen: documents@elevoniq.de</small>
             <small id="pb-file-status" class="ev-file-status" aria-live="polite"></small>
             <input type="file" id="pb-file-input" name="sf_pruefbericht_datei" accept=".pdf,.jpg,.jpeg,.png" multiple required aria-labelledby="pb-file-title" aria-describedby="pb-file-hint pb-file-status">
           </label>
@@ -709,6 +709,7 @@
   </div>
 </section>
 
+<script src="../../assets/js/upload-form.js"></script>
 <script>
 /* Sticky bar */
 (function(){
@@ -724,54 +725,14 @@
 }());
 
 
-/* Sammelupload: Grenzwerte */
-/* Vercel nimmt pro Request max. 4,5 MB an, darueber antwortet die Plattform mit 413
-   FUNCTION_PAYLOAD_TOO_LARGE, bevor api/upload.js laeuft (gemessen 24.09.2026).
-   4 MiB gesamt lassen Platz fuer die uebrigen Formularfelder und den Multipart-Overhead. */
-var PB_MAX_FILES=5;
-var PB_MAX_TOTAL_BYTES=4*1024*1024;
-var PB_MSG_TOO_MANY='Bitte wählen Sie höchstens 5 Dateien aus.';
-var PB_MSG_PAYLOAD_TOO_LARGE='Die Dateien sind zusammen größer als 4 MB. Bitte wählen Sie weniger oder kleinere Dateien aus.';
-
-function getFileSelectionError(input){
-  var files=input&&input.files;
-  if(!files||!files.length) return '';
-  if(files.length>PB_MAX_FILES) return PB_MSG_TOO_MANY;
-  var total=0;
-  for(var i=0;i<files.length;i++) total+=files[i].size;
-  if(total>PB_MAX_TOTAL_BYTES){
-    /* Normal auf eine Nachkommastelle runden, knapp ueber der Grenze aber nie "4,0" anzeigen */
-    var mbValue=Math.max(Math.round(total/1048576*10)/10,4.1);
-    var mb=mbValue.toFixed(1).replace('.',',');
-    return 'Die Dateien sind zusammen '+mb+' MB groß, erlaubt sind max. 4 MB. Bitte wählen Sie weniger oder kleinere Dateien aus.';
-  }
-  return '';
-}
-
-/* Dateiauswahl anzeigen (Live-Region) */
+/* Upload: Pruefung, Foto-zu-PDF und Fehlerbehandlung ueber assets/js/upload-form.js */
 (function(){
   var input=document.getElementById('pb-file-input');
   var status=document.getElementById('pb-file-status');
-  if(!input||!status)return;
-  input.addEventListener('change',function(){
-    var files=input.files;
-    var count=files?files.length:0;
-    var selectionError=getFileSelectionError(input);
-    status.classList.toggle('is-error',!!selectionError);
-    if(!count){status.textContent='';return;}
-    var text;
-    if(count>PB_MAX_FILES){
-      text=count+' Dateien ausgewählt';
-    }else{
-      var names=[];
-      for(var i=0;i<count;i++) names.push(files[i].name);
-      text=(count===1?'1 Datei ausgewählt: ':count+' Dateien ausgewählt: ')+names.join(', ');
-    }
-    status.textContent=selectionError?text+'. '+selectionError:text;
-  });
+  if(window.EIQUpload) window.EIQUpload.watch(input,status);
 }());
 
-/* Form submit */
+/* Pflichtfelder (ohne Datei-Upload, den prueft upload-form.js am Feld) */
 function getFirstInvalidField(form){
   var requiredFields=form.querySelectorAll('[required]');
   var radioGroupsChecked={};
@@ -798,9 +759,6 @@ function getFirstInvalidField(form){
   return null;
 }
 
-/* Standard-Fehlertext einmal beim Laden sichern, bevor Validierungsmeldungen ihn ueberschreiben */
-var defaultErrorHtml=document.getElementById('pb-error').innerHTML;
-
 document.getElementById('pruefbericht-form').addEventListener('submit',function(e){
   e.preventDefault();
   var form=this;
@@ -808,82 +766,41 @@ document.getElementById('pruefbericht-form').addEventListener('submit',function(
   var success=document.getElementById('pb-success');
   var error=document.getElementById('pb-error');
   var fileInput=document.getElementById('pb-file-input');
+  var U=window.EIQUpload;
+  success.style.display='none';
+  error.style.display='none';
+  if(U) U.clearFieldError(fileInput);
   var firstInvalid=getFirstInvalidField(form);
-  var selectionError=firstInvalid?'':getFileSelectionError(fileInput);
-  if(firstInvalid||selectionError){
-    var target=firstInvalid||fileInput;
-    success.style.display='none';
-    if(selectionError){
-      showUserError(error,selectionError);
-    }else{
-      error.textContent='Bitte füllen Sie alle Pflichtfelder aus und laden Sie Ihren Prüfbericht hoch.';
+  if(firstInvalid){
+    if(firstInvalid===fileInput&&U){
+      var info=U.describe('FILE_REQUIRED');
+      info.message='Bitte wählen Sie Ihren Prüfbericht aus.';
+      U.showFieldError(fileInput,info);
     }
+    error.textContent='Bitte füllen Sie alle Pflichtfelder aus und laden Sie Ihren Prüfbericht hoch.';
     error.style.display='block';
-    if(typeof target.focus==='function') target.focus();
-    var scrollTarget=target===fileInput?(fileInput.closest('label')||fileInput):target;
+    if(typeof firstInvalid.focus==='function') firstInvalid.focus();
+    var scrollTarget=firstInvalid===fileInput?(fileInput.closest('label')||fileInput):firstInvalid;
     if(typeof scrollTarget.scrollIntoView==='function'){
       scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     return;
   }
-  error.innerHTML=defaultErrorHtml;
-  btn.disabled=true;
-  btn.textContent='Wird hochgeladen…';
-  success.style.display='none';
-  error.style.display='none';
-  var data=new FormData(form);
-  data.set('queueType','assessment-report');
-  fetch('/api/upload',{method:'POST',body:data})
-    .then(function(r){
-      if(r.ok){
-        /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
-        pbTrack('form_submit_kontakt',{produkt:'pruefbericht-check'},function(){window.location.href='/danke/?produkt=pruefbericht-check';});
-        return;
-      }
-      if(r.status===413) throw uploadError(PB_MSG_PAYLOAD_TOO_LARGE);
-      if(r.status===429) throw uploadError('\x00rate_limit');
-      if(r.status===400){
-        return r.json().then(function(body){
-          throw uploadError(body&&typeof body.error==='string'?body.error:'');
-        },function(){
-          throw uploadError('');
-        });
-      }
-      throw uploadError('');
-    })
-    .catch(function(e){
-      if(e&&e.userMessage==='\x00rate_limit'){
-        error.textContent='Zu viele Anfragen. Bitte versuchen Sie es später erneut.';
-      }else if(e&&e.userMessage){
-        showUserError(error,e.userMessage);
-      }else{
-        error.innerHTML=defaultErrorHtml;
-      }
-      error.style.display='block';
-      /* Turnstile-Token ist nach einem Serverversuch verbraucht, fuer den naechsten Versuch neu anfordern */
-      if(window.turnstile&&typeof window.turnstile.reset==='function'){
-        try{window.turnstile.reset();}catch(_){}
-      }
-      btn.disabled=false;
-      btn.textContent='Prüfbericht kostenlos auswerten';
-    });
+  U.submit({
+    form:form,
+    button:btn,
+    summary:error,
+    queueType:'assessment-report',
+    produkt:'pruefbericht-check',
+    fileInputs:[fileInput],
+    emailInput:form.querySelector('[name="sf_email"]'),
+    busyText:'Wird hochgeladen…',
+    onSuccess:function(){
+      /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
+      pbTrack('form_submit_kontakt',{produkt:'pruefbericht-check'},function(){window.location.href='/danke/?produkt=pruefbericht-check';});
+    }
+  });
 });
-
-function uploadError(userMessage){
-  var e=new Error('upload');
-  e.userMessage=userMessage;
-  return e;
-}
-
-/* Nutzerlesbare Fehlermeldung plus Mail-Ausweg. Servertext nur per textContent (kein innerHTML). */
-function showUserError(el,message){
-  el.textContent=message+' Alternativ senden Sie Ihre Unterlagen an ';
-  var link=document.createElement('a');
-  link.href='mailto:documents@elevoniq.de';
-  link.textContent='documents@elevoniq.de';
-  el.appendChild(link);
-  el.appendChild(document.createTextNode('.'));
-}
 </script>
 
 </main>

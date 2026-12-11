@@ -1,5 +1,6 @@
 import { kv } from '@vercel/kv';
 import { verifyTurnstile } from './_turnstile.js';
+import { errorResponse, readUpstreamCode, mapUpstreamError } from './_upload-errors.js';
 
 export const config = { runtime: 'edge' };
 
@@ -18,6 +19,12 @@ const ALLOWED_QUEUES = ['assessment-report', 'quotation', 'other-documents'];
 // Pflicht-Upload je Formular: Pruefbericht-Check und Angebotspruefung verlangen mindestens
 // eine Datei. Beim Frequenzumrichter ist der Anhang optional (Formularfeld ohne required).
 const FILE_REQUIRED_QUEUES = ['assessment-report', 'quotation'];
+
+// Das Hub-Backend nimmt nur PDF an (Sha, 11.12.2026: HTTP 400 PDF_REQUIRED "Documents must be PDF files.").
+// Die Formulare wandeln JPG/PNG deshalb im Browser in ein PDF um (assets/js/upload-form.js).
+// Kommt trotzdem ein Bild an, lehnen wir es hier mit demselben Code ab, statt es weiterzuleiten.
+// Erlaubt das Backend spaeter Bilder fuer eine Queue, diese hier eintragen.
+const IMAGE_QUEUES = [];
 
 // S-03: Rate-Limiting-Konfiguration (Vercel KV / Upstash)
 const RATE_LIMIT = 10;            // max. Uploads pro IP und Stunde
@@ -89,11 +96,10 @@ function markNonBinding(info) {
   return info;
 }
 
-function err(status, message) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+// Fehlerantwort mit stabilem Code (siehe api/_upload-errors.js); message optional fuer Details
+// wie den Dateinamen. Niemals Backend-Texte, Schluessel oder Stacktraces hineingeben.
+function err(code, message) {
+  return errorResponse(code, message);
 }
 
 function matchesMagic(bytes, magic) {
@@ -155,9 +161,9 @@ function containsPdfJavaScript(bytes) {
   return false;
 }
 
-async function validateFile(file) {
+async function validateFile(file, queueType) {
   if (file.size > MAX_FILE_SIZE) {
-    return `Datei "${file.name}" überschreitet das Limit von 9 MB.`;
+    return { code: 'FILE_TOO_LARGE', message: `Datei "${file.name}" überschreitet das Limit von 9 MB.` };
   }
 
   const buffer = await file.arrayBuffer();
@@ -165,11 +171,15 @@ async function validateFile(file) {
 
   const fileType = detectFileType(bytes);
   if (!fileType) {
-    return `Datei "${file.name}" ist kein gültiges PDF, JPEG oder PNG.`;
+    return { code: 'FILE_TYPE', message: `Datei "${file.name}" ist kein gültiges PDF, JPEG oder PNG.` };
+  }
+
+  if (fileType !== 'pdf' && !IMAGE_QUEUES.includes(queueType)) {
+    return { code: 'PDF_REQUIRED', message: `Datei "${file.name}" ist ein Bild. Bitte laden Sie Ihre Unterlagen als PDF hoch.` };
   }
 
   if (fileType === 'pdf' && containsPdfJavaScript(bytes)) {
-    return `Datei "${file.name}" enthält aktive Inhalte und wurde abgelehnt.`;
+    return { code: 'PDF_ACTIVE_CONTENT', message: `Datei "${file.name}" enthält aktive Inhalte und wurde abgelehnt.` };
   }
 
   return null;
@@ -198,7 +208,7 @@ async function checkRateLimit(ip) {
 
 export default async function handler(request) {
   if (request.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Methode nicht erlaubt.' }), {
+    return new Response(JSON.stringify({ error: 'Methode nicht erlaubt.', code: 'METHOD_NOT_ALLOWED' }), {
       status: 405,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -211,52 +221,52 @@ export default async function handler(request) {
   const refererAllowed = ALLOWED_ORIGINS.some(o => referer.startsWith(o));
 
   if (!originAllowed && !refererAllowed) {
-    return err(403, 'Anfragen von dieser Quelle werden nicht akzeptiert.');
+    return err('ORIGIN_DENIED');
   }
 
   // S-03: IP aus x-forwarded-for extrahieren (Vercel setzt diesen Header zuverlässig).
   const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
   if (!clientIp) {
-    return err(400, 'Anfrage konnte nicht verarbeitet werden.');
+    return err('FORM_INVALID');
   }
 
   // S-03: Rate-Limit prüfen — vor Turnstile, um externe siteverify-Calls bei Treffern zu sparen.
   // Kein KV konfiguriert: checkRateLimit gibt true zurück, Turnstile greift als Fallback.
   const rateLimitOk = await checkRateLimit(clientIp);
   if (!rateLimitOk) {
-    return err(429, 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.');
+    return err('RATE_LIMIT');
   }
 
   const apiKey = process.env.HUB_API_KEY;
   if (!apiKey) {
-    return err(500, 'Serverkonfiguration unvollständig.');
+    return err('SERVER_CONFIG');
   }
 
   let formData;
   try {
     formData = await request.formData();
   } catch {
-    return err(400, 'Ungültiges Formular-Format.');
+    return err('FORM_INVALID');
   }
 
   const turnstileToken = formData.get('cf-turnstile-response');
   if (!turnstileToken) {
     console.warn('[turnstile] Token fehlt', JSON.stringify({ context: 'upload' }));
-    return err(400, 'Sicherheitsverifikation fehlt. Bitte Seite neu laden und erneut versuchen.');
+    return err('TURNSTILE_MISSING', 'Sicherheitsverifikation fehlt. Bitte Seite neu laden und erneut versuchen.');
   }
 
   const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
   if (!turnstileSecret) {
-    return err(500, 'Serverkonfiguration unvollständig.');
+    return err('SERVER_CONFIG');
   }
 
   const turnstile = await verifyTurnstile({ secret: turnstileSecret, token: turnstileToken, context: 'upload' });
   if (!turnstile.reachable) {
-    return err(502, 'Sicherheitsverifikation konnte nicht geprüft werden. Bitte erneut versuchen.');
+    return err('TURNSTILE_UNAVAILABLE', 'Sicherheitsverifikation konnte nicht geprüft werden. Bitte erneut versuchen.');
   }
 
   if (!turnstile.ok) {
-    return err(403, 'Sicherheitsverifikation fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.');
+    return err('TURNSTILE_FAILED', 'Sicherheitsverifikation fehlgeschlagen. Bitte Seite neu laden und erneut versuchen.');
   }
 
   // S-02: queueType ist angreiferkontrolliert — explizit gegen Allowlist prüfen.
@@ -264,7 +274,7 @@ export default async function handler(request) {
   // Steht vor der Dateipruefung, weil die Pflicht-Datei vom Formular (queueType) abhaengt.
   const rawQueueType = formData.get('queueType');
   if (!rawQueueType || !ALLOWED_QUEUES.includes(rawQueueType)) {
-    return err(400, 'Ungültiger Dokumenttyp.');
+    return err('FORM_INVALID', 'Ungültiger Dokumenttyp.');
   }
   const queueType = rawQueueType;
 
@@ -276,17 +286,18 @@ export default async function handler(request) {
   }
 
   if (files.length === 0 && FILE_REQUIRED_QUEUES.includes(queueType)) {
-    return err(400, 'Keine Datei übermittelt.');
+    return err('FILE_REQUIRED', 'Keine Datei übermittelt.');
   }
 
   if (files.length > MAX_FILES) {
-    return err(400, `Maximal ${MAX_FILES} Dateien pro Anfrage erlaubt.`);
+    return err('TOO_MANY_FILES', `Maximal ${MAX_FILES} Dateien pro Anfrage erlaubt.`);
   }
 
   for (const file of files) {
-    const validationError = await validateFile(file);
+    const validationError = await validateFile(file, queueType);
     if (validationError) {
-      return err(400, validationError);
+      console.warn('[upload] Datei abgelehnt', JSON.stringify({ queueType, code: validationError.code }));
+      return err(validationError.code, validationError.message);
     }
   }
 
@@ -316,17 +327,17 @@ export default async function handler(request) {
     try {
       clientUserInfo = JSON.parse(upstreamData.get('userInfo'));
     } catch {
-      return err(400, 'Ungültige Formulardaten.');
+      return err('FORM_INVALID');
     }
     if (!clientUserInfo || typeof clientUserInfo !== 'object' || Array.isArray(clientUserInfo)) {
-      return err(400, 'Ungültige Formulardaten.');
+      return err('FORM_INVALID');
     }
   }
   const uploadEmail = normalizeEmail(
     (clientUserInfo && clientUserInfo.email) || meta['sf_email'] || meta['email'] || ''
   );
   if (!uploadEmail) {
-    return err(400, 'Bitte geben Sie eine gültige E-Mail-Adresse an.');
+    return err('EMAIL_INVALID');
   }
   if (clientUserInfo) {
     clientUserInfo.email = uploadEmail;
@@ -372,12 +383,21 @@ export default async function handler(request) {
       }
     );
   } catch {
-    return err(502, 'Weiterleitung an den Dokumenten-Service fehlgeschlagen.');
+    return err('UPSTREAM_UNAVAILABLE');
   }
 
-  const result = await upstream.text();
-  return new Response(result, {
-    status: upstream.status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  // Antwort des Backends nie ungefiltert weitergeben (keine internen Fehlertexte im Browser).
+  // Protokolliert werden nur Queue, Status und ein geprueft unbedenklicher Fehlercode:
+  // keine E-Mail, keine Dateinamen, keine Formularinhalte.
+  const result = await upstream.text().catch(() => '');
+  if (upstream.ok) {
+    return new Response(JSON.stringify({ ok: true }), {
+      status: upstream.status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const upstreamCode = readUpstreamCode(result);
+  const code = mapUpstreamError(upstream.status, upstreamCode);
+  console.error('[upload] Backend lehnt ab', JSON.stringify({ queueType, status: upstream.status, upstreamCode, code }));
+  return err(code);
 }

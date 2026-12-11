@@ -2537,6 +2537,23 @@ button.eiq-ba__media:focus-visible { outline: 3px solid var(--color-teal-dark); 
   cursor: pointer;
 }
 
+/* Upload-Fehler am Feld (assets/js/upload-form.js) */
+.eiq-field-error {
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-coral-aa);
+  background: #FFF3F3;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #8F2729;
+}
+.eiq-field-error[hidden] { display: none; }
+.eiq-field-error strong { display: block; color: #8F2729; margin-bottom: 2px; }
+.eiq-field-error a { color: var(--color-navy); font-weight: 600; text-decoration: underline; }
+.eiq-has-error { border-color: var(--color-coral-aa) !important; }
+.eiq-format-hint { display: block; font-size: 0.85rem; line-height: 1.45; color: var(--color-gray); margin-top: 4px; }
+
 /* Frequenzumrichter-Seite */
 .fu-hero-kicker { font-size: 1.25rem; font-weight: 700; color: #FFFFFF; margin: -0.25rem 0 1rem; }
 .fu-sources { list-style: none; counter-reset: fu; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 2rem 0 1.5rem; padding: 0; }

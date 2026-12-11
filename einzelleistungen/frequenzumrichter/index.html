@@ -1002,8 +1002,9 @@
 
         <div class="form-group">
           <label class="form-label" for="files">Angebot, Prüfbericht, Störungsmeldung oder Typenschildfoto <span class="opt">(optional)</span></label>
-          <input class="form-file" type="file" id="files" name="files" accept=".pdf,.jpg,.jpeg,.png" multiple aria-describedby="fu-files-hint fu-files-note">
-          <div class="form-hint" id="fu-files-hint">PDF, JPG oder PNG &middot; max. 4 MB gesamt &middot; mehrere Dateien möglich</div>
+          <input class="form-file" type="file" id="files" name="files" accept=".pdf,.jpg,.jpeg,.png" multiple aria-describedby="fu-files-hint fu-files-status fu-files-note">
+          <div class="form-hint" id="fu-files-hint">PDF, JPG oder PNG &middot; max. 4 MB gesamt &middot; mehrere Dateien möglich &middot; Fotos, etwa vom Typenschild, wandeln wir beim Hochladen automatisch in ein PDF um</div>
+          <div class="form-hint ev-file-status" id="fu-files-status" aria-live="polite"></div>
           <div class="form-hint" id="fu-files-note">Kein Zugang zum Typenschild? Laden Sie Ihr Angebot oder Ihren Prüfbericht hoch. Eine Anfrage ist auch ohne vollständige Unterlagen möglich.</div>
         </div>
 
@@ -1286,6 +1287,7 @@
   }
 })();
 </script>
+<script src="../../assets/js/upload-form.js"></script>
 <script>
 /* GA4-Ereignis nur mit Analytics-Einwilligung; keine personenbezogenen Daten, keine Dokumentinhalte.
    done() laeuft immer (auch ohne Einwilligung), spaetestens nach 2 s. */
@@ -1379,89 +1381,46 @@ function fuTrack(name, params, done) {
   update();
 })();
 
-/* Datei-Groessencheck: Summe aller Anhaenge darf 4 MB nicht ueberschreiten */
-var FU_MAX_TOTAL_BYTES = 4 * 1024 * 1024;
-function fuShowError(el, message) {
-  el.textContent = message + ' Alternativ senden Sie Ihre Unterlagen an ';
-  var link = document.createElement('a');
-  link.href = 'mailto:documents@elevoniq.de';
-  link.textContent = 'documents@elevoniq.de';
-  el.appendChild(link);
-  el.appendChild(document.createTextNode('.'));
-  el.style.display = 'block';
-}
-function fuResetTurnstile() {
-  if (window.turnstile && typeof window.turnstile.reset === 'function') {
-    try { window.turnstile.reset(); } catch (_) {}
-  }
-}
+/* Upload: Pruefung, Foto-zu-PDF und Fehlerbehandlung ueber assets/js/upload-form.js */
+if (window.EIQUpload) window.EIQUpload.watch(document.getElementById('files'), document.getElementById('fu-files-status'));
+
 document.getElementById('frequenzumrichter-form').addEventListener('submit', function(e) {
   e.preventDefault();
   var form = this;
-  var formData = new FormData(form);
-  formData.set('queueType', 'other-documents');
-  var userInfo = {
-    name: ((formData.get('sf_vorname') || '') + ' ' + (formData.get('sf_nachname') || '')).trim(),
-    email: formData.get('sf_email') || '',
-    company: formData.get('sf_firma') || '',
-    leistung: formData.get('sf_service') || '',
-    typennummer: formData.get('sf_typennummer') || ''
-  };
-  /* Alle uebrigen Angaben (z. B. Hersteller, Telefon, Anlagenzustand, Besteller-Typ, Einwilligungen) mitsenden:
-     Sobald userInfo gesetzt ist, uebernimmt /api/upload keine weiteren Formularfelder mehr. */
-  formData.forEach(function(value, key) {
-    if (typeof value !== 'string' || key === 'queueType' || key === 'cf-turnstile-response') return;
-    if (!(key in userInfo)) userInfo[key] = value;
-  });
-  formData.set('userInfo', JSON.stringify(userInfo));
-  var submitBtn = form.querySelector('button[type="submit"]');
-  var originalText = submitBtn.textContent;
   var errorEl = document.getElementById('fu-error');
-
-  /* Clientseitiger Groessencheck vor dem Absenden */
-  var fileInput = document.getElementById('files');
-  var total = 0;
-  if (fileInput && fileInput.files) {
-    for (var i = 0; i < fileInput.files.length; i++) total += fileInput.files[i].size;
-  }
-  if (total > FU_MAX_TOTAL_BYTES) {
-    var mbValue = Math.max(Math.round(total / 1048576 * 10) / 10, 4.1);
-    fuShowError(errorEl, 'Die Dateien sind zusammen ' + mbValue.toFixed(1).replace('.', ',') + ' MB groß. Erlaubt sind maximal 4 MB. Bitte wählen Sie kleinere Dateien.');
-    return;
-  }
-  errorEl.style.display = 'none';
-  submitBtn.textContent = 'Wird gesendet...';
-  submitBtn.disabled = true;
-
-  function fail(message) {
-    fuShowError(errorEl, message);
-    submitBtn.textContent = originalText;
-    submitBtn.disabled = false;
-    /* Turnstile-Token ist nach einem Serverversuch verbraucht */
-    fuResetTurnstile();
-  }
-
-  fetch('/api/upload', { method: 'POST', body: formData })
-    .then(function(r) {
-      if (r.ok) {
-        /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
-        fuTrack('form_submit_kontakt', { produkt: 'frequenzumrichter' }, function () {
-          window.location.href = '/danke/?produkt=frequenzumrichter';
-        });
-        return;
-      }
-      if (r.status === 413) return fail('Die Dateien sind zu groß für den Upload. Bitte wählen Sie kleinere Dateien.');
-      if (r.status === 429) return fail('Zu viele Anfragen. Bitte versuchen Sie es später erneut.');
-      if (r.status === 400) {
-        return r.json().then(function (body) {
-          fail(body && typeof body.error === 'string' ? body.error : 'Die Anfrage konnte nicht verarbeitet werden.');
-        }, function () { fail('Die Anfrage konnte nicht verarbeitet werden.'); });
-      }
-      fail('Fehler beim Senden. Bitte versuchen Sie es erneut.');
-    })
-    .catch(function() {
-      fail('Verbindungsfehler. Bitte versuchen Sie es erneut.');
-    });
+  window.EIQUpload.submit({
+    form: form,
+    button: form.querySelector('button[type="submit"]'),
+    summary: errorEl,
+    queueType: 'other-documents',
+    produkt: 'frequenzumrichter',
+    fileInputs: [document.getElementById('files')],
+    emailInput: form.querySelector('[name="sf_email"]'),
+    busyText: 'Wird gesendet...',
+    buildFormData: function (formData) {
+      var userInfo = {
+        name: ((formData.get('sf_vorname') || '') + ' ' + (formData.get('sf_nachname') || '')).trim(),
+        email: formData.get('sf_email') || '',
+        company: formData.get('sf_firma') || '',
+        leistung: formData.get('sf_service') || '',
+        typennummer: formData.get('sf_typennummer') || ''
+      };
+      /* Alle uebrigen Angaben (z. B. Hersteller, Telefon, Anlagenzustand, Besteller-Typ, Einwilligungen) mitsenden:
+         Sobald userInfo gesetzt ist, uebernimmt /api/upload keine weiteren Formularfelder mehr. */
+      formData.forEach(function(value, key) {
+        if (typeof value !== 'string' || key === 'queueType' || key === 'cf-turnstile-response') return;
+        if (!(key in userInfo)) userInfo[key] = value;
+      });
+      formData.set('userInfo', JSON.stringify(userInfo));
+      return formData;
+    },
+    onSuccess: function () {
+      /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
+      fuTrack('form_submit_kontakt', { produkt: 'frequenzumrichter' }, function () {
+        window.location.href = '/danke/?produkt=frequenzumrichter';
+      });
+    }
+  });
 });
 </script>
 <script src="../../assets/js/turnstile.js" defer></script>
