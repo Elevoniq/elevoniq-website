@@ -48,8 +48,8 @@ test("Katalog: jede Pflicht vollständig, mit amtlicher Rechtsgrundlage und Leis
 
 test("Fundstellen laut fachlicher Vorgabe", () => {
   const recht = Object.fromEntries(PFLICHTEN.map((p) => [p.id, p.recht]));
-  assert.match(recht.instandhaltung, /§ 10 BetrSichV i\. V\. m\. Anhang 1 Nr\. 4\.2/);
-  assert.match(recht.betriebskontrolle, /Anhang 1 Nr\. 4\.6 i\. V\. m\. § 4 Abs\. 5 BetrSichV; TRBS 3121/);
+  assert.match(recht.instandhaltung, /§ 10 BetrSichV, Anhang 1 Nr\. 4\.2 BetrSichV, TRBS 3121 Abschnitt 3\.4\.1/);
+  assert.match(recht.betriebskontrolle, /Anhang 1 Nr\. 4\.6 i\. V\. m\. § 4 Abs\. 5 BetrSichV; TRBS 3121 Abschnitt 3\.3\.2/);
   assert.match(recht["notruf-notfallplan"], /Anhang 1 Nr\. 4\.1/);
   assert.match(recht.gefaehrdungsbeurteilung, /§ 3 BetrSichV/);
   assert.match(recht.gefaehrdungsbeurteilung, /§ 3 Abs\. 8/);
@@ -76,15 +76,21 @@ test("Keine pauschalen oder unbelegten Aussagen mehr (beide Seiten)", () => {
   }
 });
 
-test("Fachliche Vorgaben 12.12.2026: Intervalle, Notruf, GBU, Dokumentation", () => {
+test("Fachliche Vorgaben 12.12.2026: neutral, ohne ElevonIQ-Empfehlungen; Intervalle nach Regelwerk", () => {
   const by = Object.fromEntries(PFLICHTEN.map((p) => [p.id, p]));
-  assert.match(by.betriebskontrolle.wann, /^Regelmäßig, mindestens einmal im Monat/);
-  assert.doesNotMatch(by.betriebskontrolle.wann, /\d+ (Prüf)?[Pp]unkte/);
+  // Keine ElevonIQ-Empfehlungen im gesetzlichen Pflichtenkatalog und auf der Betreiberpflichten-Seite
+  assert.doesNotMatch(JSON.stringify(PFLICHTEN), /ElevonIQ empfiehlt|Empfehlung/);
+  assert.doesNotMatch(mainText + sbText, /ElevonIQ empfiehlt|[Uu]nsere Empfehlung/);
+  // Kein pauschales Mindestintervall
+  assert.doesNotMatch(JSON.stringify(PFLICHTEN) + mainText + sbText, /mindestens einmal im (Monat|Jahr)/);
+  assert.match(by.betriebskontrolle.wann, /Die Kontrollintervalle richten sich nach Art und Umfang der Verwendung der Aufzugsanlage/);
+  assert.match(by.betriebskontrolle.beschreibung, /zwölf Kontrollpunkte/);
   assert.match(by.betriebskontrolle.unterlagen, /Dokumentation empfohlen/);
-  assert.match(by.instandhaltung.wann, /bedarfs- und nutzungsabhängig[^.]*mindestens einmal im Jahr/);
-  assert.match(by.instandhaltung.wann, /Eine fixe, gesetzlich vorgegebene Anzahl von Wartungen gibt es nicht/);
+  assert.match(by.instandhaltung.beschreibung, /regelmäßig und entsprechend ihrer Nutzung, Bauart sowie den Herstellervorgaben fachkundig zu warten/);
+  for (const w of ["VDI 3810 Blatt 6 (Ausgabe Januar 2022, Anhang A)", "hochfrequentierte und sicherheitsrelevante Anlagen monatlich",
+    "stark frequentierte Anlagen alle zwei Monate", "normal frequentierte Anlagen alle drei Monate", "gering frequentierte Anlagen alle sechs Monate",
+    "Herstellervorgaben sind vorrangig zu berücksichtigen"]) assert.ok(by.instandhaltung.wann.includes(w), w);
   assert.match(by["wiederkehrende-pruefungen"].wann, /jährlich im Wechsel/);
-  assert.match(by["wiederkehrende-pruefungen"].wann, /Jede der beiden Prüfungen kommt also alle zwei Jahre/);
   assert.match(by["notruf-notfallplan"].beschreibung, /zertifizierte Notrufleitstelle aufgeschaltet/);
   assert.match(by.gefaehrdungsbeurteilung.wann, /aktuell halten und anlassbezogen aktualisieren/);
   for (const w of ["vor Ort vollständig und aktuell", "VDE-Prüfprotokolle", "Schaltpläne", "elektrische Unterlagen", "Konformitätserklärung"]) {
@@ -92,10 +98,16 @@ test("Fachliche Vorgaben 12.12.2026: Intervalle, Notruf, GBU, Dokumentation", ()
   }
 });
 
+test("Betriebskontrolle-Leistungsseite: monatliche Kontrolle als Leistung, nicht als gesetzliche Vorgabe", () => {
+  const t = read("laufende-betreuung/betriebskontrolle/index.html").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(t, /Eine pauschale gesetzliche Monatsfrist gibt es nicht/);
+  assert.match(t, /Full-Service umfasst eine monatliche persönliche Betriebskontrolle/);
+});
+
 test("Wissen-Seite: Pflichten-Box widerspricht dem Katalog nicht", () => {
   const w = read("wissen/index.html");
-  for (const bad of [/2[–-]4x\/Jahr/, /Zwischenprüfung \(jährlich\)/, /Die 8 Pflichten/]) assert.doesNotMatch(w, bad, String(bad));
-  for (const ok of ["jährlich im Wechsel", "mindestens einmal im Jahr", "mindestens einmal im Monat", "zertifizierte Notrufleitstelle", "anlassbezogen aktualisieren", "vollständig und aktuell"]) {
+  for (const bad of [/2[–-]4x\/Jahr/, /Zwischenprüfung \(jährlich\)/, /Die 8 Pflichten/, /mindestens einmal im (Monat|Jahr)/]) assert.doesNotMatch(w, bad, String(bad));
+  for (const ok of ["jährlich im Wechsel", "nach Nutzung, Bauart und Herstellervorgaben", "nach Art und Umfang der Verwendung", "zertifizierte Notrufleitstelle", "anlassbezogen aktualisieren", "vollständig und aktuell"]) {
     assert.ok(w.includes(ok), ok);
   }
 });
