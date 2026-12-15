@@ -46,24 +46,26 @@ function gscRows(body, opts) {
 
 
 // ── GA4-Simulation ──────────────────────────────────────────────────────────
+// GA4 liefert Pfade ohne abschließenden Slash (produktiv beobachtet), GSC mit Slash
 const GA4_PAGES = {
-  "/einzelleistungen/pruefbericht-check/": { cur: 40, prev: 30 },
+  "/einzelleistungen/pruefbericht-check": { cur: 40, prev: 30 },
   "/": { cur: 100, prev: 90 },
-  "/betreiberpflichten/": { cur: 20, prev: 0 },
+  "/betreiberpflichten": { cur: 20, prev: 0 },
 };
+const GA4P = (p) => (p === "/" ? "/" : p.replace(/\/$/, ""));
 // [landingPage, eventName, count]
 const GA4_EVENTS = [
-  ["/einzelleistungen/pruefbericht-check/", "page_view", 80], ["/einzelleistungen/pruefbericht-check/", "form_start", 5],
-  ["/einzelleistungen/pruefbericht-check/", "form_submit", 3], ["/einzelleistungen/pruefbericht-check/", "pruefbericht_cta_click", 6],
-  ["/einzelleistungen/pruefbericht-check/", "form_submit_kontakt", 2], ["/einzelleistungen/pruefbericht-check/", "form_upload_fehler", 1],
+  [GA4P("/einzelleistungen/pruefbericht-check/"), "page_view", 80], [GA4P("/einzelleistungen/pruefbericht-check/"), "form_start", 5],
+  [GA4P("/einzelleistungen/pruefbericht-check/"), "form_submit", 3], [GA4P("/einzelleistungen/pruefbericht-check/"), "pruefbericht_cta_click", 6],
+  [GA4P("/einzelleistungen/pruefbericht-check/"), "form_submit_kontakt", 2], [GA4P("/einzelleistungen/pruefbericht-check/"), "form_upload_fehler", 1],
   ["/", "form_submit_kontakt", 1], ["/", "smart_flap_lead_submit", 1], ["/", "neues_event", 2],
-  ["/betreiberpflichten/", "betreiberpflichten_cta_click", 4], ["/betreiberpflichten/", "form_submit_kontakt", 1],
+  [GA4P("/betreiberpflichten/"), "betreiberpflichten_cta_click", 4], [GA4P("/betreiberpflichten/"), "form_submit_kontakt", 1],
 ];
 // Erfolgreiche Anfragen: [landingPage, pagePath (Ort des Ereignisses), count]
 const GA4_SUCCESS = [
-  ["/einzelleistungen/pruefbericht-check/", "/einzelleistungen/pruefbericht-check/", 2],
+  [GA4P("/einzelleistungen/pruefbericht-check/"), "/einzelleistungen/pruefbericht-check/", 2],
   ["/", "/laufende-betreuung/smart-flap/", 1],
-  ["/betreiberpflichten/", "/einzelleistungen/angebotspruefung/", 1],
+  [GA4P("/betreiberpflichten/"), "/einzelleistungen/angebotspruefung/", 1],
 ];
 function ga4Response(body, opts) {
   const dims = (body.dimensions || []).map((d) => d.name);
@@ -79,7 +81,7 @@ function ga4Response(body, opts) {
     const rn = r.name || "date_range_0";
     if (dims.includes("customEvent:produkt")) {
       if (opts.ga4NoProdukt) return { code: 400, body: { error: { status: "INVALID_ARGUMENT", message: "Field customEvent:produkt is not a valid dimension." } } };
-      push(["/einzelleistungen/pruefbericht-check/", "pruefbericht-check"], [2 * factor(rn)], rn);
+      push([GA4P("/einzelleistungen/pruefbericht-check/"), "pruefbericht-check"], [2 * factor(rn)], rn);
       continue;
     }
     if (dims.join() === "date") {   // Datenbeginn
@@ -87,10 +89,16 @@ function ga4Response(body, opts) {
       push(["20261208"], [20], rn);
       continue;
     }
-    if (mets[0] && mets[0].startsWith("sessionKeyEventRate:")) {
+    if (mets.some((m) => m.startsWith("sessionKeyEventRate:"))) {
       if (opts.ga4NoKeyEvent) return { code: 400, body: { error: { status: "INVALID_ARGUMENT", message: "form_submit_kontakt is not a key event." } } };
-      if (dims.length === 0) push([], [rn === "prev" ? 0.015 : 0.02], rn);
-      else for (const p of Object.keys(GA4_PAGES)) push([p], [p === "/" ? 0.01 : 0.05], rn);
+      const rate = (v) => (opts.ga4CrZero ? 0 : v);
+      const tot = Object.keys(GA4_PAGES).reduce((a, p) => a + GA4_PAGES[p][rn === "prev" ? "prev" : "cur"], 0);
+      if (dims.length === 0) push([], [tot, rate(rn === "prev" ? 0.015 : 0.02)], rn);
+      else for (const p of Object.keys(GA4_PAGES)) {
+        const ses = GA4_PAGES[p][rn === "prev" ? "prev" : "cur"];
+        if (ses) push([p], [ses, rate(p === "/" ? 0.01 : 0.05)], rn);   // GA4 lässt Zeilen mit nur Nullen weg
+      }
+      if (dims.length && opts.slashVariant) push(["/betreiberpflichten/"], [5, rate(0.2)], rn);
       continue;
     }
     if (dims[0] === "date") {
@@ -109,18 +117,19 @@ function ga4Response(body, opts) {
       push([], mets.map((m) => (m === "sessions" ? tot : m === "totalUsers" ? tot - 10 : m === "newUsers" ? 50 : m === "engagedSessions" ? Math.round(tot / 2) : m === "userEngagementDuration" ? tot * 30 : 4 * factor(rn))), rn);
     } else if (dims.join() === "landingPage") {
       for (const p of Object.keys(GA4_PAGES)) push([p], mets.map((m) => (m === "sessions" ? sess(p) : m === "totalUsers" ? sess(p) - 1 : m === "newUsers" ? 5 : m === "engagedSessions" ? Math.round(sess(p) / 2) : m === "userEngagementDuration" ? sess(p) * 30 : 1)), rn);
+      if (opts.slashVariant) push(["/betreiberpflichten/"], mets.map((m) => (m === "sessions" ? 5 : m === "totalUsers" ? 5 : m === "newUsers" ? 5 : m === "engagedSessions" ? 5 : m === "userEngagementDuration" ? 50 : 0)), rn);
     } else if (dims.join() === "landingPage,eventName") {
-      for (const [p, e, c] of GA4_EVENTS) push([p, e], [c * factor(rn)], rn);
+      for (const [p, e, c] of GA4_EVENTS) push([GA4P(p), e], [c * factor(rn)], rn);
     } else if (dims.join() === "landingPage,pagePath") {
-      for (const [p, pp, c] of GA4_SUCCESS) push([p, pp], [c * factor(rn)], rn);
+      for (const [p, pp, c] of GA4_SUCCESS) push([GA4P(p), GA4P(pp)], [c * factor(rn)], rn);
     } else if (dims[1] === "sessionDefaultChannelGroup") {
       if (mets.includes("eventCount")) {
-        push(["/betreiberpflichten/", "Organic Search", "google", "organic"], [1], rn);
-        push(["/einzelleistungen/pruefbericht-check/", "Referral", "chatgpt.com", "referral"], [2], rn);
+        push([GA4P("/betreiberpflichten/"), "Organic Search", "google", "organic"], [1], rn);
+        push([GA4P("/einzelleistungen/pruefbericht-check/"), "Referral", "chatgpt.com", "referral"], [2], rn);
       } else {
-        push(["/betreiberpflichten/", "Organic Search", "google", "organic"], [15, 14, 9], rn);
-        push(["/betreiberpflichten/", "Organic Search", "bing", "organic"], [3, 3, 1], rn);
-        push(["/einzelleistungen/pruefbericht-check/", "Referral", "chatgpt.com", "referral"], [5, 5, 4], rn);
+        push([GA4P("/betreiberpflichten/"), "Organic Search", "google", "organic"], [15, 14, 9], rn);
+        push([GA4P("/betreiberpflichten/"), "Organic Search", "bing", "organic"], [3, 3, 1], rn);
+        push([GA4P("/einzelleistungen/pruefbericht-check/"), "Referral", "chatgpt.com", "referral"], [5, 5, 4], rn);
         push(["/", "Direct", "(direct)", "(none)"], [100, 90, 40], rn);
       }
     }
@@ -554,4 +563,79 @@ test("Sitzungs-Conversion-Rate: ohne Schlüsselereignis leer und im Status gemel
 test("Keine zusätzlichen Berechtigungen gegenüber der GA4-Fassung", () => {
   assert.equal(manifest.oauthScopes.length, 5);
   assert.doesNotMatch(code, /function do(Get|Post)\b|DriveApp\.|GmailApp\.|MailApp\./);
+});
+
+// ── Regression 15.12. 23:50: Pfad-Join GSC (/pfad/) ↔ GA4 (/pfad) ──────────
+test("Pfadnormalisierung: Slash, Startseite, Host, Query, index.html, Dateien", () => {
+  const env = makeEnv();
+  const n = env.ctx.pagePath_;
+  assert.equal(n("/betreiberpflichten"), "/betreiberpflichten/");
+  assert.equal(n("/betreiberpflichten/"), "/betreiberpflichten/");
+  assert.equal(n("/"), "/");
+  assert.equal(n(""), "(nicht gesetzt)");
+  assert.equal(n("(not set)"), "(nicht gesetzt)");
+  assert.equal(n("https://elevoniq.de"), "/");
+  assert.equal(n("https://www.elevoniq.de/einzelleistungen/frequenzumrichter?utm_source=x#top"), "/einzelleistungen/frequenzumrichter/");
+  assert.equal(n("/wissen/index.html"), "/wissen/");
+  assert.equal(n("//einzelleistungen//angebotspruefung"), "/einzelleistungen/angebotspruefung/");
+  assert.equal(n("/downloads/checkliste.pdf"), "/downloads/checkliste.pdf");
+  assert.equal(n("einzelleistungen/pruefbericht-check"), "/einzelleistungen/pruefbericht-check/");
+});
+
+test("SEO_GA4_Seiten verbindet GSC- und GA4-Pfade trotz unterschiedlichem Slash", () => {
+  latestIdx = 2;
+  const env = makeEnv();
+  env.ctx.aktualisieren();
+  const combo = rowsOf(env, "SEO_GA4_Seiten").filter((r) => r[0] === "28 Tage");
+  const c = (row, name) => row[col(env, "SEO_GA4_Seiten", name)];
+  const bp = combo.find((r) => r[3] === "/betreiberpflichten/");
+  assert.equal(c(bp, "GSC Impressionen"), 2250);
+  assert.equal(c(bp, "GA4 Sitzungen gesamt"), 20);           // vorher 0 wegen fehlendem Slash
+  assert.equal(c(bp, "GA4 Sitzungen organisch Google"), 15);
+  const pb = combo.find((r) => r[3] === "/einzelleistungen/pruefbericht-check/");
+  assert.equal(c(pb, "GA4 Sitzungen gesamt"), 40);
+  assert.ok(!combo.some((r) => r[3] === "/betreiberpflichten" || r[3] === "/einzelleistungen/pruefbericht-check"), "keine Dubletten ohne Slash");
+  const home = combo.find((r) => r[3] === "/");
+  assert.equal(c(home, "GA4 Sitzungen gesamt"), 100);
+});
+
+test("Gleiche Normalisierung in GA4_Seiten, Kanälen, Ereignissen, Upload-Zuordnung und Verlauf", () => {
+  latestIdx = 2;
+  const env = makeEnv({ slashVariant: true });
+  env.ctx.aktualisieren();
+  const pages = rowsOf(env, "GA4_Seiten").filter((r) => r[0] === "28 Tage");
+  const bp = pages.filter((r) => String(r[3]).startsWith("/betreiberpflichten"));
+  assert.equal(bp.length, 1, "Varianten /betreiberpflichten und /betreiberpflichten/ zusammengefasst");
+  assert.equal(bp[0][3], "/betreiberpflichten/");
+  assert.equal(bp[0][col(env, "GA4_Seiten", "Sitzungen")], 25);
+  // Sitzungs-CR nach Sitzungen gewichtet: (20 × 5 % + 5 × 20 %) / 25 = 8 %
+  assert.equal(bp[0][col(env, "GA4_Seiten", "Sitzungs-Conversion-Rate (GA4)")], 0.08);
+  const g = pages.find((r) => r[3] === "Gesamt (alle Landingpages)");
+  assert.equal(g[col(env, "GA4_Seiten", "Dokumentenuploads (vorläufige Zuordnung)")], 3);  // Upload-Pfade ohne Slash erkannt
+  for (const sheet of ["GA4_Kanaele", "GA4_Ereignisse"]) {
+    const lp = rowsOf(env, sheet).slice(1).map((r) => r[3]);
+    assert.ok(lp.every((p) => p === "/" || p === "(nicht gesetzt)" || p.endsWith("/")), sheet);
+  }
+  const hist = rowsOf(env, "GA4_Verlauf_taeglich").slice(1).map((r) => r[1]);
+  assert.ok(hist.every((p) => p.endsWith("/")));
+});
+
+test("Sitzungs-Conversion-Rate 0 % bei 0 Anfragen statt leer", () => {
+  latestIdx = 2;
+  const env = makeEnv({ ga4CrZero: true });
+  env.ctx.aktualisieren();
+  const pages = rowsOf(env, "GA4_Seiten").filter((r) => r[0] === "7 Tage");
+  const cr = col(env, "GA4_Seiten", "Sitzungs-Conversion-Rate (GA4)");
+  assert.equal(pages.find((r) => r[3] === "Gesamt (alle Landingpages)")[cr], 0);
+  assert.equal(pages.find((r) => r[3] === "/")[cr], 0);
+  assert.match(ga4StatusOf(env)["Sitzungs-Conversion-Rate"], /^verfügbar/);
+});
+
+test("Search Console: Zeitraum vor dem ersten Datentag wird als unvollständig gemeldet", () => {
+  latestIdx = 2;
+  const env = makeEnv({ gscStart: "2026-10-05" });
+  env.ctx.aktualisieren();
+  assert.equal(statusOf(env)["Daten vorhanden ab"], "2026-10-05");
+  assert.match(statusOf(env)["Unvollständige Zeiträume"], /^90 Tage/);
+  assert.match(statusOf(env)["Ohne Vorzeitraum-Vergleich"], /^90 Tage/);
 });

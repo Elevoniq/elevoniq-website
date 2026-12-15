@@ -117,7 +117,7 @@ function aktualisierenSearchConsole() {
     const pageRows = [];
     const queryRows = [];
     const overviewRows = [];
-    const ohneVergleich = [];
+    const ohneVergleich = [], unvollstaendig = [];
     let apiRows = 0;
 
     CONFIG.PERIODS.forEach((days) => {
@@ -126,6 +126,7 @@ function aktualisierenSearchConsole() {
       // Vorzeitraum beginnt vor dem ersten Datentag: kein Vergleich (leer statt 0)
       const prevMissing = range.previous.start < dataStart;
       if (prevMissing) ohneVergleich.push(label);
+      if (range.current.start < dataStart) unvollstaendig.push(label);
       const curTotal = query_([], range.current);
       const prevTotal = query_([], range.previous);
       const curPages = query_(['page'], range.current);
@@ -152,7 +153,7 @@ function aktualisierenSearchConsole() {
 
     const pages = new Set(pageRows.map((r) => r[3])).size;
     const info = { ok: true, started: started, lastSuccess: started, latest: latest, apiRows: apiRows, pages: pages,
-      historyAdded: history.added, message: 'OK', dataStart: dataStart, ohneVergleich: ohneVergleich };
+      historyAdded: history.added, message: 'OK', dataStart: dataStart, ohneVergleich: ohneVergleich, unvollstaendig: unvollstaendig };
     writeStatus_(ss, info);
     appendLog_(ss, info);
   } catch (e) {
@@ -388,6 +389,7 @@ function writeStatus_(ss, s) {
     ['API-Zeilen gesamt', s.apiRows != null ? s.apiRows : '–'],
     ['Daten vorhanden ab', s.dataStart || '–'],
     ['Ohne Vorzeitraum-Vergleich', s.ohneVergleich ? (s.ohneVergleich.length ? s.ohneVergleich.join(', ') + ' (Vorzeitraum liegt vor dem ersten Datentag; Werte leer statt 0)' : 'keine') : '–'],
+    ['Unvollständige Zeiträume', s.unvollstaendig ? (s.unvollstaendig.length ? s.unvollstaendig.join(', ') + ' (beginnen vor dem ersten Datentag; enthalten weniger Tage als angegeben)' : 'keine') : '–'],
     ['Meldung', s.message],
     ['Hinweis', 'Endgültige Search-Console-Daten (meist 2–3 Tage Verzögerung). Sehr seltene Suchanfragen gibt Google aus Datenschutzgründen nicht aus; sie stehen in der Übersicht als „Nicht zuordenbar (anonymisiert)“.'],
   ];
@@ -645,11 +647,23 @@ function eventFilter_(names) {
     : { filter: { fieldName: 'eventName', inListFilter: { values: names } } };
 }
 function emptyStats_() {
-  return { sessions: 0, users: 0, newUsers: 0, engaged: 0, duration: 0, keyEvents: 0, cta: 0, kontakt: 0, upload: 0, weitere: 0, fehler: 0, sessionCr: null };
+  return { sessions: 0, users: 0, newUsers: 0, engaged: 0, duration: 0, keyEvents: 0, cta: 0, kontakt: 0, upload: 0, weitere: 0, fehler: 0, crNum: 0, crDen: 0 };
 }
+/**
+ * Einheitliche Pfadnormalisierung für Search Console und GA4 (Join-Schlüssel):
+ * ohne Host, Query und Fragment; führender Slash; doppelte Slashes zusammengefasst;
+ * /index.html → Verzeichnis; abschließender Slash, außer bei Dateien (z. B. .pdf);
+ * Startseite = "/". GA4 liefert /betreiberpflichten, GSC /betreiberpflichten/ → beide /betreiberpflichten/.
+ */
 function pagePath_(v) {
-  if (!v || v === '(not set)') return '(nicht gesetzt)';
-  return String(v).split('?')[0].split('#')[0].slice(0, 200);
+  if (v == null || v === '' || v === '(not set)') return '(nicht gesetzt)';
+  let p = String(v).trim().split('#')[0].split('?')[0];
+  p = p.replace(/^https?:\/\/[^\/]*/i, '');
+  if (p.charAt(0) !== '/') p = '/' + p;
+  p = p.replace(/\/{2,}/g, '/').replace(/\/index\.html?$/i, '/');
+  const last = p.slice(p.lastIndexOf('/') + 1);
+  if (last && !/\.[a-z0-9]{1,5}$/i.test(last)) p += '/';
+  return p.slice(0, 200);
 }
 function noteMeta_(notes, r) { if (r.thresholding) notes.thresholding = true; if (r.otherRow) notes.otherRow = true; }
 
@@ -674,12 +688,16 @@ function ga4Period_(range, notes, prevMissing) {
   r.rows.forEach((x) => addBase(page(pagePath_(x.d.landingPage))[key(x)], x.m));
 
   // 2b) Sitzungs-Conversion-Rate: Anteil der Sitzungen mit form_submit_kontakt (nur wenn GA4 es als Schlüsselereignis führt)
-  const crMetric = [{ name: 'sessionKeyEventRate:' + GA4.SUCCESS_EVENT }];
+  // Mit „sessions“ abgefragt: GA4 lässt Zeilen weg, deren Kennzahlen alle 0 sind – sonst fehlte eine Rate von 0.
+  // Mehrere GA4-Pfade, die auf denselben normalisierten Pfad fallen, werden nach Sitzungen gewichtet.
+  const crName = 'sessionKeyEventRate:' + GA4.SUCCESS_EVENT;
+  const crMetrics = [{ name: 'sessions' }, { name: crName }];
+  const addCr = (st, m) => { st.crNum += (m[crName] || 0) * (m.sessions || 0); st.crDen += m.sessions || 0; };
   try {
-    r = ga4Report_({ dateRanges: dateRanges, metrics: crMetric });
-    r.rows.forEach((x) => { total[key(x)].sessionCr = x.m[crMetric[0].name]; });
-    r = ga4Report_({ dateRanges: dateRanges, dimensions: [{ name: 'landingPage' }], metrics: crMetric });
-    r.rows.forEach((x) => { page(pagePath_(x.d.landingPage))[key(x)].sessionCr = x.m[crMetric[0].name]; });
+    r = ga4Report_({ dateRanges: dateRanges, metrics: crMetrics });
+    r.rows.forEach((x) => addCr(total[key(x)], x.m));
+    r = ga4Report_({ dateRanges: dateRanges, dimensions: [{ name: 'landingPage' }], metrics: crMetrics });
+    r.rows.forEach((x) => addCr(page(pagePath_(x.d.landingPage))[key(x)], x.m));
     if (notes.sessionCr === null) notes.sessionCr = true;
   } catch (e) {
     notes.sessionCr = false;
@@ -707,7 +725,7 @@ function ga4Period_(range, notes, prevMissing) {
   noteMeta_(notes, r);
   r.rows.forEach((x) => {
     const p = pagePath_(x.d.landingPage), k = key(x), c = x.m.eventCount;
-    const field = GA4.UPLOAD_PATHS.indexOf(pagePath_(x.d.pagePath)) !== -1 ? 'upload' : 'kontakt';
+    const field = GA4.UPLOAD_PATHS.map(pagePath_).indexOf(pagePath_(x.d.pagePath)) !== -1 ? 'upload' : 'kontakt';
     page(p)[k][field] += c; total[k][field] += c;
   });
 
@@ -783,7 +801,7 @@ function ga4Derived_(s) {
     avgEngagement: s.sessions ? round_(s.duration / s.sessions, 1) : 0,
     cta: s.cta, kontakt: s.kontakt, upload: s.upload, weitere: s.weitere, anfragen: anfragen,
     anfragenJeSitzung: s.sessions ? round_(anfragen / s.sessions, 4) : 0,
-    sessionCr: s.sessionCr == null ? '' : round_(s.sessionCr, 4), fehler: s.fehler, keyEvents: s.keyEvents };
+    sessionCr: s.crDen ? round_(s.crNum / s.crDen, 4) : '', fehler: s.fehler, keyEvents: s.keyEvents };
 }
 function ga4MetricHead_() {
   const h = [];
@@ -812,7 +830,7 @@ function readGscPages_(ss) {
     const label = r[0], url = String(r[3] || '');
     const m = url.match(/^https?:\/\/([^\/]+)(\/[^?#]*)?/i);
     if (!m) return;
-    const host = m[1].toLowerCase(), path = m[2] || '/';
+    const host = m[1].toLowerCase(), path = pagePath_(m[2] || '/');
     const k = (host === 'elevoniq.de' || host === 'www.elevoniq.de') ? path : host + path;
     const clicks = Number(r[4]) || 0, impr = Number(r[5]) || 0, pos = r[7] === '' ? null : Number(r[7]);
     out[label] = out[label] || {};

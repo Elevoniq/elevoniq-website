@@ -6,7 +6,7 @@ Ein privates Google Sheet, das täglich gegen 6 Uhr Search-Console- und GA4-Date
 |---|---|
 | `Code.gs` | Vollständiges Apps Script (Search Console + GA4) |
 | `appsscript.json` | Manifest mit den fünf Lese-Berechtigungen |
-| `../../../tests/seo-master-sheet.test.mjs` | Lokale Tests mit nachgebildeten Apps-Script-Diensten und simulierten API-Antworten (`npm test`) |
+| `../../../tests/seo-master-sheet.test.mjs` | 29 lokale Tests mit nachgebildeten Apps-Script-Diensten und simulierten API-Antworten (`npm test`) |
 
 Die Dateien hier sind die Referenzfassung. Im Apps-Script-Editor wird `Code.gs` vollständig ersetzt; Änderungen zuerst hier vornehmen und testen.
 
@@ -36,6 +36,7 @@ Die Dateien hier sind die Referenzfassung. Im Apps-Script-Editor wird `Code.gs` 
 - **Kontaktanfrage / Dokumentenupload (vorläufige Zuordnung):** nach dem Seitenpfad, auf dem das Ereignis ausgelöst wurde. Upload-Seiten: `/einzelleistungen/pruefbericht-check/`, `/einzelleistungen/frequenzumrichter/`, `/einzelleistungen/angebotspruefung/`. Vorläufig, bis die Produkt-Dimension bzw. eine gemeinsame Anfrage-ID genutzt wird.
 - **Nicht gezählt:** CTA-Klicks, `form_start`/`form_submit` (automatische Formularversuche), Interaktionsschritte, `form_upload_fehler`, `smart_flap_lead_submit` (Teilmenge von `form_submit_kontakt`).
 - **Anfrage-Ereignisse je Sitzung** = Anfragen / Sitzungen (zählt Ereignisse). **Sitzungs-Conversion-Rate (GA4)** = `sessionKeyEventRate:form_submit_kontakt`, also der Anteil der Sitzungen mit mindestens einer Anfrage; leer, wenn GA4 das Ereignis nicht als Schlüsselereignis führt.
+- **Seitenpfade** werden für beide Quellen gleich normalisiert (`pagePath_`): `/betreiberpflichten` und `/betreiberpflichten/` sind dieselbe Seite; Startseite `/`.
 - **Organisch Google** = Kanal „Organic Search“ und Quelle `google`. Nur diese Werte sind direkt mit Search-Console-Klicks vergleichbar; „alle Suchmaschinen“ enthält zusätzlich Bing usw.
 - **Fehlende Historie:** Liegt ein Vorzeitraum vor dem ersten Datentag (Search Console bzw. GA4), bleiben Vorzeitraum und Δ leer, nicht 0. Zeiträume, die selbst vor dem ersten GA4-Datentag beginnen, sind im Status und in `SEO_GA4_Seiten` („GA4-Datenbasis“) als unvollständig markiert.
 - Die GA4-Zeitfenster enden am letzten Search-Console-Datentag, damit beide Quellen dieselben Tage abdecken. GA4 zählt nur Besuche mit Analytics-Einwilligung.
@@ -49,6 +50,17 @@ Die Dateien hier sind die Referenzfassung. Im Apps-Script-Editor wird `Code.gs` 
 Search Console und GA4 laufen nacheinander und unabhängig: ein Fehler im einen Teil lässt den anderen weiterlaufen; fehlgeschlagene Läufe meldet Google per E-Mail.
 
 ## Änderungsprotokoll
+
+### 16.12.2026 – Abnahme des ersten produktiven Laufs (15.12.2026, 23:50)
+
+Erster produktiver Abruf von Search Console und GA4 erfolgreich (GA4: 34 Sitzungen, 23 Nutzer, 22 neue Nutzer, 4 CTA-Interaktionen; beide Statusblätter OK; 46 Spalten). Korrekturen aus der Abnahme:
+
+1. **Pfadnormalisierung (Join-Fehler):** GA4 liefert Landingpages ohne abschließenden Slash (`/betreiberpflichten`), die Search Console mit (`/betreiberpflichten/`). `SEO_GA4_Seiten` zeigte deshalb vorhandene GA4-Sitzungen als 0. Neu normalisiert `pagePath_()` beide Quellen gleich: ohne Host, Query und Fragment; führender Slash; doppelte Slashes zusammengefasst; `/index.html` → Verzeichnis; abschließender Slash außer bei Dateien; Startseite `/`.
+2. **Gleiche Normalisierung überall:** GA4_Seiten, Kanäle, Ereignisse, Produkt-Zeilen, Upload-Zuordnung (`UPLOAD_PATHS`), GA4-Verlauf und GSC-Seite im Kombinationsblatt nutzen dieselbe Funktion. GA4-Varianten mit und ohne Slash werden zusammengefasst.
+3. **Regressionstests:** Normalisierungsfälle, Join GSC↔GA4, gleiche Pfade in allen GA4-Blättern, Zusammenfassen von Varianten; insgesamt 29 Tests (die neuen schlagen mit der Vorfassung fehl).
+4. **Sitzungs-Conversion-Rate leer bei 0 Anfragen:** Die GA4 Data API lässt Zeilen weg, deren Kennzahlen alle 0 sind. Mit nur `sessionKeyEventRate:form_submit_kontakt` kam bei 0 Anfragen keine Zeile zurück, die Spalte blieb leer. Jetzt wird `sessions` mit abgefragt; die Rate erscheint als 0 % und wird bei zusammengefassten Pfadvarianten nach Sitzungen gewichtet.
+5. **GSC-Datenbeginn 05.10.2026:** geprüft, kein Fehler. Der Tagesverlauf wurde beim ersten Lauf ab 17.06.2026 angefordert; die Search Console lieferte lückenlos Daten ab 05.10.2026 (70 Tage, 1.531 Zeilen). „2026-09-15“ war nur der Beginn des 90-Tage-Fensters, keine Datenangabe. Der 90-Tage-Zeitraum enthält damit nur 70 Tage mit Daten; das Status-Blatt meldet dies jetzt zusätzlich unter „Unvollständige Zeiträume“.
+6. Keine Architekturänderung, keine neuen Berechtigungen, `appsscript.json` unverändert.
 
 ### 15.12.2026 – Korrekturen vor der GA4-Installation (Prüfung durch ChatGPT)
 
