@@ -129,7 +129,9 @@ test("FREQ-001: Nachhaltigkeitsbonus 250 bis 500 € je Gerät oben auf der Seit
   assert.match(main, /<div class="kpi-value">250–500 &euro;<\/div>\s*<div class="kpi-label">Nachhaltigkeitsbonus je Gerät<\/div>/);
   const sec = main.slice(main.indexOf('id="nachhaltigkeit"'), main.indexOf("<!-- PREISBLOCK -->"));
   assert.match(sec, /250 bis 500 € \(netto\) je eingesetztem generalüberholtem Frequenzumrichter/);
-  assert.match(sec, /Verwaltung, die uns empfiehlt/);
+  assert.match(sec, /<strong>Empfänger:<\/strong> zum Beispiel der Auftraggeber, die Verwaltung oder die Eigentümer<\/li>/);
+  // 17.12.2026, 21:42 (Ludwig): empfehlende Verwaltung nicht als Empfänger nennen
+  assert.doesNotMatch(main, /empfiehlt|empfehlende Verwaltung/);
   assert.match(sec, /als Zahlung oder verrechnet mit der zugehörigen Rechnung/);
   assert.match(sec, /Höhe und Empfänger legen wir im Einzelfall fest/);
   // Geltungsbereich des Nachweises ehrlich benannt, kein TÜV

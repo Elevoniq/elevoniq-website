@@ -33,7 +33,7 @@ Ein TÜV-Süd-Zertifikat liegt weder im Repository noch in Outlook, SharePoint o
 | Welches Zertifikat? | **Nur der ElevonIQ-Nachhaltigkeitsnachweis (ENW).** Keine TÜV-Aussage. |
 | Bonushöhe | **250 bis 500 €** (statt pauschal 250 €) |
 | Bezugsgröße | **pro Gerät** |
-| Empfänger | offen, im Einzelfall: Verwaltung, Eigentümer oder andere Kunden, auch eine Verwaltung, die ElevonIQ empfiehlt |
+| Empfänger | offen, im Einzelfall: Verwaltung, Eigentümer oder andere Kunden. Auf der Seite wird eine empfehlende Verwaltung nicht als Empfänger genannt (Ludwig, 17.12.2026, 21:42) |
 | Auszahlung | an den Empfänger übermittelt oder mit der Rechnung verrechnet |
 
 Nicht wiederhergestellt, weil nicht Teil des Auftrags und weiterhin ohne Nachweis: „TÜV Süd-zertifizierter Prozess“, „2 Jahre Garantie“, „In 1 Woche“, „bis zu 50 % günstiger“, Kundenstimme.
@@ -73,7 +73,7 @@ offers (Bonus als konkreter Zusatz mit klaren Bedingungen, keine künstliche Ver
 
 ## 5. Offene Punkte
 
-1. **Bonus an empfehlende Verwaltungen:** rechtlich und steuerlich prüfen lassen, insbesondere Offenlegung gegenüber der Eigentümergemeinschaft, wenn eine Verwaltung für eine Empfehlung an ihre WEG einen Bonus erhält. Bis dahin steht die Möglichkeit nur allgemein auf der Seite.
+1. **Bonus an empfehlende Verwaltungen:** nicht auf der Seite genannt (Ludwig, 17.12.2026). Falls intern genutzt: rechtlich und steuerlich prüfen lassen, insbesondere die Offenlegung gegenüber der Eigentümergemeinschaft.
 2. AGB: Nachhaltigkeitsbonus aufnehmen (siehe `frequenzumrichter.md`, Abschnitt 7).
 3. HUB-Ablage des Nachweises (Sha) und Salesforce-Felder (Megan).
 
