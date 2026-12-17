@@ -109,7 +109,8 @@ async function session(key, { api, viewport } = {}) {
   const cfg = FORMS[key];
   const context = await browser.newContext({ serviceWorkers: "block", reducedMotion: "reduce", viewport: viewport || { width: 1280, height: 900 } });
   const local = new URL(baseUrl).host;
-  const s = { uploads: [], cfg };
+  const s = { uploads: [], keys: [], cfg };
+  const queue = Array.isArray(api) ? api.slice() : null;
   await context.addInitScript(MIRROR);
   await context.addInitScript(() => {
     try { localStorage.setItem("elevoniq_consent", "all"); } catch {}
@@ -118,8 +119,9 @@ async function session(key, { api, viewport } = {}) {
     const u = new URL(route.request().url());
     if (u.host === local && u.pathname === "/api/upload") {
       s.uploads.push(route.request().postDataBuffer()?.toString("latin1") || "");
+      s.keys.push(route.request().headers()["idempotency-key"] || "");
       if (api === "abort") return route.abort("failed");
-      const r = api || { status: 201, body: { ok: true } };
+      const r = (queue ? queue.shift() : api) || { status: 201, body: { ok: true } };
       return route.fulfill({ status: r.status, contentType: "application/json", headers: r.headers || {}, body: JSON.stringify(r.body) });
     }
     if (u.host === local || u.protocol === "data:") return route.continue();
@@ -199,6 +201,59 @@ for (const key of Object.keys(FORMS)) {
     assert.equal(await s.page.locator("#danke-steps").isVisible(), true);
     const cards = await s.page.locator(".danke-card-link").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
     assert.ok(!cards.some((h) => h.includes(label)), "keine Empfehlung der gerade genutzten Leistung");
+    await s.context.close();
+  });
+
+  test(`${label}: E-Mail-Bestätigung ausstehend → Danke-Seite fordert zur Bestätigung auf, Idempotency-Key gesendet`, async () => {
+    const s = await session(key, { api: { status: 200, body: { ok: true, pendingVerification: true } } });
+    await s.cfg.fill(s.page);
+    await s.page.setInputFiles(s.cfg.file, [pdfFile("bericht.pdf")]);
+    await s.submit();
+    await s.page.waitForURL(new RegExp(`/danke/\\?produkt=${label}&bestaetigung=1$`), { timeout: 10000 });
+    assert.match(s.keys[0], /^[0-9a-f-]{32,36}$/);
+    await s.page.waitForTimeout(100);
+    assert.equal(await s.page.textContent("#danke-title"), "Fast geschafft.");
+    assert.match(await s.page.textContent("#danke-subline"), /Bitte bestätigen Sie jetzt noch Ihre E-Mail-Adresse/);
+    const first = await s.page.locator("#danke-steps li").first().textContent();
+    assert.match(first, /Bestätigungslink[\s\S]*Erst nach Ihrer Bestätigung/);
+    assert.doesNotMatch(await s.page.textContent("#danke-steps"), /Eingangsbestätigung/);
+    const ev = await s.events();
+    assert.equal(ev.filter((e) => e.name === "form_submit_kontakt").length, 1);
+    await s.context.close();
+  });
+
+  test(`${label}: Teilfehler → Hinweis, Wiederholung mit demselben Idempotency-Key, nach Änderung neuer Key`, async () => {
+    const s = await session(key, { api: [
+      { status: 502, body: { error: "Ein Teil der Dateien konnte nicht gespeichert werden.", code: "UPLOAD_PARTIAL" } },
+      { status: 502, body: { error: "Ein Teil der Dateien konnte nicht gespeichert werden.", code: "UPLOAD_PARTIAL" } },
+      { status: 201, body: { ok: true, pendingVerification: false } },
+    ] });
+    await s.cfg.fill(s.page);
+    await s.page.setInputFiles(s.cfg.file, [pdfFile("bericht.pdf")]);
+    await s.submit();
+    await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
+    assert.match(await s.page.textContent(s.cfg.summary), /Teil Ihrer Dateien[\s\S]*unverändert erneut/);
+    await s.submit();
+    await s.page.waitForFunction(() => true);
+    await s.page.waitForTimeout(400);
+    assert.equal(s.keys.length, 2);
+    assert.equal(s.keys[0], s.keys[1], "Wiederholung nutzt denselben Schlüssel");
+    await s.page.fill('input[name="sf_email"]', "test2@example.com");
+    await s.submit();
+    await s.page.waitForURL(new RegExp(`/danke/\\?produkt=${label}$`), { timeout: 10000 });
+    assert.notEqual(s.keys[2], s.keys[1], "geänderte Anfrage bekommt neuen Schlüssel");
+    await s.context.close();
+  });
+
+  test(`${label}: Virenfund wird verständlich erklärt, keine Conversion`, async () => {
+    const s = await session(key, { api: { status: 422, body: { error: "x", code: "UPLOAD_INFECTED" } } });
+    await s.cfg.fill(s.page);
+    await s.page.setInputFiles(s.cfg.file, [pdfFile("bericht.pdf")]);
+    await s.submit();
+    await s.page.waitForSelector(s.cfg.summary, { state: "visible" });
+    assert.match(await s.page.textContent(s.cfg.summary), /Schadsoftware[\s\S]*nicht erneut/);
+    const ev = await s.events();
+    assert.equal(ev.filter((e) => e.name === "form_submit_kontakt").length, 0);
     await s.context.close();
   });
 

@@ -89,9 +89,9 @@ test("Formular: Bestellfunktion erhalten, aber per Schalter aus; ohne sie nur E-
 test("Tracking: Conversion nur nach 2xx, mit produkt=frequenzumrichter, ohne personenbezogene Daten", () => {
   const script = html.slice(html.indexOf("function fuTrack"), html.indexOf("</script>", html.indexOf("function fuTrack")));
   // Erfolg nur ueber onSuccess, das upload-form.js ausschliesslich nach HTTP 2xx aufruft
-  assert.match(script, /onSuccess: function \(\) \{[\s\S]*fuTrack\('form_submit_kontakt', \{ produkt: 'frequenzumrichter' \}/);
-  assert.match(read("assets/js/upload-form.js"), /if \(r\.ok\) \{ if \(typeof opts\.onSuccess === 'function'\) opts\.onSuccess\(\); return; \}/);
-  assert.match(script, /'\/danke\/\?produkt=frequenzumrichter'/);
+  assert.match(script, /onSuccess: function \(result\) \{[\s\S]*fuTrack\('form_submit_kontakt', \{ produkt: 'frequenzumrichter' \}/);
+  assert.match(read("assets/js/upload-form.js"), /if \(r\.ok\) \{[\s\S]{0,400}?opts\.onSuccess\(result\);/);
+  assert.match(script, /window\.EIQUpload\.thanksUrl\('frequenzumrichter', result\)/);
   assert.equal((script.match(/fuTrack\('/g) || []).length, 1, "nur ein Ereignis");
   assert.doesNotMatch(script, /fuTrack\('[^)]*(email|name|files|typennummer|hersteller)/);
   assert.match(script, /hasAnalytics\(\)/);

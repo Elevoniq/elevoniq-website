@@ -201,7 +201,7 @@
       <path d="M20 36.5L30.5 47L52 26" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
 
-    <h1>Vielen Dank.</h1>
+    <h1 id="danke-title">Vielen Dank.</h1>
     <p class="danke-subline" id="danke-subline">
       Wir haben Ihre Anfrage erhalten und melden uns innerhalb von 24 Stunden.
       Schauen Sie sich in der Zwischenzeit unsere Ressourcen an.
@@ -247,16 +247,26 @@
         'betreiberpflichten': ['/betreiberpflichten/', 'Pflichten & Recht', 'Betreiberpflichten'],
         'wissen': ['/wissen/', 'Ratgeber', 'Wissen']
       };
+      // E-Mail-Bestaetigung vor der Verarbeitung (Backend-Handoff 17.12.2026): Das Backend meldet
+      // pending_verification; die Verarbeitung startet erst, wenn der Link in der E-Mail geoeffnet wurde.
+      // Link ist 24 Stunden gueltig; unbestaetigte Uploads loescht das Backend (upload-security-remediation).
+      var CONFIRM_STEP = 'E-Mail-Adresse bestätigen: Sie erhalten in Kürze eine E-Mail mit einem Bestätigungslink. Er ist 24 Stunden gültig. Erst nach Ihrer Bestätigung bearbeiten wir Ihre Unterlagen; ohne Bestätigung werden sie gelöscht. Bitte prüfen Sie auch den Spam-Ordner.';
       var params = new URLSearchParams(window.location.search);
       var p = params.get('produkt');
+      var confirm = params.get('bestaetigung') === '1';
       var sub = document.getElementById('danke-subline');
       if (p && CUSTOM[p]) {
         var c = CUSTOM[p];
-        if (sub) sub.textContent = c.text;
+        var steps = confirm ? [CONFIRM_STEP].concat(c.steps.slice(1)) : c.steps;
+        if (sub) sub.textContent = confirm ? c.text + ' Bitte bestätigen Sie jetzt noch Ihre E-Mail-Adresse.' : c.text;
+        if (confirm) {
+          var title = document.getElementById('danke-title');
+          if (title) title.textContent = 'Fast geschafft.';
+        }
         var box = document.getElementById('danke-steps');
         var list = box && box.querySelector('ol');
         if (list) {
-          c.steps.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+          steps.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
           box.hidden = false;
         }
         var hub = document.getElementById('danke-hub');

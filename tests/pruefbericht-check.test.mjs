@@ -99,9 +99,9 @@ test("FAQ-Schema entspricht genau den sichtbaren Fragen", () => {
 });
 
 test("Tracking: Conversion nur nach erfolgreicher Antwort, mit produkt=pruefbericht-check, ohne PII", () => {
-  assert.match(html, /onSuccess:function\(\)\{[\s\S]{0,200}pbTrack\('form_submit_kontakt',\{produkt:'pruefbericht-check'\}/);
-  assert.match(read("assets/js/upload-form.js"), /if \(r\.ok\) \{ if \(typeof opts\.onSuccess === 'function'\) opts\.onSuccess\(\); return; \}/);
-  assert.match(html, /window\.location\.href='\/danke\/\?produkt=pruefbericht-check'/);
+  assert.match(html, /onSuccess:function\(result\)\{[\s\S]{0,200}pbTrack\('form_submit_kontakt',\{produkt:'pruefbericht-check'\}/);
+  assert.match(read("assets/js/upload-form.js"), /if \(r\.ok\) \{[\s\S]{0,400}?opts\.onSuccess\(result\);/);
+  assert.match(html, /window\.location\.href=window\.EIQUpload\.thanksUrl\('pruefbericht-check',result\)/);
   assert.match(html, /pbTrack\('pruefbericht_cta_click',\{cta_position:el\.getAttribute\('data-pb-cta'\)\}\)/);
   assert.match(html, /pbTrack\('pruefbericht_upload_start',\{\}\)/);
   assert.match(html, /hasAnalytics\(\)/);

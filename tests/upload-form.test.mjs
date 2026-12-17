@@ -158,3 +158,23 @@ test("Alle Upload-Seiten nutzen die gemeinsame Fehlerbehandlung", () => {
     assert.doesNotMatch(errorBox, /support@elevoniq\.de/, page);
   }
 });
+
+// ── Backend-Handoff 17.12.2026 ──────────────────────────────────────────────
+test("Handoff: Danke-Ziel mit Bestätigungshinweis nur bei pendingVerification", () => {
+  assert.equal(U.thanksUrl("pruefbericht-check", { pendingVerification: true }), "/danke/?produkt=pruefbericht-check&bestaetigung=1");
+  assert.equal(U.thanksUrl("angebotspruefung", { pendingVerification: false }), "/danke/?produkt=angebotspruefung");
+  assert.equal(U.thanksUrl("frequenzumrichter"), "/danke/?produkt=frequenzumrichter");
+});
+
+test("Handoff: Idempotency-Key wird gesendet, bei Formularänderung, Erfolg und Konflikt erneuert", () => {
+  assert.match(source, /headers: \{ 'Idempotency-Key': submissionKey\(form\) \}/);
+  assert.match(source, /form\.addEventListener\('input', reset\)/);
+  assert.match(source, /form\.addEventListener\('change', reset\)/);
+  assert.match(source, /if \(code === 'IDEMPOTENCY_CONFLICT'\) endSubmission\(form\)/);
+  assert.match(source, /endSubmission\(form\);\s*var result =/);
+});
+
+test("Handoff: Wartezeit auch bei Sperre und Virenprüfung", () => {
+  for (const code of ["RATE_LIMIT", "UPLOAD_BLOCKED", "VIRUS_SCAN_UNAVAILABLE"]) assert.match(source, new RegExp(`'${code}'`));
+  assert.match(source, /WAIT_CODES\.indexOf\(code\) !== -1/);
+});

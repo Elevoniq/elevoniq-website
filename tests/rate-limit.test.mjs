@@ -300,7 +300,7 @@ test("Backend-429: Retry-After des Backends wird bereinigt weitergegeben", async
     const res = await handler(request());
     assert.equal(res.status, 429);
     assert.equal(res.headers.get("Retry-After"), "42");
-    assert.equal((await res.json()).code, "RATE_LIMIT_SHORT");
+    assert.equal((await res.json()).code, "RATE_LIMIT");
   }, { upstream: () => new Response(JSON.stringify({ errorCode: "UPLOAD_RATE_LIMIT_EXCEEDED", status: 429 }), { status: 429, headers: { "Retry-After": "42" } }) });
   await withEnv(async () => {
     const res = await handler(request());

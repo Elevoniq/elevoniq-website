@@ -47,6 +47,12 @@
     RATE_LIMIT_DAY: { field: 'form', message: 'Für heute sind keine weiteren Uploads möglich.', fix: 'Morgen geht es wieder. Tipp: Pro Upload können Sie bis zu 5 Dateien gleichzeitig senden. Für viele Anlagen schicken Sie die Unterlagen gern per E-Mail.' + KEEP, mail: true },
     RATE_LIMIT_SHORT: { field: 'form', message: 'Es wurden gerade sehr viele Uploads gesendet.', fix: 'Bitte warten Sie eine Minute und senden Sie dann erneut.' + KEEP },
     UPLOAD_IN_PROGRESS: { field: 'form', message: 'Ihr Upload wird noch verarbeitet.', fix: 'Bitte warten Sie einen Moment. Senden Sie nur erneut, wenn sich nach einer Minute nichts tut.' + KEEP },
+    PENDING_CONFIRMATION_LIMIT: { field: 'form', message: 'Für diese E-Mail-Adresse warten bereits mehrere Uploads auf Bestätigung.', fix: 'Bitte bestätigen Sie zuerst die Links in den E-Mails, die wir Ihnen geschickt haben. Danach können Sie weitere Unterlagen senden.' + KEEP, mail: true },
+    UPLOAD_BLOCKED: { field: 'form', message: 'Uploads sind vorübergehend gesperrt.', fix: 'Aus Sicherheitsgründen sind Uploads von diesem Anschluss pausiert. Bitte schreiben Sie uns, wenn es eilt.', mail: true },
+    UPLOAD_INFECTED: { field: 'file', message: 'In einer Datei wurde Schadsoftware gefunden. Es wurde nichts gespeichert.', fix: 'Bitte senden Sie diese Datei nicht erneut. Ihr Gerät oder der ursprüngliche Absender der Datei könnte betroffen sein; lassen Sie es prüfen.' },
+    VIRUS_SCAN_UNAVAILABLE: { field: 'form', message: 'Die Virenprüfung ist gerade nicht verfügbar. Es wurde nichts gespeichert.', fix: 'Bitte senden Sie in einigen Minuten unverändert erneut.' + KEEP },
+    UPLOAD_PARTIAL: { field: 'form', message: 'Ein Teil Ihrer Dateien konnte nicht gespeichert werden.', fix: 'Bitte senden Sie die Anfrage unverändert erneut; bereits angekommene Dateien werden nicht doppelt gespeichert.' + KEEP, mail: true },
+    IDEMPOTENCY_CONFLICT: { field: 'form', message: 'Die Anfrage konnte nicht zugeordnet werden.', fix: 'Bitte senden Sie die Anfrage noch einmal.' + KEEP, mail: true },
     NETWORK: { field: 'form', message: 'Die Verbindung ist abgebrochen.', fix: 'Bitte prüfen Sie Ihre Internetverbindung und senden Sie erneut.' + KEEP },
     UPSTREAM_UNAVAILABLE: { field: 'form', message: 'Der Dokumenten-Service ist vorübergehend nicht erreichbar.', fix: 'Bitte senden Sie in einigen Minuten erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
     UPSTREAM_REJECTED: { field: 'form', message: 'Die Unterlagen konnten gerade nicht angenommen werden.', fix: 'Bitte senden Sie erneut oder schicken Sie die Unterlagen per E-Mail.' + KEEP, mail: true },
@@ -384,10 +390,46 @@
     }
   }
 
+  // Idempotency-Key (Backend-Handoff 17.12.2026): einmal je Absendung erzeugt und bei jeder
+  // Wiederholung derselben Anfrage wiederverwendet. Jede Aenderung im Formular, ein Erfolg oder
+  // ein Konflikt beendet die Absendung; der naechste Versuch bekommt einen neuen Schluessel.
+  var submissionKeys = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function newKey() {
+    var c = global.crypto;
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    var bytes = new Uint8Array(16);
+    if (c && typeof c.getRandomValues === 'function') c.getRandomValues(bytes);
+    else for (var i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    var hex = '';
+    for (var j = 0; j < bytes.length; j++) hex += (bytes[j] < 16 ? '0' : '') + bytes[j].toString(16);
+    return hex;
+  }
+  function submissionKey(form) {
+    if (!submissionKeys || !form) return newKey();
+    var entry = submissionKeys.get(form);
+    if (!entry) {
+      entry = { key: null };
+      submissionKeys.set(form, entry);
+      var reset = function () { entry.key = null; };
+      form.addEventListener('input', reset);
+      form.addEventListener('change', reset);
+    }
+    if (!entry.key) entry.key = newKey();
+    return entry.key;
+  }
+  function endSubmission(form) {
+    var entry = submissionKeys && form ? submissionKeys.get(form) : null;
+    if (entry) entry.key = null;
+  }
+
+  // Codes, bei denen die Wartezeit aus Retry-After angezeigt wird
+  var WAIT_CODES = ['RATE_LIMIT', 'RATE_LIMIT_SHORT', 'UPLOAD_BLOCKED', 'VIRUS_SCAN_UNAVAILABLE'];
+
   /*
    * opts: form, button, busyText, summary (Element beim Button), queueType, produkt,
    *       fileInputs [input], emailInput, buildFormData(fd) -> fd (optional),
-   *       onSuccess() (Conversion + Weiterleitung, nur nach HTTP 2xx)
+   *       onSuccess(result) (Conversion + Weiterleitung, nur nach HTTP 2xx);
+   *       result.pendingVerification: Verarbeitung startet erst nach Bestaetigung der E-Mail-Adresse
    */
   function submit(opts) {
     var form = opts.form;
@@ -462,16 +504,23 @@
             fail(describe('PAYLOAD_TOO_LARGE', 'zusammen ' + formatMb(requestBytes) + ' MB'), fileInputs[0], 'client');
             return;
           }
-          return fetch('/api/upload', { method: 'POST', body: fd });
+          return fetch('/api/upload', { method: 'POST', body: fd, headers: { 'Idempotency-Key': submissionKey(form) } });
         }).then(function (r) {
           if (!r) return;
-          if (r.ok) { if (typeof opts.onSuccess === 'function') opts.onSuccess(); return; }
+          if (r.ok) {
+            return r.json().catch(function () { return {}; }).then(function (body) {
+              endSubmission(form);
+              var result = { pendingVerification: !!(body && body.pendingVerification === true) };
+              if (typeof opts.onSuccess === 'function') opts.onSuccess(result);
+            });
+          }
           return r.json().catch(function () { return {}; }).then(function (body) {
             var code = body && typeof body.code === 'string' ? body.code : '';
-            if (!code) code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : r.status === 429 ? 'RATE_LIMIT_SHORT' : 'UNKNOWN';
+            if (!code) code = r.status === 413 ? 'PAYLOAD_TOO_LARGE' : r.status === 429 ? 'RATE_LIMIT' : 'UNKNOWN';
+            if (code === 'IDEMPOTENCY_CONFLICT') endSubmission(form);
             var info = describe(code);
             var wait = formatWait(r.headers.get('Retry-After') || (body && body.retryAfter));
-            if (wait && (code === 'RATE_LIMIT' || code === 'RATE_LIMIT_SHORT')) info.fix = 'Bitte senden Sie ' + wait + ' erneut. ' + info.fix.replace(/^Bitte [^.]*\.\s*/, '');
+            if (wait && WAIT_CODES.indexOf(code) !== -1) info.fix = 'Bitte senden Sie ' + wait + ' erneut. ' + info.fix.replace(/^(Bitte|Aus Sicherheitsgründen) [^.]*\.\s*/, '');
             fail(info, null, 'server');
           });
         }, function () {
@@ -483,8 +532,14 @@
     });
   }
 
+  // Ziel der Danke-Seite; bei ausstehender E-Mail-Bestaetigung mit Hinweis (bestaetigung=1)
+  function thanksUrl(produkt, result) {
+    return '/danke/?produkt=' + encodeURIComponent(produkt) + (result && result.pendingVerification ? '&bestaetigung=1' : '');
+  }
+
   global.EIQUpload = {
     FORMAT_HINT: FORMAT_HINT,
+    thanksUrl: thanksUrl,
     MAX_FILES: MAX_FILES,
     MAX_TOTAL_BYTES: MAX_TOTAL_BYTES,
     MESSAGES: MESSAGES,

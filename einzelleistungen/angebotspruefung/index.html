@@ -972,9 +972,9 @@ document.getElementById('angebotspruefung-form').addEventListener('submit',funct
     fileInputs:[angebotInput,pruefInput],
     emailInput:form.querySelector('[name="sf_email"]'),
     busyText:'Wird hochgeladen…',
-    onSuccess:function(){
+    onSuccess:function(result){
       /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
-      U.track('form_submit_kontakt',{produkt:'angebotspruefung'},function(){window.location.href='/danke/?produkt=angebotspruefung';});
+      U.track('form_submit_kontakt',{produkt:'angebotspruefung'},function(){window.location.href=U.thanksUrl('angebotspruefung',result);});
     }
   });
 });
