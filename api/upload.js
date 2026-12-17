@@ -1,6 +1,6 @@
 import { kv } from '@vercel/kv';
 import { verifyTurnstile } from './_turnstile.js';
-import { errorResponse, readUpstreamCode, mapUpstreamError, readRetryAfter } from './_upload-errors.js';
+import { errorResponse, readUpstreamCode, mapUpstreamError, readRetryAfter, readUpstreamOutcome } from './_upload-errors.js';
 import { checkAttempts, checkUploadQuota, readLimits, recordFailure } from './_rate-limit.js';
 
 export const config = { runtime: 'edge' };
@@ -223,6 +223,24 @@ function clientIpOf(request) {
   return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
 }
 
+// hub-backend verlangt die IP des Besuchers in x-upload-client-ip (Handoff 17.12.2026: CLIENT_IP_REQUIRED).
+// Nur eine syntaktisch plausible IPv4- oder IPv6-Adresse wird weitergegeben.
+const IPV4_PATTERN = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const IPV6_PATTERN = /^[0-9A-Fa-f:.]{2,45}$/;
+export function isPlausibleIp(value) {
+  if (typeof value !== 'string' || !value) return false;
+  if (IPV4_PATTERN.test(value)) return true;
+  return value.includes(':') && IPV6_PATTERN.test(value);
+}
+
+// Idempotency-Key (Handoff 17.12.2026): erzeugt im Browser einmal je Absendung, bei Wiederholung gleich.
+// Nicht leer, hoechstens 200 Zeichen; zugelassen sind nur sichere Zeichen (keine Steuerzeichen im Header).
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,200}$/;
+export function readIdempotencyKey(request) {
+  const value = (request.headers.get('idempotency-key') || '').trim();
+  return IDEMPOTENCY_KEY_PATTERN.test(value) ? value : null;
+}
+
 // Fehlversuche (400/403/413: Herkunft, Turnstile, Formular, Dateien) je IP zaehlen,
 // damit auch erfolglose Missbrauchsversuche begrenzt werden.
 const COUNTED_FAILURES = [400, 403, 413];
@@ -259,7 +277,7 @@ async function handleUpload(request) {
 
   // S-03: IP aus x-forwarded-for extrahieren (Vercel setzt diesen Header zuverlässig).
   const clientIp = clientIpOf(request);
-  if (!clientIp) {
+  if (!clientIp || !isPlausibleIp(clientIp)) {
     return err('FORM_INVALID');
   }
 
@@ -351,6 +369,9 @@ async function handleUpload(request) {
 
   for (const [key, value] of formData.entries()) {
     if (key === 'queueType') continue;
+    // Turnstile-Token gehoert nicht ins Backend; er aendert sich bei jeder Wiederholung und wuerde
+    // sonst denselben Upload fuer den Idempotency-Key als veraenderte Anfrage erscheinen lassen.
+    if (key === 'cf-turnstile-response') continue;
     if (isEmptyFileEntry(value)) continue;
     if (value instanceof File) {
       upstreamData.append('files', value);
@@ -434,13 +455,25 @@ async function handleUpload(request) {
     return limitError(quota);
   }
 
+  const idempotencyKey = readIdempotencyKey(request);
+  if (!idempotencyKey) {
+    // Aeltere, noch zwischengespeicherte Formularskripte senden keinen Schluessel: Upload trotzdem zulassen.
+    console.warn('[upload] Idempotency-Key fehlt oder ungueltig', JSON.stringify({ queueType }));
+  }
+  const upstreamHeaders = {
+    'x-api-key': apiKey,
+    'x-upload-email': uploadEmail,
+    'x-upload-client-ip': clientIp,
+  };
+  if (idempotencyKey) upstreamHeaders['Idempotency-Key'] = idempotencyKey;
+
   let upstream;
   try {
     upstream = await fetch(
       `https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/${encodeURIComponent(queueType)}`,
       {
         method: 'POST',
-        headers: { 'x-api-key': apiKey, 'x-upload-email': uploadEmail },
+        headers: upstreamHeaders,
         body: upstreamData,
       }
     );
@@ -449,11 +482,20 @@ async function handleUpload(request) {
   }
 
   // Antwort des Backends nie ungefiltert weitergeben (keine internen Fehlertexte im Browser).
-  // Protokolliert werden nur Queue, Status und ein geprueft unbedenklicher Fehlercode:
-  // keine E-Mail, keine Dateinamen, keine Formularinhalte.
+  // Protokolliert werden nur Queue, Status, Zaehler und ein geprueft unbedenklicher Fehlercode:
+  // keine E-Mail, keine IP, keine Dateinamen, keine Formularinhalte.
   const result = await upstream.text().catch(() => '');
   if (upstream.ok) {
-    return new Response(JSON.stringify({ ok: true }), {
+    // HTTP 200 kann einzelne oder alle Dateien als fehlgeschlagen melden (Handoff 17.12.2026).
+    const outcome = readUpstreamOutcome(result);
+    if (outcome.failed > 0) {
+      console.error('[upload] Backend meldet fehlgeschlagene Dateien', JSON.stringify({ queueType, status: upstream.status, accepted: outcome.accepted, failed: outcome.failed }));
+      return err(outcome.accepted > 0 ? 'UPLOAD_PARTIAL' : 'UPSTREAM_REJECTED');
+    }
+    if (!outcome.parsed) {
+      console.warn('[upload] Backend-Antwort ohne lesbares JSON', JSON.stringify({ queueType, status: upstream.status }));
+    }
+    return new Response(JSON.stringify({ ok: true, pendingVerification: outcome.pendingVerification }), {
       status: upstream.status,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -465,5 +507,8 @@ async function handleUpload(request) {
     // Schluessel selbst nie loggen; nur der Hinweis fuer das Team
     console.error('[upload] ALARM: HUB_API_KEY wird vom Backend abgelehnt (401). Vercel-Variable und LANDING_PAGE_UPLOAD_API_KEY abgleichen.');
   }
-  return err(code, undefined, code.startsWith('RATE_LIMIT') ? readRetryAfter(upstream.headers.get('retry-after')) : undefined);
+  if (upstreamCode === 'CLIENT_IP_REQUIRED' || upstreamCode === 'UPLOAD_IDENTITY_MISMATCH') {
+    console.error('[upload] ALARM: Backend-Vertrag verletzt', JSON.stringify({ queueType, upstreamCode }));
+  }
+  return err(code, undefined, readRetryAfter(upstream.headers.get('retry-after')));
 }

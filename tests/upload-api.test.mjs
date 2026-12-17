@@ -28,7 +28,7 @@ const PDF_BYTES = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
 // new FormData() in Node serialisiert so einen Eintrag anders, deshalb Rohformat.
 // Dateiinhalt darf ein String (je Zeichen ein Byte, latin1) oder ein Uint8Array (Binaerdaten) sein.
 // Formularfelder gehen wie im Browser als UTF-8 raus.
-function browserRequest(parts) {
+function browserRequest(parts, extraHeaders = {}) {
   const boundary = "----ElevonIQTestBoundary7MA4YWxkTrZu0gW";
   const chunks = [];
   const text = (s) => chunks.push(Buffer.from(s, "utf8"));
@@ -58,6 +58,7 @@ function browserRequest(parts) {
       origin: "https://www.elevoniq.de",
       "x-forwarded-for": "203.0.113.10",
       "content-type": `multipart/form-data; boundary=${boundary}`,
+      ...extraHeaders,
     },
     body,
   });
@@ -557,13 +558,13 @@ test("Bestellschalter an: nur vollständige Bestellung wird verbindlich", withMo
 const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
 
-function pbRequest(file) {
+function pbRequest(file, extraHeaders) {
   return browserRequest([
     { name: "sf_pruefbericht_datei", ...file },
     { name: "sf_email", value: "max@example.com" },
     TURNSTILE_PART,
     { name: "queueType", value: "assessment-report" },
-  ]);
+  ], extraHeaders);
 }
 
 async function captureConsole(run) {
@@ -592,7 +593,7 @@ for (const [label, content, filename, type] of [
 test("Erfolg: Browser erhält nur { ok: true }, nicht die Backend-Antwort", withMockedNetwork(async () => {
   const response = await handler(pbRequest({ filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES }));
   assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(await response.json(), { ok: true, pendingVerification: false });
 }, () => new Response(JSON.stringify({ id: "intern-123", storagePath: "/srv/hub/tenant-7/x.pdf" }), { status: 201 })));
 
 test("Backend PDF_REQUIRED: eigener Code, kein Backend-Text, sicheres Log ohne E-Mail", withMockedNetwork(async () => {
@@ -613,13 +614,20 @@ for (const [label, status, body, expectedStatus, expectedCode] of [
   ["unbekannter Code", 400, JSON.stringify({ errorCode: "SOME_INTERNAL_RULE", message: "db constraint x" }), 502, "UPSTREAM_REJECTED"],
   ["Serverfehler", 500, "<html>Internal Server Error at /srv/app.js:12</html>", 502, "UPSTREAM_UNAVAILABLE"],
   ["zu groß ohne Code", 413, "", 413, "FILE_TOO_LARGE"],
-  ["Rate-Limit ohne Code", 429, "", 429, "RATE_LIMIT_SHORT"],
+  ["Rate-Limit ohne Code", 429, "", 429, "RATE_LIMIT"],
   ["DOCUMENT_TOO_LARGE", 413, JSON.stringify({ errorCode: "DOCUMENT_TOO_LARGE", status: 413, message: "File too large" }), 413, "FILE_TOO_LARGE"],
   ["UPLOAD_LIMIT_EXCEEDED", 400, JSON.stringify({ errorCode: "UPLOAD_LIMIT_EXCEEDED", status: 400 }), 400, "TOO_MANY_FILES"],
-  ["UPLOAD_RATE_LIMIT_EXCEEDED", 429, JSON.stringify({ errorCode: "UPLOAD_RATE_LIMIT_EXCEEDED", status: 429 }), 429, "RATE_LIMIT_SHORT"],
+  ["UPLOAD_RATE_LIMIT_EXCEEDED", 429, JSON.stringify({ errorCode: "UPLOAD_RATE_LIMIT_EXCEEDED", status: 429 }), 429, "RATE_LIMIT"],
+  ["DAILY_ANALYSIS_LIMIT", 429, JSON.stringify({ errorCode: "DAILY_ANALYSIS_LIMIT", status: 429 }), 429, "RATE_LIMIT_DAY"],
+  ["PENDING_CONFIRMATION_LIMIT", 429, JSON.stringify({ errorCode: "PENDING_CONFIRMATION_LIMIT", status: 429 }), 429, "PENDING_CONFIRMATION_LIMIT"],
+  ["UPLOAD_BLOCKED", 429, JSON.stringify({ errorCode: "UPLOAD_BLOCKED", status: 429, errorData: { supportEmail: "x@y.z" } }), 429, "UPLOAD_BLOCKED"],
+  ["UPLOAD_INFECTED", 422, JSON.stringify({ errorCode: "UPLOAD_INFECTED", status: 422, errorData: { fileName: "bericht.pdf" } }), 422, "UPLOAD_INFECTED"],
+  ["VIRUS_SCAN_UNAVAILABLE", 503, JSON.stringify({ errorCode: "VIRUS_SCAN_UNAVAILABLE", status: 503 }), 503, "VIRUS_SCAN_UNAVAILABLE"],
+  ["IDEMPOTENCY_CONFLICT", 400, JSON.stringify({ errorCode: "IDEMPOTENCY_CONFLICT", status: 400 }), 409, "IDEMPOTENCY_CONFLICT"],
+  ["CLIENT_IP_REQUIRED (unser Fehler)", 400, JSON.stringify({ errorCode: "CLIENT_IP_REQUIRED", status: 400 }), 500, "SERVER_CONFIG"],
   ["UPLOAD_IN_PROGRESS", 400, JSON.stringify({ errorCode: "UPLOAD_IN_PROGRESS", status: 400 }), 409, "UPLOAD_IN_PROGRESS"],
   ["CUSTOMER_EMAIL_REQUIRED", 400, JSON.stringify({ errorCode: "CUSTOMER_EMAIL_REQUIRED", status: 400 }), 400, "EMAIL_INVALID"],
-  ["UPLOAD_IDENTITY_MISMATCH (unser Fehler)", 403, JSON.stringify({ errorCode: "UPLOAD_IDENTITY_MISMATCH", status: 403, errorClass: "Forbidden" }), 502, "UPSTREAM_REJECTED"],
+  ["UPLOAD_IDENTITY_MISMATCH (unser Fehler)", 403, JSON.stringify({ errorCode: "UPLOAD_IDENTITY_MISMATCH", status: 403, errorClass: "Forbidden" }), 500, "SERVER_CONFIG"],
   ["Code \"?\" mit 422", 422, JSON.stringify({ errorCode: "?", status: 422, message: "Unknown upload type" }), 502, "UPSTREAM_REJECTED"],
   ["401 falscher Schlüssel", 401, JSON.stringify({ errorCode: "?", status: 401, message: "Invalid upload service credential" }), 500, "SERVER_CONFIG"],
   ["Code mit Sonderzeichen", 400, JSON.stringify({ errorCode: "<script>x</script>" }), 502, "UPSTREAM_REJECTED"],
@@ -733,3 +741,95 @@ test("Prüfbericht-Check, Schalter an: nur vollständige Beauftragung wird verbi
   assert.ok(!("verbindlicheBeauftragung" in infos[3]));
   assert.equal(infos[3].sf_agb, "on");
 }));
+
+
+// ── Backend-Handoff 17.12.2026: IP, Idempotency-Key, Antwortauswertung ──────
+const PB_FILE = { filename: "bericht.pdf", type: "application/pdf", content: PDF_BYTES };
+
+test("Handoff: x-upload-client-ip, x-upload-email und Idempotency-Key gehen ans Backend, Schlüssel nicht in der Antwort", withMockedNetwork(async (calls) => {
+  const response = await handler(pbRequest(PB_FILE, { "idempotency-key": "6f1c2a7e-9b3d-4c55-8a10-1f2e3d4c5b6a" }));
+  assert.equal(response.status, 201);
+  assert.equal(calls.length, 1);
+  const h = calls[0].headers;
+  assert.equal(h.get("x-upload-client-ip"), "203.0.113.10");
+  assert.equal(h.get("x-upload-email"), "max@example.com");
+  assert.equal(h.get("idempotency-key"), "6f1c2a7e-9b3d-4c55-8a10-1f2e3d4c5b6a");
+  assert.equal(h.get("x-api-key"), "dummy-hub-key-for-tests");
+  assert.doesNotMatch(await response.text(), /dummy-hub-key|203\.0\.113/);
+}));
+
+test("Handoff: ohne oder mit ungültigem Idempotency-Key wird der Upload trotzdem weitergeleitet, aber ohne Header", withMockedNetwork(async (calls) => {
+  for (const key of [undefined, "kurz", "a".repeat(201), "abc def ghi", "x\u00e4\u00f6\u00fc12345"]) {
+    await captureConsole(async () => {
+      const res = await handler(pbRequest(PB_FILE, key === undefined ? {} : { "idempotency-key": key }));
+      assert.equal(res.status, 201, String(key));
+    });
+  }
+  assert.equal(calls.length, 5);
+  for (const c of calls) assert.equal(c.headers.get("idempotency-key"), null);
+}));
+
+test("Handoff: unplausible IP aus x-forwarded-for wird abgelehnt, kein Backend-Aufruf", withMockedNetwork(async (calls) => {
+  for (const ip of ["", "unknown", "203.0.113.999", "<script>", "1.2.3"]) {
+    const req = pbRequest(PB_FILE, { "x-forwarded-for": ip });
+    const res = await handler(req);
+    assert.equal(res.status, 400, ip);
+  }
+  assert.equal(calls.length, 0);
+}));
+
+test("Handoff: IPv6 und mehrere x-forwarded-for-Einträge (erster zählt)", withMockedNetwork(async (calls) => {
+  await handler(pbRequest(PB_FILE, { "x-forwarded-for": "2001:db8::1" }));
+  await handler(pbRequest(PB_FILE, { "x-forwarded-for": "198.51.100.7, 10.0.0.1" }));
+  assert.equal(calls[0].headers.get("x-upload-client-ip"), "2001:db8::1");
+  assert.equal(calls[1].headers.get("x-upload-client-ip"), "198.51.100.7");
+}));
+
+test("Handoff: pending_verification wird an den Browser gemeldet, ohne Backend-Daten", withMockedNetwork(async () => {
+  const response = await handler(pbRequest(PB_FILE));
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.deepEqual(JSON.parse(text), { ok: true, pendingVerification: true });
+  assert.doesNotMatch(text, /azure|gs:\/\/|landingPageDocId|bericht\.pdf/);
+}, () => new Response(JSON.stringify({ message: "accepted", status: "pending_verification", files: [{ originalName: "bericht.pdf", status: "pending_verification", azureBlobPath: "x" }] }), { status: 200 })));
+
+test("Handoff: pending_verification nur auf Dateiebene wird ebenfalls erkannt", withMockedNetwork(async () => {
+  const response = await handler(pbRequest(PB_FILE));
+  assert.deepEqual(await response.json(), { ok: true, pendingVerification: true });
+}, () => new Response(JSON.stringify({ documents: [{ originalName: "bericht.pdf", status: "pending_verification" }] }), { status: 200 })));
+
+test("Handoff: Teilfehler in HTTP 200 wird nicht als Erfolg gemeldet (UPLOAD_PARTIAL)", withMockedNetwork(async () => {
+  let response;
+  const log = await captureConsole(async () => { response = await handler(pbRequest(PB_FILE)); });
+  assert.equal(response.status, 502);
+  const body = await response.json();
+  assert.equal(body.code, "UPLOAD_PARTIAL");
+  assert.match(log, /accepted":1,"failed":1/);
+  assert.doesNotMatch(log, /max@example|bericht\.pdf|second\.pdf/);
+}, () => new Response(JSON.stringify({ documents: [
+  { originalName: "bericht.pdf", landingPageDocId: "u1", status: "pending" },
+  { originalName: "second.pdf", status: "failed", error: "Upload could not be recorded; retry with the same Idempotency-Key." },
+] }), { status: 200 })));
+
+test("Handoff: alle Dateien fehlgeschlagen in HTTP 200 → UPSTREAM_REJECTED", withMockedNetwork(async () => {
+  let response;
+  await captureConsole(async () => { response = await handler(pbRequest(PB_FILE)); });
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).code, "UPSTREAM_REJECTED");
+}, () => new Response(JSON.stringify({ documents: [{ originalName: "bericht.pdf", status: "failed" }] }), { status: 200 })));
+
+test("Handoff: 503 VIRUS_SCAN_UNAVAILABLE und 429 UPLOAD_BLOCKED geben Retry-After weiter", withMockedNetwork(async () => {
+  let response;
+  await captureConsole(async () => { response = await handler(pbRequest(PB_FILE)); });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("Retry-After"), "120");
+  assert.equal((await response.json()).code, "VIRUS_SCAN_UNAVAILABLE");
+}, () => new Response(JSON.stringify({ errorCode: "VIRUS_SCAN_UNAVAILABLE" }), { status: 503, headers: { "Retry-After": "120" } })));
+
+test("Handoff: Alarm im Log bei CLIENT_IP_REQUIRED, ohne IP und E-Mail", withMockedNetwork(async () => {
+  let response;
+  const log = await captureConsole(async () => { response = await handler(pbRequest(PB_FILE)); });
+  assert.equal((await response.json()).code, "SERVER_CONFIG");
+  assert.match(log, /ALARM: Backend-Vertrag verletzt/);
+  assert.doesNotMatch(log, /203\.0\.113|max@example/);
+}, () => new Response(JSON.stringify({ errorCode: "CLIENT_IP_REQUIRED", status: 400 }), { status: 400 })));

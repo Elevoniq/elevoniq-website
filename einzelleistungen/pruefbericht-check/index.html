@@ -825,9 +825,9 @@ document.getElementById('pruefbericht-form').addEventListener('submit',function(
     fileInputs:[fileInput],
     emailInput:form.querySelector('[name="sf_email"]'),
     busyText:'Wird hochgeladen…',
-    onSuccess:function(){
+    onSuccess:function(result){
       /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
-      pbTrack('form_submit_kontakt',{produkt:'pruefbericht-check'},function(){window.location.href='/danke/?produkt=pruefbericht-check';});
+      pbTrack('form_submit_kontakt',{produkt:'pruefbericht-check'},function(){window.location.href=window.EIQUpload.thanksUrl('pruefbericht-check',result);});
     }
   });
 });

@@ -1414,10 +1414,10 @@ document.getElementById('frequenzumrichter-form').addEventListener('submit', fun
       formData.set('userInfo', JSON.stringify(userInfo));
       return formData;
     },
-    onSuccess: function () {
+    onSuccess: function (result) {
       /* Conversion erst nach Annahme durch /api/upload (HTTP 2xx), genau einmal */
       fuTrack('form_submit_kontakt', { produkt: 'frequenzumrichter' }, function () {
-        window.location.href = '/danke/?produkt=frequenzumrichter';
+        window.location.href = window.EIQUpload.thanksUrl('frequenzumrichter', result);
       });
     }
   });
