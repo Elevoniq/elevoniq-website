@@ -11,7 +11,7 @@ const text = main.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+
 
 test("SEO: Title, Meta-Description, H1, Canonical", () => {
   assert.match(html, /<title>Frequenzumrichter Aufzug: Preis &amp; Lieferzeit prüfen \| ElevonIQ<\/title>/);
-  assert.ok(html.includes('<meta name="description" content="Frequenzumrichter am Aufzug defekt? Lassen Sie Preis, Lieferzeit und Reparaturalternativen prüfen. Angebot oder Typenschild hochladen und kostenlos anfragen.">'));
+  assert.ok(html.includes('<meta name="description" content="Frequenzumrichter am Aufzug defekt? Preis, Lieferzeit und Alternativen kostenlos prüfen lassen. Bei generalüberholtem Gerät 250 bis 500 € Nachhaltigkeitsbonus je Gerät.">'));
   assert.match(main, /<h1>Frequenzumrichter am Aufzug defekt\?<\/h1>/);
   assert.equal((main.match(/<h1[\s>]/g) || []).length, 1);
   assert.ok(html.includes('<link rel="canonical" href="https://elevoniq.de/einzelleistungen/frequenzumrichter/">'));
@@ -27,7 +27,8 @@ test("SEO: rankende Begriffe und Suchintentionen bleiben bzw. kommen vor", () =>
 test("Hero: CTA kostenloses Alternativangebot, keine Pauschalversprechen", () => {
   assert.match(main, /class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen<\/a>/);
   for (const banned of [/In 1 Woche/, /50 ?%/, /48 Std/, /6–8 Wochen/, /Mit hoher Wahrscheinlichkeit/, /unter 3 Minuten/, /Klaus Mueller/, /Was unsere Kunden sagen/, /sowohl Prüfung als auch Angebot sind kostenlos/,
-    /TÜV/, /2 Jahre Garantie/, /5 Werktag/, /Nachhaltigkeitsbonus/, /250 ?€/]) {
+    // FREQ-001 (17.12.2026): Nachhaltigkeitsbonus und ElevonIQ-Nachweis wieder erlaubt; TÜV und Garantie bleiben ausgeschlossen
+    /TÜV/, /2 Jahre Garantie/, /5 Werktag/, /zertifizierte[rs]? Prozess/, /^250 ?€ Nachhaltigkeitsbonus/m]) {
     assert.doesNotMatch(text, banned, String(banned));
   }
 });
@@ -41,7 +42,6 @@ test("Lösungswege und Unterlagen: vier Wege, vier Quellen, Typenschild nicht ve
   assert.match(main, /fu-sources__preferred"><em>Bevorzugt<\/em><strong>Vorhandenes Angebot/);
   assert.match(main, /fu-sources__preferred"><em>Bevorzugt<\/em><strong>Prüfbericht/);
   assert.match(main, /<li><em>Alternativ<\/em><strong>Foto des Typenschilds/);
-  assert.ok(!main.includes("nachhaltigkeitsnachweis.html"), "Nachweis mit Bonus nicht eingebunden");
 });
 
 test("Positionierung: Vergleich aus Betreibersicht mit fünf Kriterien, keine Wettbewerbernamen", () => {
@@ -119,4 +119,45 @@ test("Vorher-Nachher: nur als Vorlage, ohne Preise, nicht auf der Seite", () => 
   const tpl = read("docs/komponenten/vorlagen/frequenzumrichter-vorher-nachher.html");
   assert.match(tpl, /Aus einem teuren Reparaturangebot werden konkrete Alternativen\./);
   assert.doesNotMatch(tpl.replace(/<!--[\s\S]*?-->/, ""), /\d+[.,]?\d*\s?(€|&euro;|EUR)/);
+});
+
+test("FREQ-001: Nachhaltigkeitsbonus 250 bis 500 € je Gerät oben auf der Seite, Bedingungen wie freigegeben", () => {
+  const hero = main.slice(main.indexOf("<h1>"), main.indexOf('class="hero-cta-row"'));
+  assert.match(hero, /class="fu-bonus-hero" href="#nachhaltigkeit"/);
+  assert.match(hero, /250 bis 500&nbsp;€/);
+  assert.match(hero, /Nachhaltigkeitsbonus je Gerät/);
+  assert.match(main, /<div class="kpi-value">250–500 &euro;<\/div>\s*<div class="kpi-label">Nachhaltigkeitsbonus je Gerät<\/div>/);
+  const sec = main.slice(main.indexOf('id="nachhaltigkeit"'), main.indexOf("<!-- PREISBLOCK -->"));
+  assert.match(sec, /250 bis 500 € \(netto\) je eingesetztem generalüberholtem Frequenzumrichter/);
+  assert.match(sec, /<strong>Empfänger:<\/strong> zum Beispiel der Auftraggeber, die Verwaltung oder die Eigentümer<\/li>/);
+  // 17.12.2026, 21:42 (Ludwig): empfehlende Verwaltung nicht als Empfänger nennen
+  assert.doesNotMatch(main, /empfiehlt|empfehlende Verwaltung/);
+  assert.match(sec, /als Zahlung oder verrechnet mit der zugehörigen Rechnung/);
+  assert.match(sec, /Höhe und Empfänger legen wir im Einzelfall fest/);
+  // Geltungsbereich des Nachweises ehrlich benannt, kein TÜV
+  assert.match(sec, /keine unabhängige Zertifizierung/);
+  assert.match(sec, /nachhaltigkeitsnachweis-muster\.jpg/);
+  assert.match(sec, /href="\/einzelleistungen\/frequenzumrichter\/nachhaltigkeitsnachweis\.html"/);
+});
+
+test("FREQ-001: vier Nutzenversprechen, kostenlose Anfrage bleibt primärer CTA, Preise unverändert", () => {
+  for (const v of ["Verfügbarkeit", "Wirtschaftlichkeit", "Qualität und Vertrauen", "Nachhaltigkeit"]) {
+    assert.match(main, new RegExp(`<span class="fu-value__label">${v}</span>`), v);
+  }
+  assert.equal((main.match(/class="fu-value[ "]/g) || []).length, 4);
+  for (const m of main.matchAll(/<a [^>]*class="btn-primary"[^>]*>([^<]*)<\/a>/g)) {
+    if (!/Kostenpflichtig/.test(m[1])) assert.equal(m[1], "Kostenloses Alternativangebot anfragen");
+  }
+  assert.match(text, /989 €/);
+  assert.match(text, /249 €/);
+});
+
+test("FREQ-001: Nachweis-Muster mit freigegebenen Bonusbedingungen, noindex, ohne TÜV", () => {
+  const nw = read("einzelleistungen/frequenzumrichter/nachhaltigkeitsnachweis.html");
+  assert.match(nw, /<meta name="robots" content="noindex">/);
+  assert.match(nw, /Muster/);
+  assert.match(nw, /\[250 bis 500\] Euro \(netto\) je eingesetztem generalüberholtem Frequenzumrichter/);
+  assert.match(nw, /ausgezahlt oder mit der zugehörigen Rechnung verrechnet/);
+  assert.match(nw, /Er ersetzt keine unabhängige Zertifizierung/);
+  assert.doesNotMatch(nw, /TÜV/);
 });

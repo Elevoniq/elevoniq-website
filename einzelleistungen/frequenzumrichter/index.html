@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Frequenzumrichter Aufzug: Preis &amp; Lieferzeit prüfen | ElevonIQ</title>
-  <meta name="description" content="Frequenzumrichter am Aufzug defekt? Lassen Sie Preis, Lieferzeit und Reparaturalternativen prüfen. Angebot oder Typenschild hochladen und kostenlos anfragen.">
+  <meta name="description" content="Frequenzumrichter am Aufzug defekt? Preis, Lieferzeit und Alternativen kostenlos prüfen lassen. Bei generalüberholtem Gerät 250 bis 500 € Nachhaltigkeitsbonus je Gerät.">
   <link rel="canonical" href="https://elevoniq.de/einzelleistungen/frequenzumrichter/">
   <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Frequenzumrichter Aufzug: Preis &amp; Lieferzeit prüfen | ElevonIQ">
-  <meta property="og:description" content="Frequenzumrichter am Aufzug defekt? Lassen Sie Preis, Lieferzeit und Reparaturalternativen prüfen. Angebot oder Typenschild hochladen und kostenlos anfragen.">
+  <meta property="og:description" content="Frequenzumrichter am Aufzug defekt? Preis, Lieferzeit und Alternativen kostenlos prüfen lassen. Bei generalüberholtem Gerät 250 bis 500 € Nachhaltigkeitsbonus je Gerät.">
   <meta property="og:url" content="https://elevoniq.de/einzelleistungen/frequenzumrichter/">
   <meta property="og:locale" content="de_DE">
   <meta property="og:site_name" content="ElevonIQ">
@@ -81,6 +81,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Ja. Mit dem kostenlosen Alternativangebot sehen Sie, welche anderen Lösungen verfügbar sind. Die vertiefte Angebotsprüfung bewertet zusätzlich Ihr vorliegendes Angebot im Detail und kostet 249 € netto zzgl. MwSt. pro Gerät."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Wie funktioniert der Nachhaltigkeitsbonus?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Wird über ElevonIQ ein generalüberholter Frequenzumrichter statt eines Neugeräts eingesetzt, gewähren wir einen Nachhaltigkeitsbonus von 250 bis 500 € (netto) je Gerät, auch bei einem einzelnen Gerät. Empfänger kann zum Beispiel der Auftraggeber, die Verwaltung oder die Eigentümer sein. Der Bonus wird ausgezahlt oder mit der zugehörigen Rechnung verrechnet. Höhe und Empfänger legen wir im Einzelfall fest."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Was ist der ElevonIQ-Nachhaltigkeitsnachweis?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Eine Bestätigung von ElevonIQ über den Einsatz eines generalüberholten Frequenzumrichters anstelle eines Neugeräts, mit Anlage, Gerätetyp, Seriennummer, Datum der Generalüberholung, Einbaudatum und Nachhaltigkeitsbonus. Der Nachweis wird von ElevonIQ als ausführendem Unternehmen ausgestellt und ist keine unabhängige Zertifizierung."
       }
     },
     {
@@ -553,8 +569,41 @@
       line-height: 1.65;
     }
 
+    /* FREQ-001: Nachhaltigkeitsbonus, vier Nutzenversprechen, Nachweis */
+    .fu-bonus-hero {
+      display: flex; align-items: flex-start; gap: 14px;
+      margin: 0 0 1.5rem; padding: 14px 18px;
+      background: rgba(105,176,171,0.16); border: 1px solid rgba(105,176,171,0.55); border-radius: 12px;
+      color: #FFFFFF; text-decoration: none;
+    }
+    .fu-bonus-hero:hover, .fu-bonus-hero:focus-visible { background: rgba(105,176,171,0.26); }
+    .fu-bonus-hero__amount { font-size: 1.35rem; font-weight: 800; line-height: 1.15; color: #8FD1CB; white-space: nowrap; }
+    .fu-bonus-hero__text { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.92); }
+    .fu-bonus-hero__text strong { display: block; color: #FFFFFF; font-size: 15px; }
+    .fu-bonus-hero__text u { text-underline-offset: 3px; }
+    .fu-values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 2.5rem; }
+    .fu-value { background: #FFFFFF; border: 1px solid #E5E5E5; border-radius: 12px; padding: 22px 20px; }
+    .fu-value__label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-teal-dark, #3F857F); margin-bottom: 8px; }
+    .fu-value h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+    .fu-value p { font-size: 14px; line-height: 1.6; color: var(--color-gray); margin: 0; }
+    .fu-value--bonus { border-color: rgba(105,176,171,0.6); background: rgba(105,176,171,0.08); }
+    .fu-value a { color: var(--color-teal-dark, #3F857F); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .fu-hero-badges-after { margin-top: 1.25rem; }
+    .fu-proof { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3rem; margin-top: 2.25rem; align-items: start; }
+    .fu-proof__doc { margin: 0; }
+    .fu-proof__doc img { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,0.18); }
+    .fu-proof__doc figcaption { font-size: 13px; color: var(--color-gray); margin-top: .75rem; text-align: center; }
+    .fu-proof h3 { font-size: 1.1rem; margin: 0 0 .6rem; }
+    .fu-proof h3 + p, .fu-proof ul { font-size: 15px; line-height: 1.7; color: var(--color-gray); }
+    .fu-proof ul { list-style: disc; padding-left: 1.2rem; margin: 0 0 1.5rem; }
+    .fu-proof li { margin-bottom: .35rem; }
+    .fu-proof .note-box { margin: 0 0 1.5rem; }
+
     /* Responsive */
     @media (max-width: 980px) {
+      .fu-values { grid-template-columns: repeat(2, 1fr); }
+      .fu-proof { grid-template-columns: 1fr; gap: 2rem; }
+      .fu-proof__doc { max-width: 420px; margin: 0 auto; }
       .kpi-strip-inner { grid-template-columns: repeat(3, 1fr); }
       .choice-grid, .cert-grid, .pricing-grid { grid-template-columns: 1fr; }
       .cert-preview { min-height: auto; padding-bottom: 80px; }
@@ -562,6 +611,8 @@
       .steps-grid::before { display: none; }
     }
     @media (max-width: 720px) {
+      .fu-values { grid-template-columns: 1fr; }
+      .fu-bonus-hero { flex-direction: column; gap: 4px; }
       .steps-grid { grid-template-columns: 1fr; gap: 32px; }
       .cert-process, .cert-meta { grid-template-columns: 1fr; }
       .hero-cta-row { flex-direction: column; }
@@ -699,14 +750,18 @@
         <h1>Frequenzumrichter am Aufzug defekt?</h1>
         <p class="fu-hero-kicker">Teures Angebot? Lange Lieferzeit?</p>
         <p>Bevor Sie einen kostspieligen Austausch beauftragen, prüfen wir für Sie, welche schnelleren und wirtschaftlicheren Alternativen verfügbar sind: Reparatur, generalüberholtes Austauschgerät oder ein passendes alternatives Neugerät.</p>
-        <div class="hero-badge-row">
-          <span class="hero-badge">Herstellerneutral</span>
-          <span class="hero-badge">Reparatur, Austausch oder Neugerät</span>
-          <span class="hero-badge">Angebot oder Prüfbericht genügt</span>
-        </div>
+        <a class="fu-bonus-hero" href="#nachhaltigkeit">
+          <span class="fu-bonus-hero__amount">250 bis 500&nbsp;€</span>
+          <span class="fu-bonus-hero__text"><strong>Nachhaltigkeitsbonus je Gerät</strong>Wenn über ElevonIQ ein generalüberholter Frequenzumrichter statt eines Neugeräts eingesetzt wird. Mit ElevonIQ-Nachhaltigkeitsnachweis. <u>Bedingungen ansehen</u></span>
+        </a>
         <div class="hero-cta-row">
           <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
           <a href="#preise" class="btn-secondary">Leistungen und Preise</a>
+        </div>
+        <div class="hero-badge-row fu-hero-badges-after">
+          <span class="hero-badge">Herstellerneutral</span>
+          <span class="hero-badge">Reparatur, Austausch oder Neugerät</span>
+          <span class="hero-badge">Angebot oder Prüfbericht genügt</span>
         </div>
         <p style="font-size:14px;color:rgba(255,255,255,0.80);margin:0;">
           Fragen vorab?
@@ -737,8 +792,8 @@
       <div class="kpi-label">Reparatur, Austauschgerät, Neugerät</div>
     </div>
     <div class="kpi-item">
-      <div class="kpi-value">1 Upload</div>
-      <div class="kpi-label">Angebot oder Prüfbericht genügt</div>
+      <div class="kpi-value">250–500 &euro;</div>
+      <div class="kpi-label">Nachhaltigkeitsbonus je Gerät</div>
     </div>
   </div>
 </div>
@@ -764,6 +819,41 @@
         <h3 style="margin-bottom:0.6rem;font-size:1.05rem;">Die Lieferzeit ist lang</h3>
         <p style="font-size:14px;color:var(--color-gray);">Neugeräte über den Hersteller sind nicht immer kurzfristig verfügbar. Reparatur oder ein Austauschgerät können je nach Gerät schneller sein.</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- NUTZENVERSPRECHEN (FREQ-001) -->
+<section class="section" style="padding-top:0;" aria-labelledby="nutzen-heading">
+  <div class="container">
+    <div class="section-header centered" style="max-width:700px;margin-left:auto;margin-right:auto;text-align:center;">
+      <span class="section-eyebrow">Ihre Vorteile</span>
+      <h2 class="section-title" id="nutzen-heading">Schneller wieder in Betrieb, wirtschaftlich entschieden, nachhaltig dokumentiert</h2>
+    </div>
+    <div class="fu-values">
+      <div class="fu-value">
+        <span class="fu-value__label">Verfügbarkeit</span>
+        <h3>Kürzere Stillstände</h3>
+        <p>Wir prüfen, welcher Weg für Ihr Gerät tatsächlich verfügbar ist: Reparatur, generalüberholtes Austauschgerät oder Neugerät. So entscheiden Sie nicht nur nach Preis, sondern auch nach Lieferzeit.</p>
+      </div>
+      <div class="fu-value">
+        <span class="fu-value__label">Wirtschaftlichkeit</span>
+        <h3>Unabhängige Alternativangebote</h3>
+        <p>Herstellerneutraler Vergleich mit dem Angebot Ihrer Wartungsfirma nach Gesamtpreis, Leistungsumfang sowie Vertrags- und Zahlungsbedingungen.</p>
+      </div>
+      <div class="fu-value">
+        <span class="fu-value__label">Qualität und Vertrauen</span>
+        <h3>Dokumentiert mit Nachweis</h3>
+        <p>Für jeden über ElevonIQ eingesetzten generalüberholten Frequenzumrichter stellen wir den ElevonIQ-Nachhaltigkeitsnachweis aus: mit Anlage, Gerätetyp, Seriennummer, Datum der Generalüberholung und Einbaudatum.</p>
+      </div>
+      <div class="fu-value fu-value--bonus">
+        <span class="fu-value__label">Nachhaltigkeit</span>
+        <h3>250 bis 500 € Bonus je Gerät</h3>
+        <p>Generalüberholung statt Neugerät spart Rohstoffe und Produktionsenergie. Diese Entscheidung belohnen wir mit einem Nachhaltigkeitsbonus. <a href="#nachhaltigkeit">Bedingungen</a></p>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:2rem;">
+      <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
     </div>
   </div>
 </section>
@@ -916,6 +1006,46 @@
     <div class="hero-cta-row" style="margin-top:24px;justify-content:center;">
       <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
       <a href="#preise" class="btn-secondary">Leistungen und Preise</a>
+    </div>
+  </div>
+</section>
+
+<!-- NACHHALTIGKEITSNACHWEIS UND BONUS (FREQ-001) -->
+<section class="section" id="nachhaltigkeit" style="background:var(--color-bg-subtle);" aria-labelledby="nachhaltigkeit-heading">
+  <div class="container">
+    <div class="section-header centered" style="max-width:720px;margin-left:auto;margin-right:auto;text-align:center;">
+      <span class="section-eyebrow">Nachhaltigkeitsnachweis und Bonus</span>
+      <h2 class="section-title" id="nachhaltigkeit-heading">250 bis 500 € Nachhaltigkeitsbonus je Gerät, dokumentiert mit Nachweis</h2>
+      <p class="section-lead">Ein generalüberholter Frequenzumrichter statt eines Neugeräts schont Ressourcen. Wird er über ElevonIQ eingesetzt, erhalten Sie dafür einen schriftlichen Nachweis und einen Nachhaltigkeitsbonus.</p>
+    </div>
+    <div class="fu-proof">
+      <figure class="fu-proof__doc">
+        <img src="../../assets/images/frequenzumrichter/nachhaltigkeitsnachweis-muster.jpg" width="794" height="1290" loading="lazy" decoding="async"
+             alt="Muster des ElevonIQ-Nachhaltigkeitsnachweises: Angaben zu Empfänger, Anlage, Frequenzumrichter mit Typ und Seriennummer, Datum der Generalüberholung und des Einbaus sowie der Nachhaltigkeitsbonus">
+        <figcaption>Muster des ElevonIQ-Nachhaltigkeitsnachweises · <a href="/einzelleistungen/frequenzumrichter/nachhaltigkeitsnachweis.html" target="_blank" rel="noopener">Vollansicht öffnen</a></figcaption>
+      </figure>
+      <div>
+        <h3>Was der Nachweis bestätigt</h3>
+        <p>Den ElevonIQ-Nachhaltigkeitsnachweis stellt ElevonIQ als ausführendes Unternehmen aus. Er dokumentiert für eine konkrete Anlage den Einsatz eines generalüberholten Frequenzumrichters anstelle eines Neugeräts:</p>
+        <ul>
+          <li>Anlage und Anlagenadresse</li>
+          <li>Gerätetyp und Seriennummer des Umrichters</li>
+          <li>Datum der Generalüberholung und Einbaudatum</li>
+          <li>Höhe des Nachhaltigkeitsbonus</li>
+        </ul>
+        <div class="note-box"><strong>Geltungsbereich:</strong> Der Nachweis ist eine Bestätigung von ElevonIQ, keine unabhängige Zertifizierung. Er eignet sich zur Dokumentation der Maßnahme, etwa für Ihre Unterlagen oder die Eigentümerversammlung.</div>
+        <h3>Bedingungen des Nachhaltigkeitsbonus</h3>
+        <ul>
+          <li><strong>Höhe:</strong> 250 bis 500 € (netto) je eingesetztem generalüberholtem Frequenzumrichter</li>
+          <li><strong>Voraussetzung:</strong> Über ElevonIQ wird ein generalüberholter Frequenzumrichter statt eines Neugeräts eingesetzt.</li>
+          <li><strong>Empfänger:</strong> zum Beispiel der Auftraggeber, die Verwaltung oder die Eigentümer</li>
+          <li><strong>Auszahlung:</strong> als Zahlung oder verrechnet mit der zugehörigen Rechnung</li>
+        </ul>
+        <p style="font-size:14px;color:var(--color-gray);margin:-.75rem 0 1.5rem;">Höhe und Empfänger legen wir im Einzelfall fest.</p>
+        <div class="hero-cta-row" style="margin-top:0;">
+          <a href="#umrichter-formular" class="btn-primary" data-fu-service="express-angebot">Kostenloses Alternativangebot anfragen</a>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -1160,6 +1290,14 @@
       <details class="faq-item">
         <summary>Kann ich ein bestehendes Angebot prüfen lassen?</summary>
         <div class="faq-answer">Ja. Mit dem kostenlosen Alternativangebot sehen Sie, welche anderen Lösungen verfügbar sind. Die vertiefte Angebotsprüfung bewertet zusätzlich Ihr vorliegendes Angebot im Detail und kostet 249 € netto zzgl. MwSt. pro Gerät.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Wie funktioniert der Nachhaltigkeitsbonus?</summary>
+        <div class="faq-answer">Wird über ElevonIQ ein generalüberholter Frequenzumrichter statt eines Neugeräts eingesetzt, gewähren wir einen Nachhaltigkeitsbonus von 250 bis 500 € (netto) je Gerät, auch bei einem einzelnen Gerät. Empfänger kann zum Beispiel der Auftraggeber, die Verwaltung oder die Eigentümer sein. Der Bonus wird ausgezahlt oder mit der zugehörigen Rechnung verrechnet. Höhe und Empfänger legen wir im Einzelfall fest.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Was ist der ElevonIQ-Nachhaltigkeitsnachweis?</summary>
+        <div class="faq-answer">Eine Bestätigung von ElevonIQ über den Einsatz eines generalüberholten Frequenzumrichters anstelle eines Neugeräts, mit Anlage, Gerätetyp, Seriennummer, Datum der Generalüberholung, Einbaudatum und Nachhaltigkeitsbonus. Der Nachweis wird von ElevonIQ als ausführendem Unternehmen ausgestellt und ist keine unabhängige Zertifizierung.</div>
       </details>
       <details class="faq-item">
         <summary>Muss mein Aufzugsunternehmen mitziehen?</summary>
