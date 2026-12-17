@@ -72,7 +72,7 @@ Offene Prüfliste für eine Vertiefung (je Anbieter: Aussage, Beleg, Quelle, Dat
 | 2 Jahre Garantie | entfernt; „Garantie laut Angebot“ als Vergleichskriterium | bestätigte Garantiebedingungen |
 | Lieferzeiten (1 Woche, 48 Std., 6–8 Wochen) | entfernt | – |
 | Einsparung „bis zu 50 %“ | entfernt | belegter, freigegebener Praxisfall |
-| Nachhaltigkeitsbonus 250 € | nicht mehr beworben (Hero, Kennzahlen, Preisblock, FAQ, Nachweis-iframe) | festgelegte und veröffentlichte Bedingungen |
+| Nachhaltigkeitsbonus 250 € | nicht mehr beworben (Hero, Kennzahlen, Preisblock, FAQ, Nachweis-iframe); **seit FREQ-001 wieder aufgenommen** als 250 bis 500 € je Gerät mit ElevonIQ-Nachweis (`freq-001.md`) | festgelegte und veröffentlichte Bedingungen (17.12.2026 freigegeben) |
 | Vor-Ort-Check in max. 5 Werktagen | ersetzt durch „Termin nach Verfügbarkeit“ | bestätigte Verfügbarkeit |
 | Ausbau beim Vor-Ort-Check inbegriffen | unverändert | bestätigen |
 | Preise 0 € / 989 € / 249 € | unverändert | – |
@@ -106,7 +106,7 @@ Diese Punkte sind nicht umgesetzt, sondern für die rechtliche Abnahme dokumenti
 1. **Keyword-Planner-Auswertung** fehlt noch (Suchvolumen für Preis, Kosten, Reparatur, Austausch, Lieferzeit, defekt, generalüberholt, Ersatzgerät). Danach Title/Meta und Abschnitt „Kosten und Lieferzeit“ nachschärfen.
 2. **Preis der Angebotsprüfung:** hier 249 € netto pro Gerät, auf dem Prüfbericht-Check „Angebot prüfen: 148 €“ (249 € dort = „Angebote einholen“). Einheitliche Preislogik festlegen; nicht geändert.
 3. Nachweise TÜV Süd, Garantiebedingungen, Verfügbarkeit Vor-Ort-Check, „Ausbau inbegriffen“.
-4. Bedingungen des Nachhaltigkeitsbonus.
+4. ~~Bedingungen des Nachhaltigkeitsbonus.~~ Erledigt mit FREQ-001 (17.12.2026): 250 bis 500 € je Gerät, Empfänger im Einzelfall, Nachweis wieder eingebunden; siehe `freq-001.md`.
 5. Praxisfall 21.05.2026: anonymisierte Beträge und Inhalte nach ausdrücklicher Freigabe; Bilder gemäß `docs/komponenten/vorher-nachher.md`.
 6. Kundenstimme nur mit dokumentierter Einwilligung.
 7. Mit Sha (PR #64): JPG/PNG für Typenschildfotos (P0 sieht „nur PDF“ vor); Felder `sf_telefon`, `sf_anlagenstatus`, `sf_auftraggeber`, `sf_rechnungsanschrift`, `sf_anlagenstandort`, `sf_beauftragung` in `userInfo` (P0 sieht max. 10 Textfelder vor); Bereitstellung der Ergebnisse im ELEVATOR HUB; Kennzeichnung kostenpflichtiger Beauftragungen im Backend.
