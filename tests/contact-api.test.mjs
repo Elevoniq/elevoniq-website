@@ -73,7 +73,6 @@ for (const [field, label] of [
   ["anzahl_aufzuege", "Anzahl Aufzüge"],
   ["standort", "Standort der Anlage\\(n\\)"],
   ["leistungsempfaenger", "Leistungsempfänger"],
-  ["leistungsempfaenger_anschrift", "Anschrift Leistungsempfänger"],
 ]) {
   test(`fehlendes Pflichtfeld ${field}: 400, keine Mail`, async () => {
     const r = await run({ ...COMPLETE, [field]: "   " });
@@ -84,10 +83,10 @@ for (const [field, label] of [
 }
 
 test("alle Anlagen-Pflichtfelder fehlen: eine Meldung mit allen Feldern", async () => {
-  const { anzahl_aufzuege, standort, leistungsempfaenger, leistungsempfaenger_anschrift, ...rest } = COMPLETE;
+  const { anzahl_aufzuege, standort, leistungsempfaenger, ...rest } = COMPLETE;
   const r = await run(rest);
   assert.equal(r.status, 400);
-  assert.match(r.body.error, /Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger, Anschrift Leistungsempfänger/);
+  assert.match(r.body.error, /Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger\./);
 });
 
 test("Name und E-Mail weiterhin Pflicht", async () => {
@@ -295,4 +294,12 @@ for (const bad of ["Teststraße 5, Berlin", "Teststraße 5", "10115", "Berlin 10
 test("Laengenlimit fuer Anschrift Leistungsempfänger", async () => {
   const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: "Teststraße 5, 10115 Berlin " + "x".repeat(500) });
   assert.equal(r.status, 400);
+});
+
+test("Anschrift Leistungsempfänger ist optional", async () => {
+  const { leistungsempfaenger_anschrift, ...rest } = COMPLETE;
+  const r = await run(rest);
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(r.mails[0].body.text, /Anschrift Leistungsempfänger/);
+  assert.equal((await run({ ...COMPLETE, leistungsempfaenger_anschrift: "   " })).status, 200);
 });

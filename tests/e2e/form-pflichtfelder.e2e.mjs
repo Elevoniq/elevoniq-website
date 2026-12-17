@@ -85,8 +85,10 @@ describe("Pflichtfelder auf allen Seiten mit gemeinsamem Anfrageformular", { con
         assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail\./);
         assert.equal(await form.locator('[aria-invalid="true"]').count(), 2);
       } else {
-        assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail, Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger( \(Name \/ Firma\))?, Anschrift Leistungsempfänger \(Straße, PLZ Ort\)\./);
-        assert.equal(await form.locator('[aria-invalid="true"]').count(), 6);
+        assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail, Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger( \(Name \/ Firma\))?\./);
+        assert.equal(await form.locator('[aria-invalid="true"]').count(), 5);
+        // Anschrift Leistungsempfänger ist optional und wird leer nicht markiert
+        assert.equal(await form.locator('[name="leistungsempfaenger_anschrift"][aria-invalid]').count(), 0);
       }
       assert.equal(await page.evaluate(() => document.activeElement.name), "name");
       // Optionale Felder werden nie markiert
@@ -97,9 +99,9 @@ describe("Pflichtfelder auf allen Seiten mit gemeinsamem Anfrageformular", { con
         const f = form.locator(`[name="${n}"]`);
         if (await f.count()) await f.fill(v);
       }
-      // E-Mail ungueltig; Anschrift ohne PLZ bleibt markiert (Pflichtformular)
+      // E-Mail ungueltig; eine angegebene Anschrift ohne PLZ wird beim Absenden ebenfalls gemeldet
       const hasAnschrift = (await form.locator('[name="leistungsempfaenger_anschrift"]').count()) > 0;
-      assert.equal(await form.locator('[aria-invalid="true"]').count(), hasAnschrift ? 2 : 1, "Markierung verschwindet beim Ausfuellen");
+      assert.equal(await form.locator('[aria-invalid="true"]').count(), 1, "Markierung verschwindet beim Ausfuellen");
       await submit.click();
       await page.waitForTimeout(150);
       assert.equal(apiCalls, 0);

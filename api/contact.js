@@ -236,12 +236,11 @@ export default async function handler(request) {
     if (!raw.anzahl_aufzuege) missing.push('Anzahl Aufzüge');
     if (!raw.standort) missing.push('Standort der Anlage(n)');
     if (!raw.leistungsempfaenger) missing.push('Leistungsempfänger');
-    if (!raw.leistungsempfaenger_anschrift) missing.push('Anschrift Leistungsempfänger');
     if (missing.length) {
       return err(400, `Bitte füllen Sie alle Pflichtfelder aus: ${missing.join(', ')}.`);
     }
-    // Anschrift mit PLZ (4 oder 5 Ziffern) und Ort
-    if (!/(^|\D)\d{4,5}\s+\S/.test(raw.leistungsempfaenger_anschrift)) {
+    // Anschrift optional (Ludwig, 17.12.2026); wenn angegeben, mit PLZ (4 oder 5 Ziffern) und Ort
+    if (raw.leistungsempfaenger_anschrift && !/(^|\D)\d{4,5}\s+\S/.test(raw.leistungsempfaenger_anschrift)) {
       return err(400, 'Bitte geben Sie die Anschrift des Leistungsempfängers mit PLZ und Ort an.');
     }
   }
