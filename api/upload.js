@@ -16,6 +16,16 @@ const MAX_TOTAL_FILE_BYTES = 4 * 1024 * 1024; // Summe aller Dateien, wie im For
 // Vercel nimmt hoechstens 4,5 MB je Request an. Ganze Anfrage inkl. Multipart-Overhead
 // (Feldnamen, Trennzeilen, Turnstile-Token, userInfo) wird vor dem Parsen begrenzt.
 const MAX_REQUEST_BYTES = 4_500_000;
+// upload-security-remediation (17.12.2026): Textfelder hoechstens 16 KiB je Feld
+const MAX_USERINFO_BYTES = 16 * 1024;
+const UPSTREAM_TIMEOUT_MS = 24_000;
+
+function upstreamTimeoutSignal() {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  return controller.signal;
+}
 
 // S-02: Allowlist — kein angreiferkontrollierter Wert darf in die Backend-URL interpoliert werden.
 // Werte entsprechen den drei Upload-Formularen (pruefbericht-check, angebotspruefung, frequenzumrichter).
@@ -467,6 +477,12 @@ async function handleUpload(request) {
   };
   if (idempotencyKey) upstreamHeaders['Idempotency-Key'] = idempotencyKey;
 
+  // Backend-Grenze: hoechstens 10 Textfelder zu je 16 KiB. An das Backend geht nur userInfo als Textfeld.
+  const userInfoText = upstreamData.get('userInfo');
+  if (typeof userInfoText === 'string' && new TextEncoder().encode(userInfoText).length > MAX_USERINFO_BYTES) {
+    return err('FORM_INVALID', 'Die Angaben im Formular sind zu umfangreich.');
+  }
+
   let upstream;
   try {
     upstream = await fetch(
@@ -475,6 +491,8 @@ async function handleUpload(request) {
         method: 'POST',
         headers: upstreamHeaders,
         body: upstreamData,
+        // Begrenzte Wartezeit (remediation 7): Vercel beendet Edge-Antworten ohnehin nach 25 s
+        signal: upstreamTimeoutSignal(),
       }
     );
   } catch {
@@ -507,7 +525,7 @@ async function handleUpload(request) {
     // Schluessel selbst nie loggen; nur der Hinweis fuer das Team
     console.error('[upload] ALARM: HUB_API_KEY wird vom Backend abgelehnt (401). Vercel-Variable und LANDING_PAGE_UPLOAD_API_KEY abgleichen.');
   }
-  if (upstreamCode === 'CLIENT_IP_REQUIRED' || upstreamCode === 'UPLOAD_IDENTITY_MISMATCH') {
+  if (upstreamCode === 'CLIENT_IP_REQUIRED' || upstreamCode === 'UPLOAD_IDENTITY_MISMATCH' || upstreamCode === 'UPLOAD_CONFIRMATION_EMAIL_FAILED') {
     console.error('[upload] ALARM: Backend-Vertrag verletzt', JSON.stringify({ queueType, upstreamCode }));
   }
   return err(code, undefined, readRetryAfter(upstream.headers.get('retry-after')));

@@ -249,7 +249,8 @@
       };
       // E-Mail-Bestaetigung vor der Verarbeitung (Backend-Handoff 17.12.2026): Das Backend meldet
       // pending_verification; die Verarbeitung startet erst, wenn der Link in der E-Mail geoeffnet wurde.
-      var CONFIRM_STEP = 'E-Mail-Adresse bestätigen: Sie erhalten in Kürze eine E-Mail mit einem Bestätigungslink. Erst nach Ihrer Bestätigung bearbeiten wir Ihre Unterlagen. Bitte prüfen Sie auch den Spam-Ordner.';
+      // Link ist 24 Stunden gueltig; unbestaetigte Uploads loescht das Backend (upload-security-remediation).
+      var CONFIRM_STEP = 'E-Mail-Adresse bestätigen: Sie erhalten in Kürze eine E-Mail mit einem Bestätigungslink. Er ist 24 Stunden gültig. Erst nach Ihrer Bestätigung bearbeiten wir Ihre Unterlagen; ohne Bestätigung werden sie gelöscht. Bitte prüfen Sie auch den Spam-Ordner.';
       var params = new URLSearchParams(window.location.search);
       var p = params.get('produkt');
       var confirm = params.get('bestaetigung') === '1';

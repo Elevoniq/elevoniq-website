@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 
 // Verhaltenstest fuer api/upload.js: echter Handler, echter Multipart-Parser, kein Netz.
@@ -833,3 +834,46 @@ test("Handoff: Alarm im Log bei CLIENT_IP_REQUIRED, ohne IP und E-Mail", withMoc
   assert.match(log, /ALARM: Backend-Vertrag verletzt/);
   assert.doesNotMatch(log, /203\.0\.113|max@example/);
 }, () => new Response(JSON.stringify({ errorCode: "CLIENT_IP_REQUIRED", status: 400 }), { status: 400 })));
+
+// ── upload-security-remediation (17.12.2026) ────────────────────────────────
+test("Remediation: exakte pending_verification-Antwort aus der Backend-Doku wird erkannt", withMockedNetwork(async () => {
+  const response = await handler(pbRequest(PB_FILE));
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  assert.deepEqual(JSON.parse(text), { ok: true, pendingVerification: true });
+  assert.doesNotMatch(text, /pendingUploadId|expiresAt|Vertrag\.pdf|0b7e/);
+}, () => new Response(JSON.stringify({
+  status: "pending_verification",
+  pendingUploadId: "0b7e4f2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+  expiresAt: "2026-12-18T12:00:00.000Z",
+  reused: false,
+  documents: [{ originalName: "Vertrag.pdf", status: "pending_verification" }],
+}), { status: 200 })));
+
+test("Remediation: UPLOAD_CONFIRMATION_EMAIL_FAILED → vorübergehend nicht erreichbar, Alarm im Log", withMockedNetwork(async () => {
+  let response;
+  const log = await captureConsole(async () => { response = await handler(pbRequest(PB_FILE)); });
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).code, "UPSTREAM_UNAVAILABLE");
+  assert.match(log, /ALARM: Backend-Vertrag verletzt.*UPLOAD_CONFIRMATION_EMAIL_FAILED/);
+}, () => new Response(JSON.stringify({ errorCode: "UPLOAD_CONFIRMATION_EMAIL_FAILED", status: 500 }), { status: 500 })));
+
+test("Remediation: userInfo über 16 KiB wird vor dem Backend abgelehnt", withMockedNetwork(async (calls) => {
+  const res = await handler(browserRequest([
+    { name: "sf_pruefbericht_datei", ...PB_FILE },
+    { name: "sf_email", value: "max@example.com" },
+    { name: "sf_nachricht", value: "x".repeat(17 * 1024) },
+    TURNSTILE_PART,
+    { name: "queueType", value: "assessment-report" },
+  ]));
+  assert.equal(res.status, 400);
+  assert.equal(calls.length, 0);
+}));
+
+test("Remediation: Backend-Aufruf hat ein Zeitlimit, Turnstile-Token geht nicht ins Backend", withMockedNetwork(async (calls) => {
+  await handler(pbRequest(PB_FILE));
+  assert.ok(calls.length === 1);
+  const userInfo = JSON.parse(calls[0].body.get("userInfo"));
+  assert.equal(userInfo["cf-turnstile-response"], undefined);
+  assert.match(readFileSync(new URL("../api/upload.js", import.meta.url), "utf8"), /signal: upstreamTimeoutSignal\(\)/);
+}));
