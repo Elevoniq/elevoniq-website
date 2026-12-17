@@ -130,7 +130,7 @@ async function session({ consent, apiStatus = 200, gtag = "fake" }) {
     const f = s.page.locator(".js-contact-form").first();
     for (const [name, val] of [["name", "Test Person"], ["email", "test@example.com"],
       ["telefon", "+49 30 123"], ["anzahl_aufzuege", "2"], ["standort", "Teststr. 1, 10115 Berlin"],
-      ["leistungsempfaenger", "Test GmbH"]]) {
+      ["leistungsempfaenger", "Test GmbH"], ["leistungsempfaenger_anschrift", "Teststraße 5, 10115 Berlin"]]) {
       const i = f.locator(`[name="${name}"]`);
       if (await i.count()) await i.fill(val);
     }

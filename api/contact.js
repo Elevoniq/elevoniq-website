@@ -99,6 +99,7 @@ function buildMailBody(fields) {
     fields.anzahl_aufzuege ? `Anzahl Aufzüge: ${fields.anzahl_aufzuege}` : null,
     fields.standort ? `Standort: ${fields.standort}` : null,
     fields.leistungsempfaenger ? `Leistungsempfänger: ${fields.leistungsempfaenger}` : null,
+    fields.leistungsempfaenger_anschrift ? `Anschrift Leistungsempfänger: ${fields.leistungsempfaenger_anschrift}` : null,
     fields.rechnungsempfaenger ? `Rechnungsempfänger: ${fields.rechnungsempfaenger}` : null,
     fields.baujahr ? `Baujahr Aufzug(e): ${fields.baujahr}` : null,
     fields.vertragsende ? `Aktuelles Vertragsende: ${fields.vertragsende}` : null,
@@ -200,6 +201,7 @@ export default async function handler(request) {
     anzahl_aufzuege:     (formData.get('anzahl_aufzuege') || '').trim(),
     standort:            (formData.get('standort') || '').trim(),
     leistungsempfaenger: (formData.get('leistungsempfaenger') || '').trim(),
+    leistungsempfaenger_anschrift: (formData.get('leistungsempfaenger_anschrift') || '').trim(),
     rechnungsempfaenger: (formData.get('rechnungsempfaenger') || '').trim(),
     baujahr:             (formData.get('baujahr') || '').trim(),             // nur Modernisierung
     vertragsende:        (formData.get('vertragsende') || '').trim(),        // nur Wartungsvertrag ausschreiben
@@ -234,15 +236,20 @@ export default async function handler(request) {
     if (!raw.anzahl_aufzuege) missing.push('Anzahl Aufzüge');
     if (!raw.standort) missing.push('Standort der Anlage(n)');
     if (!raw.leistungsempfaenger) missing.push('Leistungsempfänger');
+    if (!raw.leistungsempfaenger_anschrift) missing.push('Anschrift Leistungsempfänger');
     if (missing.length) {
       return err(400, `Bitte füllen Sie alle Pflichtfelder aus: ${missing.join(', ')}.`);
+    }
+    // Anschrift mit PLZ (4 oder 5 Ziffern) und Ort
+    if (!/(^|\D)\d{4,5}\s+\S/.test(raw.leistungsempfaenger_anschrift)) {
+      return err(400, 'Bitte geben Sie die Anschrift des Leistungsempfängers mit PLZ und Ort an.');
     }
   }
 
   // Längen-Limits (kein PII-Logging bei Überschreitung)
   if (raw.name.length > 200 || raw.email.length > 254 || raw.nachricht.length > 5000
     || raw.telefon.length > 100 || raw.unternehmen.length > 300 || raw.anzahl_aufzuege.length > 100 || raw.standort.length > 500
-    || raw.leistungsempfaenger.length > 300 || raw.rechnungsempfaenger.length > 300
+    || raw.leistungsempfaenger.length > 300 || raw.leistungsempfaenger_anschrift.length > 500 || raw.rechnungsempfaenger.length > 300
     || raw.baujahr.length > 100 || raw.vertragsende.length > 100
     || raw.quick_check.length > QUICK_CHECK_MAX) {
     return err(400, 'Ein Feld überschreitet die maximale Länge.');
