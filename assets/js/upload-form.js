@@ -34,6 +34,7 @@
     IMAGE_CONVERSION_FAILED: { field: 'file', message: 'Das Foto konnte nicht in ein PDF umgewandelt werden.', fix: 'Bitte wählen Sie ein anderes Foto aus oder senden Sie es per E-Mail.', mail: true },
     FILE_EMPTY: { field: 'file', message: 'Die ausgewählte Datei ist leer.', fix: 'Bitte wählen Sie die Datei erneut aus.' },
     FILE_REQUIRED: { field: 'file', message: 'Bitte wählen Sie eine Datei aus.', fix: 'Tippen Sie auf das Upload-Feld und wählen Sie ein PDF oder Foto aus.' },
+    COVERAGE_FILES: { field: 'file', message: 'Für den Angebotsabgleich brauchen wir genau einen Prüfbericht und genau ein Angebot.', fix: 'Wählen Sie je eine Datei aus: oben den Prüfbericht, darunter das Reparaturangebot. Mehrseitige Unterlagen bitte als ein PDF.' },
     TOO_MANY_FILES: { field: 'file', message: 'Es sind zu viele Dateien ausgewählt.', fix: 'Möglich sind bis zu 5 Dateien. Wählen Sie die wichtigsten aus; weitere können Sie per E-Mail senden.', mail: true },
     FILE_TOO_LARGE: { field: 'file', message: 'Eine Datei ist größer als 4 MB.', fix: 'Fotos verkleinern wir automatisch. Bei großen PDFs laden Sie bitte nur die nötigen Seiten hoch oder senden die Unterlagen per E-Mail.', mail: true },
     PAYLOAD_TOO_LARGE: { field: 'file', message: 'Die Dateien sind zusammen zu groß.', fix: 'Möglich sind 4 MB. Fotos verkleinern wir automatisch. Bei großen PDFs laden Sie bitte nur die nötigen Seiten hoch oder senden die Unterlagen per E-Mail.', mail: true },

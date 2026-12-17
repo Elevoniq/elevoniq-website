@@ -20,7 +20,9 @@ registerHooks({
 
 const { default: handler } = await import("../api/upload.js");
 
-const UPSTREAM_BASE = "https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/";
+const UPSTREAM_BASE = "https://hub-backend.elevoniq.de/api/v1/landing-page-document"; // beide Routen: -documents und -document-analyses
+const REVIEW_BASE = "https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/";
+const AI_PB_URL = "https://hub-backend.elevoniq.de/api/v1/landing-page-document-analyses/upload/assessment-report";
 const TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const PDF_BYTES = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
 
@@ -115,7 +117,7 @@ test(
 
     assert.equal(response.status, 201, `Erwartet Weiterleitung an den Hub, erhalten: ${await response.clone().text()}`);
     assert.equal(upstreamCalls.length, 1);
-    assert.equal(upstreamCalls[0].url, `${UPSTREAM_BASE}quotation`);
+    assert.equal(upstreamCalls[0].url, `${REVIEW_BASE}quotation`);
 
     const forwarded = upstreamCalls[0].body.getAll("files");
     assert.deepEqual(forwarded.map((f) => f.name), ["angebot.pdf"], "Nur die echte Datei darf an den Hub gehen");
@@ -147,7 +149,7 @@ test(
 
     assert.equal(response.status, 201, `Erwartet Weiterleitung an den Hub, erhalten: ${await response.clone().text()}`);
     assert.equal(upstreamCalls.length, 1);
-    assert.equal(upstreamCalls[0].url, `${UPSTREAM_BASE}other-documents`);
+    assert.equal(upstreamCalls[0].url, `${REVIEW_BASE}other-documents`);
     assert.equal(upstreamCalls[0].body.getAll("files").length, 0, "Der leere Eintrag darf nicht als Datei weitergehen");
   }),
 );
@@ -702,7 +704,9 @@ const pbOrder = (extra = {}) => [TURNSTILE_PART, { name: "queueType", value: "as
   { name: "sf_pruefbericht_datei", filename: "a.pdf", type: "application/pdf", content: PDF_BYTES },
   { name: "sf_email", value: "kunde@example.com" }, { name: "sf_besteller_typ", value: "unternehmer" },
   { name: "sf_agb", value: "on" }, { name: "widerrufsverzicht", value: "on" },
-  ...Object.entries(extra).map(([name, value]) => ({ name, value }))];
+  ...Object.entries(extra).map(([name, value]) => ({ name, value })),
+  // "Angebot prüfen" braucht seit 17.12.2026 zusätzlich das Reparaturangebot (quotation-coverage)
+  ...(extra.sf_anliegen === "angebot_pruefen" ? [{ name: "sf_angebot_datei", filename: "angebot.pdf", type: "application/pdf", content: PDF_BYTES }] : [])];
 async function withPbOrders(value, run) {
   const prev = process.env.PB_ORDERS_ENABLED;
   if (value === undefined) delete process.env.PB_ORDERS_ENABLED; else process.env.PB_ORDERS_ENABLED = value;
@@ -876,4 +880,99 @@ test("Remediation: Backend-Aufruf hat ein Zeitlimit, Turnstile-Token geht nicht 
   const userInfo = JSON.parse(calls[0].body.get("userInfo"));
   assert.equal(userInfo["cf-turnstile-response"], undefined);
   assert.match(readFileSync(new URL("../api/upload.js", import.meta.url), "utf8"), /signal: upstreamTimeoutSignal\(\)/);
+}));
+
+// ── Prüfbericht-Check kostenlos → KI-Analyse (Entscheidung Ludwig, 17.12.2026) ──
+function pbWithAnliegen(anliegen) {
+  const parts = [
+    { name: "sf_pruefbericht_datei", ...PB_FILE },
+    { name: "sf_email", value: "max@example.com" },
+    { name: "sf_vorname", value: "Max" },
+    { name: "sf_nachname", value: "Muster" },
+    TURNSTILE_PART,
+    { name: "queueType", value: "assessment-report" },
+  ];
+  if (anliegen !== undefined) parts.push({ name: "sf_anliegen", value: anliegen });
+  return browserRequest(parts);
+}
+
+test("PB kostenlos (einordnen) geht an die KI-Analyse-Route mit fullName und language", withMockedNetwork(async (calls) => {
+  const res = await handler(pbWithAnliegen("einordnen"));
+  assert.equal(res.status, 201);
+  assert.equal(calls[0].url, AI_PB_URL);
+  const info = JSON.parse(calls[0].body.get("userInfo"));
+  assert.equal(info.email, "max@example.com");
+  assert.equal(info.fullName, "Max Muster");
+  assert.equal(info.language, "de");
+  assert.equal(calls[0].body.get("schemaVersion"), null, "Standard-Schema des Backends");
+  assert.equal(calls[0].headers.get("x-upload-client-ip"), "203.0.113.10");
+}));
+
+test("PB ohne Anliegen-Feld gilt als kostenlos → KI-Analyse-Route", withMockedNetwork(async (calls) => {
+  await handler(pbWithAnliegen(undefined));
+  assert.equal(calls[0].url, AI_PB_URL);
+}));
+
+test("PB Angebote einholen (249 €) bleibt im E-Mail-Review-Workflow", withMockedNetwork(async (calls) => {
+  await handler(pbWithAnliegen("angebote_einholen"));
+  assert.equal(calls[0].url, `${REVIEW_BASE}assessment-report`);
+  assert.equal(calls[0].body.getAll("files").length, 1);
+  assert.equal(JSON.parse(calls[0].body.get("userInfo")).language, undefined);
+}));
+
+test("Unbekanntes Anliegen fällt nicht auf die KI-Route", withMockedNetwork(async (calls) => {
+  await handler(pbWithAnliegen("irgendwas"));
+  assert.equal(calls[0].url, `${REVIEW_BASE}assessment-report`);
+}));
+
+test("KI-Route: Antwort documents[] mit pending_verification wird erkannt", withMockedNetwork(async () => {
+  const res = await handler(pbWithAnliegen("einordnen"));
+  assert.deepEqual(await res.json(), { ok: true, pendingVerification: true });
+}, () => new Response(JSON.stringify({ message: "Upload received.", status: "pending_verification", pendingUploadId: "x", reused: false, documents: [{ originalName: "bericht.pdf", status: "pending_verification" }] }), { status: 200 })));
+
+// ── Angebot prüfen (148 €) → KI-Abgleich quotation-coverage (Backend 17.12.2026) ──
+const COVERAGE_URL = "https://hub-backend.elevoniq.de/api/v1/landing-page-document-analyses/upload/quotation-coverage";
+function coverageRequest({ reports = 1, quotations = 1 } = {}) {
+  const parts = [TURNSTILE_PART, { name: "queueType", value: "assessment-report" }];
+  for (let i = 0; i < reports; i++) parts.push({ name: "sf_pruefbericht_datei", filename: `bericht${i}.pdf`, type: "application/pdf", content: PDF_BYTES });
+  for (let i = 0; i < quotations; i++) parts.push({ name: "sf_angebot_datei", filename: `angebot${i}.pdf`, type: "application/pdf", content: PDF_BYTES });
+  parts.push({ name: "sf_email", value: "max@example.com" }, { name: "sf_vorname", value: "Max" }, { name: "sf_anliegen", value: "angebot_pruefen" });
+  return browserRequest(parts);
+}
+
+test("Angebot prüfen: genau ein Prüfbericht als assessmentReport und ein Angebot als quotation an quotation-coverage", withMockedNetwork(async (calls) => {
+  const res = await handler(coverageRequest());
+  assert.equal(res.status, 201, await res.clone().text());
+  assert.equal(calls[0].url, COVERAGE_URL);
+  const report = calls[0].body.getAll("assessmentReport");
+  const quotation = calls[0].body.getAll("quotation");
+  assert.equal(report.length, 1);
+  assert.equal(quotation.length, 1);
+  assert.equal(report[0].name, "bericht0.pdf");
+  assert.equal(quotation[0].name, "angebot0.pdf");
+  assert.equal(calls[0].body.getAll("files").length, 0, "kein files-Feld auf dieser Route");
+  const info = JSON.parse(calls[0].body.get("userInfo"));
+  assert.equal(info.email, "max@example.com");
+  assert.equal(info.language, "de");
+  assert.equal(info.sf_angebot_dateiname, "angebot0.pdf");
+  assert.equal(calls[0].headers.get("x-upload-email"), "max@example.com");
+}));
+
+for (const [label, counts] of [["ohne Angebot", { quotations: 0 }], ["zwei Angebote", { quotations: 2 }], ["zwei Prüfberichte", { reports: 2 }], ["ohne Prüfbericht", { reports: 0 }]]) {
+  test(`Angebot prüfen ${label}: COVERAGE_FILES, nichts geht an den Hub`, withMockedNetwork(async (calls) => {
+    const res = await handler(coverageRequest(counts));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).code, "COVERAGE_FILES");
+    assert.equal(calls.length, 0);
+  }));
+}
+
+test("Prüfbericht-Queue: Angebotsdatei bei anderem Anliegen wird abgelehnt", withMockedNetwork(async (calls) => {
+  const parts = [TURNSTILE_PART, { name: "queueType", value: "assessment-report" },
+    { name: "sf_pruefbericht_datei", filename: "b.pdf", type: "application/pdf", content: PDF_BYTES },
+    { name: "sf_angebot_datei", filename: "a.pdf", type: "application/pdf", content: PDF_BYTES },
+    { name: "sf_email", value: "max@example.com" }, { name: "sf_anliegen", value: "einordnen" }];
+  const res = await handler(browserRequest(parts));
+  assert.equal((await res.json()).code, "FORM_INVALID");
+  assert.equal(calls.length, 0);
 }));

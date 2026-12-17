@@ -523,6 +523,12 @@
             <small id="pb-file-status" class="ev-file-status" aria-live="polite"></small>
             <input type="file" id="pb-file-input" name="sf_pruefbericht_datei" accept=".pdf,.jpg,.jpeg,.png" multiple required aria-labelledby="pb-file-title" aria-describedby="pb-file-hint pb-file-status">
           </label>
+          <label class="ev-field-upload" for="pb-angebot-input" id="pb-angebot-field" hidden style="display:none;">
+            <span id="pb-angebot-title">Reparaturangebot hochladen</span>
+            <small id="pb-angebot-hint">Für „Angebot prüfen“: genau ein Angebot · PDF, JPG oder PNG · Prüfbericht und Angebot zusammen max. 4 MB</small>
+            <small id="pb-angebot-status" class="ev-file-status" aria-live="polite"></small>
+            <input type="file" id="pb-angebot-input" name="sf_angebot_datei" accept=".pdf,.jpg,.jpeg,.png" disabled aria-labelledby="pb-angebot-title" aria-describedby="pb-angebot-hint pb-angebot-status">
+          </label>
           <input type="email" name="sf_email" class="ev-field" placeholder="E-Mail-Adresse *" autocomplete="email" required aria-label="E-Mail-Adresse">
           <div class="ev-field-row">
             <input type="text" name="sf_vorname" class="ev-field" placeholder="Vorname" autocomplete="given-name" aria-label="Vorname (optional)">
@@ -737,6 +743,31 @@
   var input=document.getElementById('pb-file-input');
   var status=document.getElementById('pb-file-status');
   if(window.EIQUpload) window.EIQUpload.watch(input,status);
+  var aInput=document.getElementById('pb-angebot-input');
+  if(window.EIQUpload&&aInput) window.EIQUpload.watch(aInput,document.getElementById('pb-angebot-status'));
+}());
+
+/* Angebot prüfen (148 €): Prüfbericht + Reparaturangebot, je genau eine Datei (KI-Abgleich quotation-coverage).
+   Das Angebotsfeld ist sonst ausgeblendet und deaktiviert, wird also nicht gesendet. */
+function pbIsCoverage(){ return document.getElementById('pb-anliegen-select').value==='angebot_pruefen'; }
+(function(){
+  var select=document.getElementById('pb-anliegen-select');
+  var field=document.getElementById('pb-angebot-field');
+  var aInput=document.getElementById('pb-angebot-input');
+  var title=document.getElementById('pb-file-title');
+  var hint=document.getElementById('pb-file-hint');
+  var hintDefault=hint.textContent;
+  function sync(){
+    var on=pbIsCoverage();
+    field.hidden=!on;
+    field.style.display=on?'':'none';
+    aInput.disabled=!on;
+    aInput.required=on;
+    title.textContent=on?'Prüfbericht hochladen (genau eine Datei)':'Prüfbericht hochladen';
+    hint.textContent=on?'PDF, JPG oder PNG · genau eine Datei · mehrseitige Berichte bitte als ein PDF':hintDefault;
+  }
+  select.addEventListener('change',sync);
+  sync();
 }());
 
 /* Bestellschalter: data-pb-orders="off" (Standard) → kostenpflichtige Anliegen nur als unverbindliche
@@ -796,25 +827,38 @@ document.getElementById('pruefbericht-form').addEventListener('submit',function(
   var success=document.getElementById('pb-success');
   var error=document.getElementById('pb-error');
   var fileInput=document.getElementById('pb-file-input');
+  var angebotInput=document.getElementById('pb-angebot-input');
+  var coverage=pbIsCoverage();
   var U=window.EIQUpload;
   success.style.display='none';
   error.style.display='none';
-  if(U) U.clearFieldError(fileInput);
+  if(U){ U.clearFieldError(fileInput); U.clearFieldError(angebotInput); }
   var firstInvalid=getFirstInvalidField(form);
   if(firstInvalid){
-    if(firstInvalid===fileInput&&U){
+    if((firstInvalid===fileInput||firstInvalid===angebotInput)&&U){
       var info=U.describe('FILE_REQUIRED');
-      info.message='Bitte wählen Sie Ihren Prüfbericht aus.';
-      U.showFieldError(fileInput,info);
+      info.message=firstInvalid===angebotInput?'Bitte wählen Sie das Reparaturangebot aus.':'Bitte wählen Sie Ihren Prüfbericht aus.';
+      U.showFieldError(firstInvalid,info);
     }
     error.textContent='Bitte füllen Sie alle Pflichtfelder aus und laden Sie Ihren Prüfbericht hoch.';
     error.style.display='block';
     if(typeof firstInvalid.focus==='function') firstInvalid.focus();
-    var scrollTarget=firstInvalid===fileInput?(fileInput.closest('label')||fileInput):firstInvalid;
+    var scrollTarget=(firstInvalid===fileInput||firstInvalid===angebotInput)?(firstInvalid.closest('label')||firstInvalid):firstInvalid;
     if(typeof scrollTarget.scrollIntoView==='function'){
       scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     return;
+  }
+  if(coverage&&U){
+    var bad=fileInput.files.length!==1?fileInput:(angebotInput.files.length!==1?angebotInput:null);
+    if(bad){
+      var cinfo=U.describe('COVERAGE_FILES');
+      U.showFieldError(bad,cinfo);
+      error.textContent=cinfo.message;
+      error.style.display='block';
+      if(typeof bad.focus==='function') bad.focus();
+      return;
+    }
   }
   U.submit({
     form:form,
@@ -822,7 +866,7 @@ document.getElementById('pruefbericht-form').addEventListener('submit',function(
     summary:error,
     queueType:'assessment-report',
     produkt:'pruefbericht-check',
-    fileInputs:[fileInput],
+    fileInputs:coverage?[fileInput,angebotInput]:[fileInput],
     emailInput:form.querySelector('[name="sf_email"]'),
     busyText:'Wird hochgeladen…',
     onSuccess:function(result){

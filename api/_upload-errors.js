@@ -24,6 +24,7 @@ export const UPLOAD_ERRORS = {
   PAYLOAD_TOO_LARGE: { status: 413, message: 'Die Dateien sind insgesamt zu groß.' },
   TOO_MANY_FILES: { status: 400, message: 'Es wurden zu viele Dateien ausgewählt.' },
   FILE_REQUIRED: { status: 400, message: 'Bitte wählen Sie eine Datei aus.' },
+  COVERAGE_FILES: { status: 400, message: 'Für den Angebotsabgleich brauchen wir genau einen Prüfbericht und genau ein Angebot.' },
   PDF_ACTIVE_CONTENT: { status: 400, message: 'Das PDF enthält aktive Inhalte und wurde abgelehnt.' },
   // Formular
   EMAIL_INVALID: { status: 400, message: 'Bitte geben Sie eine gültige E-Mail-Adresse an.' },

@@ -316,10 +316,37 @@ test("Bestellschalter aus: Bestellblock verborgen, kostenpflichtige Anliegen als
   assert.ok(await s.page.isVisible("text=Mit dem Absenden geben Sie keine Bestellung ab."));
   await s.fill();
   await s.page.setInputFiles("#pb-file-input", [pdf("pruefbericht.pdf")]);
+  // Angebot prüfen braucht das Reparaturangebot (quotation-coverage); ohne geht nichts raus
+  assert.ok(await s.page.isVisible("#pb-angebot-field"));
+  await s.page.click("#pb-submit");
+  await s.page.waitForTimeout(300);
+  assert.equal(s.uploads.length, 0);
+  await s.page.setInputFiles("#pb-angebot-input", [pdf("angebot.pdf")]);
   await s.page.click("#pb-submit");
   await s.page.waitForURL(/\/danke\//, { timeout: 15000 });
   assert.equal(s.uploads.length, 1);
   assert.match(s.uploads[0], /name="sf_anliegen"\r\n\r\nangebot_pruefen/);
+  assert.match(s.uploads[0], /name="sf_angebot_datei"; filename="angebot.pdf"/);
   for (const k of ["sf_agb", "widerrufsverzicht", "sf_besteller_typ", "sf_widerruf"]) assert.doesNotMatch(s.uploads[0], new RegExp(`name="${k}"`), k);
+  await s.context.close();
+});
+
+test("Angebotsfeld nur bei „Angebot prüfen“ sichtbar; zwei Prüfberichte werden dort abgefangen", async () => {
+  const s = await session({ consent: "decline" });
+  assert.equal(await s.page.isVisible("#pb-angebot-field"), false);
+  assert.equal(await s.page.isDisabled("#pb-angebot-input"), true);
+  await s.page.selectOption("#pb-anliegen-select", "angebote_einholen");
+  assert.equal(await s.page.isVisible("#pb-angebot-field"), false);
+  await s.page.selectOption("#pb-anliegen-select", "angebot_pruefen");
+  assert.equal(await s.page.isVisible("#pb-angebot-field"), true);
+  await s.fill();
+  await s.page.setInputFiles("#pb-file-input", [pdf("teil1.pdf"), pdf("teil2.pdf")]);
+  await s.page.setInputFiles("#pb-angebot-input", [pdf("angebot.pdf")]);
+  await s.page.click("#pb-submit");
+  await s.page.waitForSelector("#pb-error", { state: "visible" });
+  assert.match(await s.page.textContent("#pb-error"), /genau einen Prüfbericht und genau ein Angebot/);
+  assert.equal(s.uploads.length, 0);
+  await s.page.selectOption("#pb-anliegen-select", "einordnen");
+  assert.equal(await s.page.isVisible("#pb-angebot-field"), false);
   await s.context.close();
 });
