@@ -113,6 +113,12 @@ const PB_QUEUE = 'assessment-report';
 //   /v1/landing-page-documents/upload/:queueType
 const HUB_BASE = 'https://hub-backend.elevoniq.de/api';
 const AI_ANALYSIS_ROUTE = `${HUB_BASE}/v1/landing-page-document-analyses/upload/assessment-report`;
+// "Angebot prüfen" (148 €): Prüfbericht + Reparaturangebot gemeinsam, KI-Abgleich (Backend 17.12.2026).
+// Genau ein PDF im Feld assessmentReport und genau eines im Feld quotation.
+const QUOTATION_COVERAGE_ROUTE = `${HUB_BASE}/v1/landing-page-document-analyses/upload/quotation-coverage`;
+const PB_COVERAGE_ANLIEGEN = 'angebot_pruefen';
+const PB_REPORT_FIELD = 'sf_pruefbericht_datei';
+const PB_QUOTATION_FIELD = 'sf_angebot_datei';
 const REVIEW_ROUTES = {
   'assessment-report': `${HUB_BASE}/v1/landing-page-documents/upload/assessment-report`,
   quotation: `${HUB_BASE}/v1/landing-page-documents/upload/quotation`,
@@ -123,6 +129,7 @@ export function upstreamRouteFor(queueType, info) {
   if (queueType === PB_QUEUE) {
     const anliegen = info && typeof info.sf_anliegen === 'string' ? info.sf_anliegen : '';
     if (!anliegen || anliegen === 'einordnen') return { url: AI_ANALYSIS_ROUTE, workflow: 'ai-analysis' };
+    if (anliegen === PB_COVERAGE_ANLIEGEN) return { url: QUOTATION_COVERAGE_ROUTE, workflow: 'quotation-coverage' };
   }
   return { url: REVIEW_ROUTES[queueType], workflow: 'email-review' };
 }
@@ -392,6 +399,18 @@ async function handleUpload(request) {
     }
   }
 
+  // Angebotsabgleich: genau ein Prüfbericht und genau ein Angebot. Das Angebotsfeld gibt es nur dort.
+  const rawAnliegen = queueType === PB_QUEUE ? String(formData.get('sf_anliegen') || '') : '';
+  const isCoverage = rawAnliegen === PB_COVERAGE_ANLIEGEN;
+  const countIn = (field) => formData.getAll(field).filter((v) => v instanceof File && !isEmptyFileEntry(v)).length;
+  if (isCoverage) {
+    if (countIn(PB_REPORT_FIELD) !== 1 || countIn(PB_QUOTATION_FIELD) !== 1 || files.length !== 2) {
+      return err('COVERAGE_FILES');
+    }
+  } else if (queueType === PB_QUEUE && countIn(PB_QUOTATION_FIELD) > 0) {
+    return err('FORM_INVALID');
+  }
+
   const upstreamData = new FormData();
   const meta = {};
   // Dateinamen je Feld sammeln: Beim Sammelupload kommen mehrere Dateien unter demselben
@@ -405,7 +424,11 @@ async function handleUpload(request) {
     if (key === 'cf-turnstile-response') continue;
     if (isEmptyFileEntry(value)) continue;
     if (value instanceof File) {
-      upstreamData.append('files', value);
+      if (isCoverage) {
+        upstreamData.append(key === PB_QUOTATION_FIELD ? 'quotation' : 'assessmentReport', value);
+      } else {
+        upstreamData.append('files', value);
+      }
       if (!filesByKey[key]) filesByKey[key] = [];
       filesByKey[key].push(value.name);
     } else if (key === 'userInfo') {
@@ -449,6 +472,7 @@ async function handleUpload(request) {
       ...meta,
       // Bleibt ein String (kommagetrennt), damit sich fuer den Hub bei Einzeluploads nichts aendert.
       ...(filesByKey['sf_pruefbericht_datei'] ? { sf_pruefbericht_dateiname: filesByKey['sf_pruefbericht_datei'].join(', ') } : {}),
+      ...(filesByKey[PB_QUOTATION_FIELD] ? { sf_angebot_dateiname: filesByKey[PB_QUOTATION_FIELD].join(', ') } : {}),
     };
     // Geprüfte Adresse gewinnt gegen ein gleichnamiges Formularfeld aus ...meta
     userInfo.email = uploadEmail;
@@ -510,7 +534,7 @@ async function handleUpload(request) {
   if (!route.url) {
     return err('FORM_INVALID', 'Ungültiger Dokumenttyp.');
   }
-  if (route.workflow === 'ai-analysis') {
+  if (route.workflow === 'ai-analysis' || route.workflow === 'quotation-coverage') {
     // KI-Route: userInfo mit email, optional fullName und language (Backend-Handoff 17.12.2026)
     if (finalInfo.name && !finalInfo.fullName) finalInfo.fullName = finalInfo.name;
     finalInfo.language = 'de';
