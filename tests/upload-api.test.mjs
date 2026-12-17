@@ -20,7 +20,9 @@ registerHooks({
 
 const { default: handler } = await import("../api/upload.js");
 
-const UPSTREAM_BASE = "https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/";
+const UPSTREAM_BASE = "https://hub-backend.elevoniq.de/api/v1/landing-page-document"; // beide Routen: -documents und -document-analyses
+const REVIEW_BASE = "https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/";
+const AI_PB_URL = "https://hub-backend.elevoniq.de/api/v1/landing-page-document-analyses/upload/assessment-report";
 const TURNSTILE_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const PDF_BYTES = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
 
@@ -115,7 +117,7 @@ test(
 
     assert.equal(response.status, 201, `Erwartet Weiterleitung an den Hub, erhalten: ${await response.clone().text()}`);
     assert.equal(upstreamCalls.length, 1);
-    assert.equal(upstreamCalls[0].url, `${UPSTREAM_BASE}quotation`);
+    assert.equal(upstreamCalls[0].url, `${REVIEW_BASE}quotation`);
 
     const forwarded = upstreamCalls[0].body.getAll("files");
     assert.deepEqual(forwarded.map((f) => f.name), ["angebot.pdf"], "Nur die echte Datei darf an den Hub gehen");
@@ -147,7 +149,7 @@ test(
 
     assert.equal(response.status, 201, `Erwartet Weiterleitung an den Hub, erhalten: ${await response.clone().text()}`);
     assert.equal(upstreamCalls.length, 1);
-    assert.equal(upstreamCalls[0].url, `${UPSTREAM_BASE}other-documents`);
+    assert.equal(upstreamCalls[0].url, `${REVIEW_BASE}other-documents`);
     assert.equal(upstreamCalls[0].body.getAll("files").length, 0, "Der leere Eintrag darf nicht als Datei weitergehen");
   }),
 );
@@ -877,3 +879,52 @@ test("Remediation: Backend-Aufruf hat ein Zeitlimit, Turnstile-Token geht nicht 
   assert.equal(userInfo["cf-turnstile-response"], undefined);
   assert.match(readFileSync(new URL("../api/upload.js", import.meta.url), "utf8"), /signal: upstreamTimeoutSignal\(\)/);
 }));
+
+// ── Prüfbericht-Check kostenlos → KI-Analyse (Entscheidung Ludwig, 17.12.2026) ──
+function pbWithAnliegen(anliegen) {
+  const parts = [
+    { name: "sf_pruefbericht_datei", ...PB_FILE },
+    { name: "sf_email", value: "max@example.com" },
+    { name: "sf_vorname", value: "Max" },
+    { name: "sf_nachname", value: "Muster" },
+    TURNSTILE_PART,
+    { name: "queueType", value: "assessment-report" },
+  ];
+  if (anliegen !== undefined) parts.push({ name: "sf_anliegen", value: anliegen });
+  return browserRequest(parts);
+}
+
+test("PB kostenlos (einordnen) geht an die KI-Analyse-Route mit fullName und language", withMockedNetwork(async (calls) => {
+  const res = await handler(pbWithAnliegen("einordnen"));
+  assert.equal(res.status, 201);
+  assert.equal(calls[0].url, AI_PB_URL);
+  const info = JSON.parse(calls[0].body.get("userInfo"));
+  assert.equal(info.email, "max@example.com");
+  assert.equal(info.fullName, "Max Muster");
+  assert.equal(info.language, "de");
+  assert.equal(calls[0].body.get("schemaVersion"), null, "Standard-Schema des Backends");
+  assert.equal(calls[0].headers.get("x-upload-client-ip"), "203.0.113.10");
+}));
+
+test("PB ohne Anliegen-Feld gilt als kostenlos → KI-Analyse-Route", withMockedNetwork(async (calls) => {
+  await handler(pbWithAnliegen(undefined));
+  assert.equal(calls[0].url, AI_PB_URL);
+}));
+
+test("PB kostenpflichtige Anliegen bleiben im E-Mail-Review-Workflow", withMockedNetwork(async (calls) => {
+  await handler(pbWithAnliegen("angebot_pruefen"));
+  await handler(pbWithAnliegen("angebote_einholen"));
+  assert.equal(calls[0].url, `${REVIEW_BASE}assessment-report`);
+  assert.equal(calls[1].url, `${REVIEW_BASE}assessment-report`);
+  assert.equal(JSON.parse(calls[0].body.get("userInfo")).language, undefined);
+}));
+
+test("Unbekanntes Anliegen fällt nicht auf die KI-Route", withMockedNetwork(async (calls) => {
+  await handler(pbWithAnliegen("irgendwas"));
+  assert.equal(calls[0].url, `${REVIEW_BASE}assessment-report`);
+}));
+
+test("KI-Route: Antwort documents[] mit pending_verification wird erkannt", withMockedNetwork(async () => {
+  const res = await handler(pbWithAnliegen("einordnen"));
+  assert.deepEqual(await res.json(), { ok: true, pendingVerification: true });
+}, () => new Response(JSON.stringify({ message: "Upload received.", status: "pending_verification", pendingUploadId: "x", reused: false, documents: [{ originalName: "bericht.pdf", status: "pending_verification" }] }), { status: 200 })));

@@ -105,6 +105,27 @@ const ORDER_FIELD_PATTERN = /beauftrag|bestell|widerruf|agb|rechnungsanschrift|a
 // solange PB_ORDERS_ENABLED nicht genau "true" ist (siehe docs/sicherheit/pb-bestellschalter.md).
 // Die verbindliche Beauftragung bleibt technisch erhalten.
 const PB_QUEUE = 'assessment-report';
+
+// Backend-Routen (feste Allowlist, nie aus Benutzereingaben zusammengesetzt):
+// - Pruefbericht-Check kostenlos (sf_anliegen "einordnen" oder leer) -> KI-Analyse
+//   /v1/landing-page-document-analyses/upload/assessment-report (Entscheidung Ludwig, 17.12.2026)
+// - alle anderen Uploads, auch die kostenpflichtigen PB-Anliegen -> E-Mail-Review-Workflow
+//   /v1/landing-page-documents/upload/:queueType
+const HUB_BASE = 'https://hub-backend.elevoniq.de/api';
+const AI_ANALYSIS_ROUTE = `${HUB_BASE}/v1/landing-page-document-analyses/upload/assessment-report`;
+const REVIEW_ROUTES = {
+  'assessment-report': `${HUB_BASE}/v1/landing-page-documents/upload/assessment-report`,
+  quotation: `${HUB_BASE}/v1/landing-page-documents/upload/quotation`,
+  'other-documents': `${HUB_BASE}/v1/landing-page-documents/upload/other-documents`,
+};
+
+export function upstreamRouteFor(queueType, info) {
+  if (queueType === PB_QUEUE) {
+    const anliegen = info && typeof info.sf_anliegen === 'string' ? info.sf_anliegen : '';
+    if (!anliegen || anliegen === 'einordnen') return { url: AI_ANALYSIS_ROUTE, workflow: 'ai-analysis' };
+  }
+  return { url: REVIEW_ROUTES[queueType], workflow: 'email-review' };
+}
 const PB_PAID_ANLIEGEN = ['angebot_pruefen', 'angebote_einholen'];
 
 function pbOrdersEnabled() {
@@ -483,10 +504,24 @@ async function handleUpload(request) {
     return err('FORM_INVALID', 'Die Angaben im Formular sind zu umfangreich.');
   }
 
+  let finalInfo = {};
+  try { finalInfo = JSON.parse(upstreamData.get('userInfo') || '{}'); } catch { finalInfo = {}; }
+  const route = upstreamRouteFor(queueType, finalInfo);
+  if (!route.url) {
+    return err('FORM_INVALID', 'Ungültiger Dokumenttyp.');
+  }
+  if (route.workflow === 'ai-analysis') {
+    // KI-Route: userInfo mit email, optional fullName und language (Backend-Handoff 17.12.2026)
+    if (finalInfo.name && !finalInfo.fullName) finalInfo.fullName = finalInfo.name;
+    finalInfo.language = 'de';
+    finalInfo.email = uploadEmail;
+    upstreamData.set('userInfo', JSON.stringify(finalInfo));
+  }
+
   let upstream;
   try {
     upstream = await fetch(
-      `https://hub-backend.elevoniq.de/api/v1/landing-page-documents/upload/${encodeURIComponent(queueType)}`,
+      route.url,
       {
         method: 'POST',
         headers: upstreamHeaders,
@@ -513,6 +548,7 @@ async function handleUpload(request) {
     if (!outcome.parsed) {
       console.warn('[upload] Backend-Antwort ohne lesbares JSON', JSON.stringify({ queueType, status: upstream.status }));
     }
+    console.log('[upload] angenommen', JSON.stringify({ queueType, workflow: route.workflow, status: upstream.status, pendingVerification: outcome.pendingVerification }));
     return new Response(JSON.stringify({ ok: true, pendingVerification: outcome.pendingVerification }), {
       status: upstream.status,
       headers: { 'Content-Type': 'application/json' },
@@ -520,7 +556,7 @@ async function handleUpload(request) {
   }
   const upstreamCode = readUpstreamCode(result);
   const code = mapUpstreamError(upstream.status, upstreamCode);
-  console.error('[upload] Backend lehnt ab', JSON.stringify({ queueType, status: upstream.status, upstreamCode, code }));
+  console.error('[upload] Backend lehnt ab', JSON.stringify({ queueType, workflow: route.workflow, status: upstream.status, upstreamCode, code }));
   if (upstream.status === 401) {
     // Schluessel selbst nie loggen; nur der Hinweis fuer das Team
     console.error('[upload] ALARM: HUB_API_KEY wird vom Backend abgelehnt (401). Vercel-Variable und LANDING_PAGE_UPLOAD_API_KEY abgleichen.');
