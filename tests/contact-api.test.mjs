@@ -29,6 +29,7 @@ const COMPLETE = {
   anzahl_aufzuege: "2",
   standort: "Teststr. 1, 10115 Berlin",
   leistungsempfaenger: "WEG Teststraße",
+  leistungsempfaenger_anschrift: "Teststraße 5, 10115 Berlin",
   "cf-turnstile-response": "token",
 };
 
@@ -81,11 +82,11 @@ for (const [field, label] of [
   });
 }
 
-test("alle drei fehlen: eine Meldung mit allen Feldern", async () => {
+test("alle Anlagen-Pflichtfelder fehlen: eine Meldung mit allen Feldern", async () => {
   const { anzahl_aufzuege, standort, leistungsempfaenger, ...rest } = COMPLETE;
   const r = await run(rest);
   assert.equal(r.status, 400);
-  assert.match(r.body.error, /Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger/);
+  assert.match(r.body.error, /Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger\./);
 });
 
 test("Name und E-Mail weiterhin Pflicht", async () => {
@@ -94,7 +95,7 @@ test("Name und E-Mail weiterhin Pflicht", async () => {
 });
 
 test("Produkt 'sonstiges' braucht die Anlagen-Felder nicht", async () => {
-  const { anzahl_aufzuege, standort, leistungsempfaenger, ...rest } = COMPLETE;
+  const { anzahl_aufzuege, standort, leistungsempfaenger, leistungsempfaenger_anschrift, ...rest } = COMPLETE;
   const r = await run({ ...rest, produkt: "sonstiges" });
   assert.equal(r.status, 200);
 });
@@ -266,4 +267,37 @@ test("Zeitlimits des Mailversands bleiben unter dem 25-s-Limit von Edge Function
   const auto = Number(src.match(/AUTOREPLY_TIMEOUT_MS = (\d+)/)[1]);
   assert.ok(send + auto <= 20000, `${send} + ${auto} ms`);
   assert.doesNotMatch(src, /AbortSignal\.timeout\(30000\)/);
+});
+
+// Anschrift des Leistungsempfängers mit PLZ und Ort (Ludwig, 17.12.2026)
+test("Anschrift Leistungsempfänger steht in der Anfrage-Mail", async () => {
+  const r = await run(COMPLETE);
+  assert.equal(r.status, 200);
+  assert.match(r.mails[0].body.text, /Anschrift Leistungsempfänger: Teststraße 5, 10115 Berlin/);
+});
+
+// Keine Formatprüfung: deutsche, ausländische und unvollständige Adressen werden angenommen (Ludwig, 18.12.2026)
+for (const ok of ["Teststraße 5, 10115 Berlin", "Hauptstr. 3 1010 Wien", "Bahnhofstrasse 1, 8001 Zürich",
+  "10 Downing Street, London SW1A 2AA", "ul. Marszałkowska 1, 00-950 Warszawa", "Drottninggatan 1, 111 51 Stockholm",
+  "Damrak 1, 1012 LG Amsterdam", "Teststraße 5, Berlin", "Teststraße 5", "Berlin"]) {
+  test(`Anschrift wird ohne Formatprüfung angenommen: ${ok}`, async () => {
+    const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: ok });
+    assert.equal(r.status, 200);
+    assert.ok(r.mails[0].body.text.includes(`Anschrift Leistungsempfänger: ${ok}`));
+  });
+}
+
+test("Laengenlimit fuer Anschrift Leistungsempfänger wie im Browser (maxlength 500)", async () => {
+  assert.equal((await run({ ...COMPLETE, leistungsempfaenger_anschrift: "x".repeat(500) })).status, 200);
+  const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: "x".repeat(501) });
+  assert.equal(r.status, 400);
+  assert.equal(r.mails.length, 0);
+});
+
+test("Anschrift Leistungsempfänger ist optional", async () => {
+  const { leistungsempfaenger_anschrift, ...rest } = COMPLETE;
+  const r = await run(rest);
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(r.mails[0].body.text, /Anschrift Leistungsempfänger/);
+  assert.equal((await run({ ...COMPLETE, leistungsempfaenger_anschrift: "   " })).status, 200);
 });

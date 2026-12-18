@@ -85,23 +85,31 @@ describe("Pflichtfelder auf allen Seiten mit gemeinsamem Anfrageformular", { con
         assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail\./);
         assert.equal(await form.locator('[aria-invalid="true"]').count(), 2);
       } else {
-        assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail, Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger/);
+        assert.match(msg, /Bitte füllen Sie alle Pflichtfelder aus: Name, E-Mail, Anzahl Aufzüge, Standort der Anlage\(n\), Leistungsempfänger( \(Name \/ Firma\))?\./);
         assert.equal(await form.locator('[aria-invalid="true"]').count(), 5);
+        // Anschrift Leistungsempfänger ist optional und wird leer nicht markiert
+        assert.equal(await form.locator('[name="leistungsempfaenger_anschrift"][aria-invalid]').count(), 0);
       }
       assert.equal(await page.evaluate(() => document.activeElement.name), "name");
       // Optionale Felder werden nie markiert
       assert.equal(await form.locator('[name="telefon"][aria-invalid]').count(), 0);
 
       // Falsche E-Mail
-      for (const [n, v] of [["name", "Test"], ["email", "keine-mail"], ["anzahl_aufzuege", "1"], ["standort", "Teststr. 1"], ["leistungsempfaenger", "Test GmbH"]]) {
+      for (const [n, v] of [["name", "Test"], ["email", "keine-mail"], ["anzahl_aufzuege", "1"], ["standort", "Teststr. 1"], ["leistungsempfaenger", "Test GmbH"], ["leistungsempfaenger_anschrift", "Teststraße 5, Berlin"]]) {
         const f = form.locator(`[name="${n}"]`);
         if (await f.count()) await f.fill(v);
       }
+      // Unvollständige Anschrift ohne PLZ blockiert nicht (optional, keine Formatprüfung)
+      const hasAnschrift = (await form.locator('[name="leistungsempfaenger_anschrift"]').count()) > 0;
+      if (hasAnschrift) assert.equal(await form.locator('[name="leistungsempfaenger_anschrift"]').getAttribute("maxlength"), "500");
       assert.equal(await form.locator('[aria-invalid="true"]').count(), 1, "Markierung verschwindet beim Ausfuellen");
       await submit.click();
       await page.waitForTimeout(150);
       assert.equal(apiCalls, 0);
-      assert.match(await form.locator(".js-contact-status").textContent(), /gültige E-Mail-Adresse/);
+      const status = await form.locator(".js-contact-status").textContent();
+      assert.match(status, /gültige E-Mail-Adresse/);
+      assert.doesNotMatch(status, /PLZ/);
+      assert.equal(await form.locator('[name="leistungsempfaenger_anschrift"][aria-invalid]').count(), 0);
 
       await form.locator('[name="email"]').fill("test@example.com");
       await submit.click();
