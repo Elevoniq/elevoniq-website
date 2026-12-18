@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ElevonIQ – Brand Illustration | ELEVATOR HUB, Symbol, kräftige Linie, Weiß und Teal auf Navy -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 445.9 445.9" width="445.9" height="445.9" role="img" aria-labelledby="ehub-symbol-robust-inverted-title ehub-symbol-robust-inverted-desc">
+  <title id="ehub-symbol-robust-inverted-title">ELEVATOR HUB, Symbol, kräftige Linie, Weiß und Teal auf Navy</title>
+  <desc id="ehub-symbol-robust-inverted-desc">Das ElevonIQ-Symbol aus zwei Dreiecken und einer senkrechten Linie, quadratisch mit Rand.</desc>
+  <g id="ehub-symbol-robust-inverted-symbol" fill="#69B0AB" transform="matrix(1.0 0 0 1.0 -309.35 -675.4)">
+    <polygon points="409.5,927.4 480.5,927.4 445,873.9"/>
+    <path d="M522.2 745.5a10.1 10.1 0 0 1 20.2 0V1051.2a10.1 10.1 0 0 1 -20.2 0z"/>
+    <polygon points="619.6,922.8 655.1,869.2 584.1,869.2"/>
+  </g>
+</svg>

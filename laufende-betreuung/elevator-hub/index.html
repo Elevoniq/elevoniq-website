@@ -453,6 +453,9 @@
     @media (max-width: 560px) {
       .hub-stakeholder-grid { grid-template-columns: minmax(0, 1fr); }
     }
+    /* ELEVATOR HUB Logo im Header (lang, Mindestbreite 200 px laut Logo-Paket) */
+    .nav-logo-img--hub { display:block; width:240px; max-width:100%; height:auto; aspect-ratio:1414.39 / 272.5; }
+    @media (max-width: 640px) { .nav-logo-img--hub { width:200px; } }
   </style>
   <link rel="stylesheet" href="../../assets/fonts/inter.css">
   <link rel="stylesheet" href="../../assets/fonts/poppins.css">
@@ -462,8 +465,8 @@
 <!-- Mobile Nav Overlay -->
 <div id="mobile-nav-overlay" class="mobile-nav-overlay" role="dialog" aria-modal="true" aria-label="Navigation">
   <button id="mobile-nav-close" class="mobile-nav-close" aria-label="Schließen">✕</button>
-  <a href="/" class="nav-logo" style="margin-bottom:2rem;">
-    <img src="../../assets/images/elevon-iq-main.svg" alt="ElevonIQ" class="nav-logo-img" width="140" height="40" loading="eager">
+  <a href="/" class="nav-logo" style="margin-bottom:2rem;" aria-label="ELEVATOR HUB, zur ElevonIQ Startseite">
+    <img src="../../assets/images/elevator-hub-main.svg" alt="ELEVATOR HUB" class="nav-logo-img nav-logo-img--hub" width="240" height="46" loading="eager">
   </a>
   <span class="mobile-nav-section-label">Die Plattform</span>
   <a href="/laufende-betreuung/elevator-hub/" class="mobile-nav-link" style="font-weight:700;">ELEVATOR HUB<sup>®</sup> <small style="color:#69B0AB;font-size:11px;">kostenlos starten</small></a>
@@ -502,11 +505,10 @@
 <!-- Navigation -->
 <nav class="site-nav" role="navigation" aria-label="Hauptnavigation">
   <div class="container nav-inner">
-    <a href="/" class="nav-logo" aria-label="ElevonIQ Startseite">
-      <img src="../../assets/images/elevon-iq-main.svg" alt="ElevonIQ" class="nav-logo-img" width="140" height="40" loading="eager">
+    <a href="/" class="nav-logo" aria-label="ELEVATOR HUB, zur ElevonIQ Startseite">
+      <img src="../../assets/images/elevator-hub-main.svg" alt="ELEVATOR HUB" class="nav-logo-img nav-logo-img--hub" width="240" height="46" loading="eager">
     </a>
     <div class="nav-links" role="list">
-      <a href="/laufende-betreuung/elevator-hub/" role="listitem" style="font-weight:700;color:#1E2761;">ELEVATOR HUB<sup>®</sup></a>
       <div class="nav-dropdown" role="listitem">
         <button class="nav-dropdown-toggle" aria-haspopup="true" aria-expanded="false">
           Leistungen
@@ -1047,8 +1049,6 @@
     .jhr-scope .jhr-cluster.active { background: rgba(255,255,255,0.10); border-color: var(--jhr-cc); transform: translateY(-2px); }
     .jhr-scope .jhr-ev-label { font-family: "Inter", system-ui, sans-serif; font-weight: 600; font-size: 14px; }
     .jhr-scope .jhr-q-roman { font-family: "Poppins", system-ui, sans-serif; font-weight: 700; font-size: 30px; fill: rgba(255,255,255,0.09); }
-    .jhr-scope .jhr-center-hub { font-family: "Poppins", system-ui, sans-serif; font-weight: 800; font-size: 26px; fill: #fff; }
-    .jhr-scope .jhr-center-sub { font-family: "Inter", system-ui, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.22em; fill: #6fe6d2; text-transform: uppercase; }
     @media (max-width: 1279px) {
       .jhr-scope .jhr-wrap {
         grid-template-columns: 1fr;
@@ -1163,15 +1163,20 @@
     txt.textContent=ev.t; svg.appendChild(txt);
     return { ev, dot, halo, txt, col, lit:0, fired:false };
   });
-  const lift=el('g',{transform:`translate(0 -20)`,stroke:'#fff','stroke-width':'2.2',fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
-  lift.appendChild(el('rect',{x:cx-20,y:cy-56,width:40,height:50,rx:7}));
-  lift.appendChild(el('polyline',{points:`${cx-7},${cy-40} ${cx-3},${cy-46} ${cx+1},${cy-40}`}));
-  lift.appendChild(el('polyline',{points:`${cx-7},${cy-28} ${cx-3},${cy-22} ${cx+1},${cy-28}`}));
-  lift.appendChild(el('line',{x1:cx+10,y1:cy-43,x2:cx+10,y2:cy-21}));
-  svg.appendChild(lift);
-  const h1=el('text',{x:cx,y:cy+10,'text-anchor':'middle',class:'jhr-center-hub'});h1.textContent='ELEVATOR HUB';
-  const reg=el('tspan',{'baseline-shift':'super','font-size':'12'});reg.textContent='®';h1.appendChild(reg);svg.appendChild(h1);
-  const h2t=el('text',{x:cx,y:cy+34,'text-anchor':'middle',class:'jhr-center-sub'});h2t.textContent='ELEVONIQ-RADAR';svg.appendChild(h2t);
+  /* Mitte: ELEVATOR-HUB-Logo (gestapelt, invertiert); unter 560 px Radarbreite (Versalhoehe < 11 px) nur das Symbol */
+  const LOGO_W=208, LOGO_H=LOGO_W*449.75/1131.74, SYM=170, SYM_MIN_W=560;
+  const centerLogo=el('image',{role:'img','aria-label':'ELEVATOR HUB'});
+  svg.appendChild(centerLogo);
+  function updateCenterLogo(){
+    const small=svg.getBoundingClientRect().width < SYM_MIN_W;
+    const w=small?SYM:LOGO_W, h=small?SYM:LOGO_H;
+    centerLogo.setAttribute('href', small?'../../assets/images/elevator-hub-symbol-robust-inverted.svg':'../../assets/images/elevator-hub-stacked-inverted.svg');
+    centerLogo.setAttribute('x',cx-w/2); centerLogo.setAttribute('y',cy-h/2);
+    centerLogo.setAttribute('width',w); centerLogo.setAttribute('height',h);
+  }
+  updateCenterLogo();
+  window.addEventListener('resize',updateCenterLogo);
+  window.addEventListener('load',updateCenterLogo);
   [1,2,3,4].forEach(c=>{ const e=document.getElementById('jhr-cnt'+c); if(e) e.textContent=EVENTS.filter(ev=>ev.c===c).length; });
   ['wart','zues','notruf','ing'].forEach(k=>{ const e=document.getElementById('jhr-pv-'+k); if(e) e.textContent=EVENTS.filter(x=>x.k===k).length; });
   const provEls=[...document.querySelectorAll('#jhr-provs .jhr-prov')]; let pT={};
