@@ -9,8 +9,8 @@ const main = html.slice(html.indexOf("<main>"), html.indexOf("</main>"));
 const text = main.replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ");
 
 test("SEO: Title, H1, Meta-Description, Canonical", () => {
-  assert.match(html, /<title>Aufzug-Prüfbericht kostenlos auswerten \| ElevonIQ<\/title>/);
-  assert.ok(html.includes('<meta name="description" content="TÜV- oder ZÜS-Prüfbericht für Ihren Aufzug hochladen und kostenlos auswerten lassen. Mängel, Fristen und Handlungsempfehlungen im ELEVATOR HUB.">'));
+  assert.match(html, /<title>Aufzug-Prüfbericht \(TÜV, DEKRA\) kostenlos auswerten \| ElevonIQ<\/title>/);
+  assert.ok(html.includes('<meta name="description" content="Prüfbericht von TÜV, DEKRA oder anderer ZÜS hochladen: Mängel, Fristen und nächste Schritte kostenlos ausgewertet im ELEVATOR HUB. Mängelangebot optional abgleichen.">'));
   assert.match(main, /<h1[^>]*>Aufzugsprüfbericht kostenlos auswerten lassen<\/h1>/);
   assert.equal((main.match(/<h1[\s>]/g) || []).length, 1);
   assert.ok(html.includes('<link rel="canonical" href="https://elevoniq.de/einzelleistungen/pruefbericht-check/">'));
@@ -116,4 +116,68 @@ test("Danke-Seite: eigener Text für den Prüfbericht-Check ohne 24-Stunden-Zusa
   assert.match(danke, /Eingangsbestätigung: [^']*Sie ist noch keine Auswertung\./);
   const block = danke.slice(danke.indexOf("'pruefbericht-check': {"), danke.indexOf("'angebotspruefung': {"));
   assert.doesNotMatch(block, /24 Stunden/);
+});
+
+// PB-002: Optimierung und Abgrenzung zur Angebotsprüfung (18.12.2026)
+const ap = read("einzelleistungen/angebotspruefung/index.html");
+const apMain = ap.slice(ap.indexOf("<main>"), ap.indexOf("</main>"));
+const ldOf = (h) => [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+test("PB-002: Kurzantwort direkt nach dem Hero, vor der Ausgangslage", () => {
+  const blick = main.indexOf('id="blick-heading"');
+  assert.ok(blick > main.indexOf("<h1") && blick < main.indexOf('id="problem-heading"'));
+  assert.match(text, /Der Prüfbericht-Check wertet den Prüfbericht aus, den eine zugelassene Überwachungsstelle \(ZÜS\) wie TÜV oder DEKRA/);
+  assert.match(text, /Keine ZÜS-Prüfung und keine Betriebsfreigabe/);
+});
+
+test("PB-002: Abgrenzung auf beiden Seiten mit denselben Leistungen und unveränderten Preisen", () => {
+  for (const [name, m] of [["pruefbericht-check", main], ["angebotspruefung", apMain]]) {
+    const t = m.slice(m.indexOf('id="welche-leistung"'));
+    assert.ok(m.includes('id="welche-leistung"'), name);
+    for (const s of ["Mängelangebot zum Prüfbericht prüfen", "Angebote zur Mängelbeseitigung einholen", "148 € je Aufzug zzgl. MwSt., derzeit auf Anfrage", "249 € je Aufzug zzgl. MwSt., derzeit auf Anfrage", "Ersteinschätzung kostenlos", "Keine ELEVONIQ-Leistung", "keine zugelassene Überwachungsstelle"]) {
+      assert.ok(t.includes(s), `${name}: ${s}`);
+    }
+    assert.equal((t.match(/<td data-label="Ihre Situation">/g) || []).length, 5, name);
+  }
+  assert.ok(main.includes('href="/einzelleistungen/angebotspruefung/" data-pb-cta="abgrenzung-angebotspruefung"'));
+  assert.ok(apMain.includes('href="/einzelleistungen/pruefbericht-check/" data-ap-cta="abgrenzung-pruefbericht"'));
+  assert.ok(apMain.includes('href="/einzelleistungen/pruefbericht-check/" data-ap-cta="hero-pruefbericht"'));
+});
+
+test("PB-002: 148-€-Option als Mängelangebot zum Prüfbericht, Optionswerte und Preise unverändert", () => {
+  assert.match(main, /<h3 style="margin-top:12px;">Mängelangebot zum Prüfbericht prüfen<\/h3>/);
+  assert.match(main, /<option value="angebot_pruefen"[^>]*>Anfrage Mängelangebot prüfen: 148 € netto<\/option>/);
+  assert.match(main, /<option value="angebote_einholen"[^>]*>Anfrage Angebote einholen: 249 € netto<\/option>/);
+  assert.ok(main.includes('data-pb-orders="off"'), "Bestellschalter bleibt aus");
+});
+
+test("PB-002: Service-Schema nur mit sichtbaren Leistungen und veröffentlichten Preisen", () => {
+  const svc = ldOf(html).find((b) => b["@type"] === "Service");
+  assert.ok(svc);
+  assert.deepEqual(svc.offers.map((o) => o.price), ["0", "148", "249"]);
+  for (const o of svc.offers.slice(1)) assert.equal(o.priceSpecification.valueAddedTaxIncluded, false);
+  for (const o of svc.offers) assert.ok(text.includes(o.name) || o.name === "Prüfbericht auswerten", o.name);
+  assert.match(svc.description, /Keine ZÜS-Prüfung/);
+});
+
+test("PB-002: neue FAQ sichtbar und im Schema", () => {
+  const faq = ldOf(html).find((b) => b["@type"] === "FAQPage");
+  const names = faq.mainEntity.map((q) => q.name);
+  assert.ok(names.includes("Worin unterscheiden sich Prüfbericht-Check und Angebotsprüfung?"));
+  assert.ok(names.includes("Kann ELEVONIQ die Aufzugsprüfung durchführen?"));
+  for (const q of faq.mainEntity) assert.doesNotMatch(q.acceptedAnswer.text, /<[a-z]/);
+});
+
+test("PB-002: Angebotsprüfung nur in Snippet und Abgrenzung geändert", () => {
+  assert.match(ap, /<title>Aufzugsangebot prüfen lassen: Reparatur &amp; Modernisierung \| ElevonIQ<\/title>/);
+  assert.ok(ap.includes('<meta name="description" content="Reparatur-, Wartungs- oder Modernisierungsangebot für Ihren Aufzug hochladen: kostenlose Ersteinschätzung zu Preisniveau, Umfang und technischer Notwendigkeit. Herstellerneutral.">'));
+  assert.ok(apMain.includes("199 €"), "Preis der vertieften Prüfung unverändert");
+  assert.ok(ap.includes('id="angebotspruefung-formular"'));
+});
+
+test("PB-002: Abgrenzungs-Klicks nur mit Consent und ohne personenbezogene Daten", () => {
+  assert.match(ap, /'event','angebotspruefung_cta_click',\{cta_position:el\.getAttribute\('data-ap-cta'\)\}/);
+  const s = ap.slice(ap.indexOf("PB-002: Klicks"));
+  assert.match(s, /hasAnalytics\(\)/);
+  assert.doesNotMatch(s, /email|vorname|nachname|firma|files/);
 });

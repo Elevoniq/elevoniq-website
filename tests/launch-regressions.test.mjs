@@ -189,7 +189,7 @@ test("Pruefbericht Anliegen dropdown shows prices without changing option values
     "Expected the free option to be preselected and to state that it is free",
   );
   assert.ok(
-    /<option value="angebot_pruefen"[^>]*>[^<]*Angebot prüfen: 148 €[^<]*<\/option>/.test(html),
+    /<option value="angebot_pruefen"[^>]*>[^<]*(Angebot|Mängelangebot) prüfen: 148 €[^<]*<\/option>/.test(html),
     "Expected the Angebot pruefen option to show 148 €",
   );
   assert.ok(
