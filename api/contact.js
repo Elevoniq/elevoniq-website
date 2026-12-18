@@ -239,10 +239,8 @@ export default async function handler(request) {
     if (missing.length) {
       return err(400, `Bitte füllen Sie alle Pflichtfelder aus: ${missing.join(', ')}.`);
     }
-    // Anschrift optional (Ludwig, 17.12.2026); wenn angegeben, mit PLZ (4 oder 5 Ziffern) und Ort
-    if (raw.leistungsempfaenger_anschrift && !/(^|\D)\d{4,5}\s+\S/.test(raw.leistungsempfaenger_anschrift)) {
-      return err(400, 'Bitte geben Sie die Anschrift des Leistungsempfängers mit PLZ und Ort an.');
-    }
+    // Anschrift Leistungsempfänger: optional, ohne Formatprüfung (auch ausländische und unvollständige
+    // Adressen werden angenommen; Ludwig, 18.12.2026). Nur das Längenlimit unten gilt, wie im Browser (maxlength).
   }
 
   // Längen-Limits (kein PII-Logging bei Überschreitung)

@@ -113,14 +113,11 @@
    * und setzt aria-invalid an den betroffenen Feldern.
    */
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  // Anschrift mit PLZ (4 oder 5 Ziffern) und Ort, z. B. "Musterstr. 1, 10115 Berlin"
-  var PLZ_ORT_RE = /(^|\D)\d{4,5}\s+\S/;
 
   function fieldError(field) {
     var v = String(field.value || '').trim();
     if (field.hasAttribute('required') && v === '') return 'empty';
     if (field.type === 'email' && v !== '' && !EMAIL_RE.test(v)) return 'email';
-    if (field.hasAttribute('data-plz-ort') && v !== '' && !PLZ_ORT_RE.test(v)) return 'plz';
     return '';
   }
 
@@ -152,7 +149,6 @@
     var parts = [];
     if (empty.length) parts.push('Bitte füllen Sie alle Pflichtfelder aus: ' + empty.join(', ') + '.');
     if (invalid.some(function (i) { return i.reason === 'email'; })) parts.push('Bitte geben Sie eine gültige E-Mail-Adresse an.');
-    if (invalid.some(function (i) { return i.reason === 'plz'; })) parts.push('Bitte geben Sie die Anschrift des Leistungsempfängers mit PLZ und Ort an.');
     return parts.join(' ');
   }
 

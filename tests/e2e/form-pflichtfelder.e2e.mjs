@@ -99,18 +99,19 @@ describe("Pflichtfelder auf allen Seiten mit gemeinsamem Anfrageformular", { con
         const f = form.locator(`[name="${n}"]`);
         if (await f.count()) await f.fill(v);
       }
-      // E-Mail ungueltig; eine angegebene Anschrift ohne PLZ wird beim Absenden ebenfalls gemeldet
+      // Unvollständige Anschrift ohne PLZ blockiert nicht (optional, keine Formatprüfung)
       const hasAnschrift = (await form.locator('[name="leistungsempfaenger_anschrift"]').count()) > 0;
+      if (hasAnschrift) assert.equal(await form.locator('[name="leistungsempfaenger_anschrift"]').getAttribute("maxlength"), "500");
       assert.equal(await form.locator('[aria-invalid="true"]').count(), 1, "Markierung verschwindet beim Ausfuellen");
       await submit.click();
       await page.waitForTimeout(150);
       assert.equal(apiCalls, 0);
       const status = await form.locator(".js-contact-status").textContent();
       assert.match(status, /gültige E-Mail-Adresse/);
-      if (hasAnschrift) assert.match(status, /Anschrift des Leistungsempfängers mit PLZ und Ort/);
+      assert.doesNotMatch(status, /PLZ/);
+      assert.equal(await form.locator('[name="leistungsempfaenger_anschrift"][aria-invalid]').count(), 0);
 
       await form.locator('[name="email"]').fill("test@example.com");
-      if (hasAnschrift) await form.locator('[name="leistungsempfaenger_anschrift"]').fill("Teststraße 5, 10115 Berlin");
       await submit.click();
       await page.waitForURL(/\/danke\//, { timeout: 5000 });
       assert.equal(apiCalls, 1);

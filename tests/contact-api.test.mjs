@@ -276,24 +276,22 @@ test("Anschrift Leistungsempfänger steht in der Anfrage-Mail", async () => {
   assert.match(r.mails[0].body.text, /Anschrift Leistungsempfänger: Teststraße 5, 10115 Berlin/);
 });
 
-for (const ok of ["Teststraße 5, 10115 Berlin", "Hauptstr. 3 1010 Wien", "Bahnhofstrasse 1, 8001 Zürich", "10115 Berlin"]) {
-  test(`Anschrift mit PLZ und Ort wird angenommen: ${ok}`, async () => {
-    assert.equal((await run({ ...COMPLETE, leistungsempfaenger_anschrift: ok })).status, 200);
+// Keine Formatprüfung: deutsche, ausländische und unvollständige Adressen werden angenommen (Ludwig, 18.12.2026)
+for (const ok of ["Teststraße 5, 10115 Berlin", "Hauptstr. 3 1010 Wien", "Bahnhofstrasse 1, 8001 Zürich",
+  "10 Downing Street, London SW1A 2AA", "ul. Marszałkowska 1, 00-950 Warszawa", "Drottninggatan 1, 111 51 Stockholm",
+  "Damrak 1, 1012 LG Amsterdam", "Teststraße 5, Berlin", "Teststraße 5", "Berlin"]) {
+  test(`Anschrift wird ohne Formatprüfung angenommen: ${ok}`, async () => {
+    const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: ok });
+    assert.equal(r.status, 200);
+    assert.ok(r.mails[0].body.text.includes(`Anschrift Leistungsempfänger: ${ok}`));
   });
 }
 
-for (const bad of ["Teststraße 5, Berlin", "Teststraße 5", "10115", "Berlin 10115"]) {
-  test(`Anschrift ohne PLZ und Ort wird abgelehnt: ${bad}`, async () => {
-    const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: bad });
-    assert.equal(r.status, 400);
-    assert.match(r.body.error, /mit PLZ und Ort/);
-    assert.equal(r.mails.length, 0);
-  });
-}
-
-test("Laengenlimit fuer Anschrift Leistungsempfänger", async () => {
-  const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: "Teststraße 5, 10115 Berlin " + "x".repeat(500) });
+test("Laengenlimit fuer Anschrift Leistungsempfänger wie im Browser (maxlength 500)", async () => {
+  assert.equal((await run({ ...COMPLETE, leistungsempfaenger_anschrift: "x".repeat(500) })).status, 200);
+  const r = await run({ ...COMPLETE, leistungsempfaenger_anschrift: "x".repeat(501) });
   assert.equal(r.status, 400);
+  assert.equal(r.mails.length, 0);
 });
 
 test("Anschrift Leistungsempfänger ist optional", async () => {
