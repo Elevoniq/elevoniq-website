@@ -301,3 +301,25 @@ test("Anschrift Leistungsempfänger ist optional", async () => {
   assert.doesNotMatch(r.mails[0].body.text, /Anschrift Leistungsempfänger/);
   assert.equal((await run({ ...COMPLETE, leistungsempfaenger_anschrift: "   " })).status, 200);
 });
+
+// Kundenbestätigung (CONTACT_AUTOREPLY=1): neutrale Anrede statt „Sehr geehrte Dame, sehr geehrter Herr“ (Ludwig, 18.12.2026)
+test("Kundenbestätigung: Anrede „Guten Tag {Name},“, Betreff und Empfänger", async () => {
+  process.env.CONTACT_AUTOREPLY = "1";
+  try {
+    const r = await run(COMPLETE);
+    assert.equal(r.status, 200);
+    assert.equal(r.mails.length, 2);
+    const reply = r.mails[1];
+    assert.equal(reply.to, "test@example.com");
+    assert.equal(reply.subject, "Ihre Anfrage bei ElevonIQ ist eingegangen");
+    assert.match(reply.body.text, /^Guten Tag Test Person,\n\n/);
+    assert.doesNotMatch(reply.body.text, /Sehr geehrte Dame/);
+  } finally {
+    delete process.env.CONTACT_AUTOREPLY;
+  }
+});
+
+test("Ohne CONTACT_AUTOREPLY keine Kundenbestätigung", async () => {
+  const r = await run(COMPLETE);
+  assert.equal(r.mails.length, 1);
+});

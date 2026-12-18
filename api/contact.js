@@ -111,7 +111,7 @@ function buildMailBody(fields) {
 
 function buildAutoreplyBody(fields) {
   return (
-    `Sehr geehrte Dame, sehr geehrter Herr ${fields.name},\n\n` +
+    `Guten Tag ${fields.name},\n\n` +
     `vielen Dank für Ihre Anfrage. Wir haben Ihre Nachricht erhalten und melden uns in der Regel innerhalb von 24 Stunden (Werktage) bei Ihnen.\n\n` +
     `Falls Sie Fragen haben oder Ihre Anfrage ergänzen möchten, antworten Sie einfach auf diese E-Mail.\n\n` +
     `Mit freundlichen Grüßen\nElevonIQ GmbH\nanfragen@elevoniq.de`
