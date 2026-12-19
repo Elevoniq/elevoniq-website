@@ -310,7 +310,7 @@ test("Bestellschalter aus: Bestellblock verborgen, kostenpflichtige Anliegen als
   assert.equal(await s.page.isVisible("#pb-order-block"), false);
   assert.equal(await s.page.getAttribute("#pruefbericht-form", "data-pb-orders"), "off");
   const texts = await s.page.$$eval("#pb-anliegen-select option", (os) => os.map((o) => o.textContent));
-  assert.deepEqual(texts.slice(1), ["Anfrage Angebot prüfen: 148 € netto", "Anfrage Angebote einholen: 249 € netto"]);
+  assert.deepEqual(texts.slice(1), ["Anfrage Mängelangebot prüfen: 148 € netto", "Anfrage Angebote einholen: 249 € netto"]);
   await s.page.selectOption("#pb-anliegen-select", "angebot_pruefen");
   assert.equal((await s.page.textContent("#pb-submit")).trim(), "Prüfbericht auswerten und unverbindlich anfragen");
   assert.ok(await s.page.isVisible("text=Mit dem Absenden geben Sie keine Bestellung ab."));

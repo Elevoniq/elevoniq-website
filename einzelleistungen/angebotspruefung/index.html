@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aufzugsangebot prüfen lassen – unabhängig &amp; in 48h | ElevonIQ</title>
-  <meta name="description" content="Erhalten Sie eine unabhängige Einschätzung Ihres Aufzugsangebots. Kein Interessenkonflikt, volle Transparenz. Kostenlose Ersteinschätzung in 48 Stunden.">
+  <title>Aufzugsangebot prüfen lassen: Reparatur &amp; Modernisierung | ElevonIQ</title>
+  <meta name="description" content="Reparatur-, Wartungs- oder Modernisierungsangebot für Ihren Aufzug hochladen: kostenlose Ersteinschätzung zu Preisniveau, Umfang und technischer Notwendigkeit. Herstellerneutral.">
   <link rel="canonical" href="https://elevoniq.de/einzelleistungen/angebotspruefung/">
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Aufzugsangebot prüfen lassen – unabhängig &amp; in 48h | ElevonIQ">
-  <meta property="og:description" content="Erhalten Sie eine unabhängige Einschätzung Ihres Aufzugsangebots. Kein Interessenkonflikt, volle Transparenz. Kostenlose Ersteinschätzung in 48 Stunden.">
+  <meta property="og:title" content="Aufzugsangebot prüfen lassen: Reparatur &amp; Modernisierung | ElevonIQ">
+  <meta property="og:description" content="Reparatur-, Wartungs- oder Modernisierungsangebot für Ihren Aufzug hochladen: kostenlose Ersteinschätzung zu Preisniveau, Umfang und technischer Notwendigkeit. Herstellerneutral.">
   <meta property="og:url" content="https://elevoniq.de/einzelleistungen/angebotspruefung/">
   <meta property="og:locale" content="de_DE">
   <meta property="og:site_name" content="ElevonIQ">
@@ -25,6 +25,24 @@
   <link rel="stylesheet" href="../../assets/css/style.css">
   <!-- Scoped styles for new components not covered by style.css -->
   <style>
+    /* Abgrenzung: welche Leistung passt (PB-002) */
+    .eiq-fit{width:100%;border-collapse:collapse;margin-top:28px;background:#fff;border:1px solid #DDE6E5;border-radius:16px;overflow:hidden;font-size:.95rem;}
+    .eiq-fit th,.eiq-fit td{padding:16px 18px;text-align:left;vertical-align:top;border-bottom:1px solid #EEF2F1;line-height:1.55;}
+    .eiq-fit thead th{background:#EAF4F3;font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#2F6B67;}
+    .eiq-fit tbody tr:last-child td{border-bottom:none;}
+    .eiq-fit td:first-child{color:var(--color-dark);}
+    .eiq-fit td strong{display:block;}
+    .eiq-fit a{color:#C83B3C;font-weight:700;}
+    .eiq-fit .eiq-fit__here{background:#FAFCFB;}
+    .eiq-fit__price{white-space:nowrap;}
+    @media(max-width:720px){
+      .eiq-fit thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+      .eiq-fit,.eiq-fit tbody,.eiq-fit tr,.eiq-fit td{display:block;width:100%;}
+      .eiq-fit tr{border-bottom:1px solid #DDE6E5;padding:6px 0;}
+      .eiq-fit td{border-bottom:none;padding:8px 16px;}
+      .eiq-fit td::before{content:attr(data-label);display:block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#2F6B67;margin-bottom:2px;}
+      .eiq-fit__price{white-space:normal;}
+    }
     /* Sticky Bar */
     .ap-sticky{position:fixed;top:0;left:0;right:0;z-index:1100;background:#FAF8F3;border-bottom:1px solid #E5E5E5;padding:10px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;transform:translateY(-100%);transition:transform .25s ease;}
     .ap-sticky.is-visible{transform:translateY(0);}
@@ -329,6 +347,7 @@
         <p style="font-size:1.05rem;line-height:1.74;color:rgba(255,255,255,0.85);margin-top:14px;">
           Laden Sie Ihr Reparatur-, Wartungs- oder Modernisierungsangebot hoch. ELEVONIQ prüft Plausibilität, Preisniveau und Leistungsumfang – und liefert Ihnen eine klare Handlungsempfehlung: freigeben, nachverhandeln oder Vergleich einholen.
         </p>
+        <p class="ap-pb-hint" style="font-size:.95rem;line-height:1.6;color:rgba(255,255,255,0.85);margin-top:12px;">Geht es um Mängel aus der TÜV- oder ZÜS-Prüfung? Dann ist der <a href="/einzelleistungen/pruefbericht-check/" data-ap-cta="hero-pruefbericht" style="color:#FFFFFF;font-weight:700;text-decoration:underline;">Prüfbericht-Check</a> der passende Einstieg.</p>
         <div class="hero-badges">
           <div class="hero-badge">Kostenlose Ersteinschätzung</div>
           <div class="hero-badge">Rückmeldung in 48 Stunden</div>
@@ -818,6 +837,27 @@
   </div>
 </section>
 
+<!-- ABGRENZUNG (PB-002) -->
+<section class="section" id="welche-leistung" aria-labelledby="abgrenzung-heading">
+  <div class="container" style="max-width:980px;">
+    <div style="text-align:center;max-width:760px;margin:0 auto;">
+      <h2 class="section-title" id="abgrenzung-heading" style="hyphens:manual;">Angebotsprüfung oder Prüfbericht-Check: welche Leistung passt?</h2>
+      <p style="font-size:1.05rem;line-height:1.74;color:var(--color-gray);margin-top:14px;">Entscheidend ist, welche Unterlage Sie haben. Für Reparatur-, Wartungs- und Modernisierungsangebote ist die Angebotsprüfung richtig. Geht es um einen Prüfbericht und die Mängel daraus, hilft der Prüfbericht-Check.</p>
+    </div>
+      <table class="eiq-fit">
+        <caption class="sr-only">Welche ELEVONIQ-Leistung zu Ihrer Unterlage passt</caption>
+        <thead><tr><th scope="col">Ihre Situation</th><th scope="col">Passende Leistung</th><th scope="col">Kosten</th></tr></thead>
+        <tbody>
+        <tr><td data-label="Ihre Situation">Sie haben den Prüfbericht einer zugelassenen Überwachungsstelle (ZÜS, zum Beispiel TÜV oder DEKRA) und wollen wissen, was zu tun ist.</td><td data-label="Passende Leistung"><strong><a href="/einzelleistungen/pruefbericht-check/" data-ap-cta="abgrenzung-pruefbericht">Prüfbericht-Check</a></strong>Mängel, Fristen und nächste Schritte aus dem Bericht</td><td data-label="Kosten" class="eiq-fit__price">kostenlos</td></tr>
+        <tr><td data-label="Ihre Situation">Ihre Aufzugsfirma hat ein Angebot zur Beseitigung der Mängel aus diesem Prüfbericht geschickt.</td><td data-label="Passende Leistung"><strong><a href="/einzelleistungen/pruefbericht-check/" data-ap-cta="abgrenzung-maengelangebot">Mängelangebot zum Prüfbericht prüfen</a></strong>Abgleich von Angebot und Prüfbericht (Teil des Prüfbericht-Checks)</td><td data-label="Kosten" class="eiq-fit__price">148 € je Aufzug zzgl. MwSt., derzeit auf Anfrage</td></tr>
+        <tr><td data-label="Ihre Situation">Sie brauchen erst Angebote zur Beseitigung der Mängel.</td><td data-label="Passende Leistung"><strong><a href="/einzelleistungen/pruefbericht-check/" data-ap-cta="abgrenzung-angebote-einholen">Angebote zur Mängelbeseitigung einholen</a></strong>bis zu zwei Angebote und Abgleich mit dem Prüfbericht (Teil des Prüfbericht-Checks)</td><td data-label="Kosten" class="eiq-fit__price">249 € je Aufzug zzgl. MwSt., derzeit auf Anfrage</td></tr>
+        <tr class="eiq-fit__here"><td data-label="Ihre Situation">Sie haben ein Reparatur-, Wartungs- oder Modernisierungsangebot, das nicht auf einen Prüfbericht zurückgeht.</td><td data-label="Passende Leistung"><strong><a href="#angebotspruefung-formular" data-ap-cta="abgrenzung-angebotspruefung">Angebotsprüfung (diese Seite)</a></strong>Ersteinschätzung zu Preisniveau, Umfang und technischer Einordnung</td><td data-label="Kosten" class="eiq-fit__price">Ersteinschätzung kostenlos</td></tr>
+        <tr><td data-label="Ihre Situation">Sie suchen eine Prüforganisation oder einen Termin für die Haupt- oder Zwischenprüfung.</td><td data-label="Passende Leistung"><strong>Keine ELEVONIQ-Leistung</strong>ELEVONIQ ist keine zugelassene Überwachungsstelle. Welche Prüfungen vorgeschrieben sind, steht unter <a href="/betreiberpflichten/" data-ap-cta="abgrenzung-betreiberpflichten">Betreiberpflichten</a>.</td><td data-label="Kosten" class="eiq-fit__price">–</td></tr>
+        </tbody>
+      </table>
+  </div>
+</section>
+
 <!-- 13. FAQ -->
 <section class="section" style="background:var(--color-bg-subtle);" aria-labelledby="faq-heading">
   <div class="container" style="max-width:860px;">
@@ -1086,5 +1126,19 @@ document.getElementById('angebotspruefung-form').addEventListener('submit',funct
 })();
 </script>
 <script src="../../assets/js/turnstile.js" defer></script>
+<script>
+/* PB-002: Klicks auf die Abgrenzung messen (nur mit Analytics-Consent, keine personenbezogenen Daten) */
+(function(){
+  document.querySelectorAll('[data-ap-cta]').forEach(function(el){
+    el.addEventListener('click',function(){
+      try{
+        if(!window.elevoniqConsent||!window.elevoniqConsent.hasAnalytics())return;
+        window.dataLayer=window.dataLayer||[];
+        (function(){window.dataLayer.push(arguments);})('event','angebotspruefung_cta_click',{cta_position:el.getAttribute('data-ap-cta')});
+      }catch(e){}
+    });
+  });
+}());
+</script>
 </body>
 </html>
