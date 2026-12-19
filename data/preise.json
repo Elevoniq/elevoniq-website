@@ -1,0 +1,1350 @@
+{
+  "$schema_version": 1,
+  "beschreibung": "Zentrale Preisreferenz von ELEVONIQ (PREIS-001). Kaufmännische Basis ist der Nettopreis; Bruttopreise werden berechnet. Kurzfristig führend im Website-Repository, langfristig Salesforce (Entscheidung D6, 19.12.2026).",
+  "stand": "2026-12-19",
+  "regeln": {
+    "preis_id": "EIQ-<PRODUKT>-<LEISTUNG>, Großbuchstaben, Ziffern und Bindestriche. Eine vergebene ID wird nie geändert und nie wiederverwendet; eine Preisänderung wird als neue Gültigkeit derselben ID geführt.",
+    "netto": "netto_cent in Cent (ganze Zahl); null bei individuellen Angeboten und Erfolgshonoraren",
+    "brutto": "berechnet: netto_cent × (100 + ust_prozent) / 100, kaufmännisch auf ganze Cent gerundet",
+    "segmente": "1 Aufzug = Single Asset, 2–9 = Portfolio, ab 10 = Enterprise; Key Account zusätzlich nach strategischer Relevanz, Umsatz- und Wachstumspotenzial (D5). Enterprise-Preisbücher werden individuell geführt und nicht auf der Website veröffentlicht."
+  },
+  "werte": {
+    "preisart": [
+      "kostenlos",
+      "festpreis",
+      "ab_preis",
+      "individuell",
+      "erfolgsabhaengig",
+      "zuschlag"
+    ],
+    "verguetung": [
+      "einmalig",
+      "wiederkehrend",
+      "erfolgsabhaengig"
+    ],
+    "abschluss": [
+      "anfrage",
+      "upload",
+      "online_registrierung",
+      "bestellung"
+    ],
+    "freigabestatus": [
+      "entwurf",
+      "freigegeben",
+      "anpassung_entschieden",
+      "zurueckgezogen"
+    ],
+    "preisbuch": [
+      "STANDARD"
+    ]
+  },
+  "positionen": [
+    {
+      "id": "EIQ-PBC-AUSWERTUNG",
+      "produkt": "Prüfbericht-Check",
+      "leistung": "Prüfbericht auswerten",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "upload",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-PBC-AUSWERTUNG",
+        "product_family": "Prüfbericht-Check",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/pruefbericht-check/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-PBC-MAENGELANGEBOT",
+      "produkt": "Prüfbericht-Check",
+      "leistung": "Mängelangebot zum Prüfbericht prüfen",
+      "stufe": 1,
+      "preisart": "festpreis",
+      "netto_cent": 14800,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-PBC-MAENGELANGEBOT",
+        "product_family": "Prüfbericht-Check",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/pruefbericht-check/",
+        "/einzelleistungen/angebotspruefung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-PBC-ANGEBOTE-EINHOLEN",
+      "produkt": "Prüfbericht-Check",
+      "leistung": "Angebote zur Mängelbeseitigung einholen",
+      "stufe": 1,
+      "preisart": "festpreis",
+      "netto_cent": 24900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-PBC-ANGEBOTE-EINHOLEN",
+        "product_family": "Prüfbericht-Check",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/pruefbericht-check/",
+        "/einzelleistungen/angebotspruefung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-APR-ERSTEINSCHAETZUNG",
+      "produkt": "Angebotsprüfung",
+      "leistung": "Ersteinschätzung",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Angebot",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "upload",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-APR-ERSTEINSCHAETZUNG",
+        "product_family": "Angebotsprüfung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/angebotspruefung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-APR-PLUS",
+      "produkt": "Angebotsprüfung",
+      "leistung": "Angebotsprüfung Plus (vertiefte Prüfung)",
+      "stufe": 1,
+      "preisart": "festpreis",
+      "netto_cent": 19900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Angebot",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-APR-PLUS",
+        "product_family": "Angebotsprüfung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/angebotspruefung/"
+      ],
+      "hinweis": "Einheit auf der Seite nicht ausdrücklich genannt"
+    },
+    {
+      "id": "EIQ-APR-ERFOLG-PREIS",
+      "produkt": "Angebotsprüfung",
+      "leistung": "Erfolgshonorar: gleiches Produkt, besserer Preis",
+      "stufe": 2,
+      "preisart": "erfolgsabhaengig",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": 35,
+      "bezugsgroesse": "nachgewiesene Einsparung",
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Auftrag",
+      "verguetung": "erfolgsabhaengig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "anpassung_entschieden",
+        "datum": "2026-12-19",
+        "grundlage": "D2: einheitlich 20 % als Zielmodell; Angleichung des veröffentlichten Satzes nur per eigenem PR"
+      },
+      "salesforce": {
+        "product_code": "EIQ-APR-ERFOLG-PREIS",
+        "product_family": "Angebotsprüfung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/angebotspruefung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-APR-ERFOLG-ALTERNATIVE",
+      "produkt": "Angebotsprüfung",
+      "leistung": "Erfolgshonorar: alternative Lösung, gleiches Ergebnis",
+      "stufe": 2,
+      "preisart": "erfolgsabhaengig",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": 20,
+      "bezugsgroesse": "nachgewiesene Einsparung",
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Auftrag",
+      "verguetung": "erfolgsabhaengig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-APR-ERFOLG-ALTERNATIVE",
+        "product_family": "Angebotsprüfung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/angebotspruefung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-VCK-BEFUND",
+      "produkt": "Vertragscheck",
+      "leistung": "Vertragscheck mit Befund",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Vertrag",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "upload",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-VCK-BEFUND",
+        "product_family": "Vertragscheck",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/vertragscheck/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-FU-ALTERNATIVANGEBOT",
+      "produkt": "Frequenzumrichter",
+      "leistung": "Alternativangebot",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Gerät",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "upload",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-FU-ALTERNATIVANGEBOT",
+        "product_family": "Frequenzumrichter",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/frequenzumrichter/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-FU-VOR-ORT-CHECK",
+      "produkt": "Frequenzumrichter",
+      "leistung": "Vor-Ort-Check inkl. Umrichter-Check",
+      "stufe": 1,
+      "preisart": "festpreis",
+      "netto_cent": 98900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Termin",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-FU-VOR-ORT-CHECK",
+        "product_family": "Frequenzumrichter",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/frequenzumrichter/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-FU-ANGEBOTSPRUEFUNG",
+      "produkt": "Frequenzumrichter",
+      "leistung": "Vertiefte Angebotsprüfung",
+      "stufe": 1,
+      "preisart": "festpreis",
+      "netto_cent": 24900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Gerät",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-FU-ANGEBOTSPRUEFUNG",
+        "product_family": "Frequenzumrichter",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/frequenzumrichter/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-GBU-STANDARD",
+      "produkt": "Gefährdungsbeurteilung",
+      "leistung": "Gefährdungsbeurteilung inkl. Cybersecurity-Check (TRBS 1115-1)",
+      "stufe": 1,
+      "preisart": "ab_preis",
+      "netto_cent": 64900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-GBU-STANDARD",
+        "product_family": "Gefährdungsbeurteilung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/gefaehrdungsbeurteilung/",
+        "/einzelleistungen/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-GBU-ZUSCHLAG-HALTESTELLE",
+      "produkt": "Gefährdungsbeurteilung",
+      "leistung": "Zuschlag je weiterer Haltestelle über 13",
+      "stufe": 1,
+      "preisart": "zuschlag",
+      "netto_cent": 1500,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Haltestelle",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-GBU-ZUSCHLAG-HALTESTELLE",
+        "product_family": "Gefährdungsbeurteilung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/gefaehrdungsbeurteilung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-ZB-STANDARD",
+      "produkt": "Zustandsbericht",
+      "leistung": "Zustandsbericht mit Budgetplanung",
+      "stufe": 1,
+      "preisart": "ab_preis",
+      "netto_cent": 98900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-ZB-STANDARD",
+        "product_family": "Zustandsbericht",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/zustandsbericht/",
+        "/einzelleistungen/",
+        "/laufende-betreuung/all-inclusive/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-ZB-ZUSCHLAG-HALTESTELLE",
+      "produkt": "Zustandsbericht",
+      "leistung": "Zuschlag je weiterer Haltestelle über 13",
+      "stufe": 1,
+      "preisart": "zuschlag",
+      "netto_cent": 1500,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Haltestelle",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-ZB-ZUSCHLAG-HALTESTELLE",
+        "product_family": "Zustandsbericht",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/zustandsbericht/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-ZB-PORTFOLIO",
+      "produkt": "Zustandsbericht",
+      "leistung": "Portfolio-Pauschale",
+      "stufe": 2,
+      "preisart": "individuell",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Portfolio",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-ZB-PORTFOLIO",
+        "product_family": "Zustandsbericht",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/zustandsbericht/"
+      ],
+      "hinweis": "Seite: ab 3 Aufzügen auf Anfrage; Angleichung an Segmente nach D5 per eigenem PR"
+    },
+    {
+      "id": "EIQ-WVA-AUSSCHREIBUNG",
+      "produkt": "Wartungsvertrag ausschreiben",
+      "leistung": "Ausschreibung und Verhandlung des Wartungsvertrags",
+      "stufe": 2,
+      "preisart": "individuell",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Portfolio",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-WVA-AUSSCHREIBUNG",
+        "product_family": "Wartungsvertrag ausschreiben",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/wartungsvertrag-ausschreiben/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-WVA-ERFOLG",
+      "produkt": "Wartungsvertrag ausschreiben",
+      "leistung": "Erfolgshonorar",
+      "stufe": 2,
+      "preisart": "erfolgsabhaengig",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": 20,
+      "bezugsgroesse": "nachgewiesene Ersparnis",
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Auftrag",
+      "verguetung": "erfolgsabhaengig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-WVA-ERFOLG",
+        "product_family": "Wartungsvertrag ausschreiben",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/wartungsvertrag-ausschreiben/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-MOD-ERSTGESPRAECH",
+      "produkt": "Neubau und Modernisierung",
+      "leistung": "Erstgespräch",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Projekt",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-MOD-ERSTGESPRAECH",
+        "product_family": "Neubau und Modernisierung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/modernisierung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-MOD-BEGLEITUNG",
+      "produkt": "Neubau und Modernisierung",
+      "leistung": "Planung und Begleitung",
+      "stufe": 2,
+      "preisart": "individuell",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Projekt",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-MOD-BEGLEITUNG",
+        "product_family": "Neubau und Modernisierung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/modernisierung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-NOT-PRUEFUNG",
+      "produkt": "Notruf-Umrüstung",
+      "leistung": "Prüfung des Notrufs",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Anlage",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-NOT-PRUEFUNG",
+        "product_family": "Notruf-Umrüstung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/notruf-umruestung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-NOT-UMRUESTUNG",
+      "produkt": "Notruf-Umrüstung",
+      "leistung": "Umrüstung des Notrufs",
+      "stufe": 2,
+      "preisart": "individuell",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Anlage",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-NOT-UMRUESTUNG",
+        "product_family": "Notruf-Umrüstung",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/einzelleistungen/notruf-umruestung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-ESS-BETREUUNG",
+      "produkt": "ELEVONIQ ESSENTIALS",
+      "leistung": "Laufende Betreuung",
+      "stufe": 3,
+      "preisart": "ab_preis",
+      "netto_cent": 6900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug und Monat",
+      "verguetung": "wiederkehrend",
+      "intervall": "monatlich",
+      "mindestlaufzeit_monate": 24,
+      "kuendigung": "nach der Mindestlaufzeit monatlich",
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-ESS-BETREUUNG",
+        "product_family": "ELEVONIQ ESSENTIALS",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/all-inclusive/",
+        "/laufende-betreuung/",
+        "/fuer-hausverwaltungen/",
+        "/einzelleistungen/pruefbericht-check/",
+        "/",
+        "/faq/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-BK-APP",
+      "produkt": "Betriebskontrolle",
+      "leistung": "Betriebskontrolle per App",
+      "stufe": 3,
+      "preisart": "festpreis",
+      "netto_cent": 599,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug und Kontrolle",
+      "verguetung": "wiederkehrend",
+      "intervall": "je Kontrolle",
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-BK-APP",
+        "product_family": "Betriebskontrolle",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/betriebskontrolle/",
+        "/laufende-betreuung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-BK-FULLSERVICE",
+      "produkt": "Betriebskontrolle",
+      "leistung": "Aufzugswärter Full-Service",
+      "stufe": 3,
+      "preisart": "festpreis",
+      "netto_cent": 3900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug und Monat",
+      "verguetung": "wiederkehrend",
+      "intervall": "monatlich",
+      "mindestlaufzeit_monate": 24,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-BK-FULLSERVICE",
+        "product_family": "Betriebskontrolle",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/betriebskontrolle/",
+        "/laufende-betreuung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-SF-QUICKCHECK",
+      "produkt": "SMART FLAP",
+      "leistung": "Quick Check und Erstgespräch",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Anlage",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-SF-QUICKCHECK",
+        "product_family": "SMART FLAP",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/smart-flap/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-SF-MACHBARKEIT",
+      "produkt": "SMART FLAP",
+      "leistung": "Machbarkeitsstudie mit Einsparberechnung",
+      "stufe": 1,
+      "preisart": "festpreis",
+      "netto_cent": 149900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Anlage",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-SF-MACHBARKEIT",
+        "product_family": "SMART FLAP",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/smart-flap/"
+      ],
+      "hinweis": "wird bei Beauftragung der Installation angerechnet"
+    },
+    {
+      "id": "EIQ-SF-INSTALLATION",
+      "produkt": "SMART FLAP",
+      "leistung": "Installation SMART FLAP",
+      "stufe": 2,
+      "preisart": "ab_preis",
+      "netto_cent": 649000,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Anlage",
+      "verguetung": "einmalig",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-SF-INSTALLATION",
+        "product_family": "SMART FLAP",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/smart-flap/",
+        "/laufende-betreuung/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-WK-WARTUNG",
+      "produkt": "Wartung Entrauchungsklappen",
+      "leistung": "Jahreswartung energetischer Entrauchungsklappen",
+      "stufe": 3,
+      "preisart": "ab_preis",
+      "netto_cent": 39900,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Anlage und Jahr",
+      "verguetung": "wiederkehrend",
+      "intervall": "jährlich",
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-WK-WARTUNG",
+        "product_family": "Wartung Entrauchungsklappen",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/wartung-klappen/",
+        "/laufende-betreuung/"
+      ],
+      "hinweis": "Überschrift nennt „/Jahr/Aufzug“, Text „pro Anlage und Jahr“; Angleichung per eigenem PR"
+    },
+    {
+      "id": "EIQ-LIVE-MONITORING",
+      "produkt": "ELEVATOR LIVE",
+      "leistung": "ELEVATOR LIVE Monitoring",
+      "stufe": 3,
+      "preisart": "individuell",
+      "netto_cent": null,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Aufzug",
+      "verguetung": "wiederkehrend",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "anfrage",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-LIVE-MONITORING",
+        "product_family": "ELEVATOR LIVE",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/iot-monitoring/"
+      ],
+      "hinweis": null
+    },
+    {
+      "id": "EIQ-HUB-PLATTFORM",
+      "produkt": "ELEVATOR HUB",
+      "leistung": "ELEVATOR HUB Plattform",
+      "stufe": 0,
+      "preisart": "kostenlos",
+      "netto_cent": 0,
+      "erfolgshonorar_prozent": null,
+      "bezugsgroesse": null,
+      "waehrung": "EUR",
+      "ust_prozent": 19,
+      "einheit": "je Konto",
+      "verguetung": "wiederkehrend",
+      "intervall": null,
+      "mindestlaufzeit_monate": null,
+      "kuendigung": null,
+      "preisbuch": "STANDARD",
+      "gueltig_ab": "2026-12-19",
+      "gueltig_bis": null,
+      "abschluss": "online_registrierung",
+      "freigabe": {
+        "status": "freigegeben",
+        "datum": "2026-12-19",
+        "grundlage": "PREIS-001 PR 1: veröffentlichter Bestandspreis unverändert übernommen"
+      },
+      "salesforce": {
+        "product_code": "EIQ-HUB-PLATTFORM",
+        "product_family": "ELEVATOR HUB",
+        "pricebook": "Standard Price Book",
+        "product2_id": null,
+        "pricebook_entry_id": null,
+        "sync_status": "vorbereitet"
+      },
+      "seiten": [
+        "/laufende-betreuung/elevator-hub/"
+      ],
+      "hinweis": null
+    }
+  ],
+  "weitere_betraege": {
+    "/": {
+      "betraege": [
+        "1",
+        "10.200",
+        "4.000",
+        "6.200",
+        "2.500",
+        "21.000",
+        "440"
+      ],
+      "grund": "Praxisfälle und „> € 1 Mio. eingespart“ (belegt, Entscheidung 19.12.2026)"
+    },
+    "/einzelleistungen/": {
+      "betraege": [
+        "3.870",
+        "4.920",
+        "1.050",
+        "42.000",
+        "63.000",
+        "21.000",
+        "9.800",
+        "13.750",
+        "3.950",
+        "1.890",
+        "2.640",
+        "750",
+        "2.400",
+        "3.450",
+        "25.700"
+      ],
+      "grund": "Rechenbeispiele aus der Praxis (belegt, Entscheidung 19.12.2026)"
+    },
+    "/leistungen/": {
+      "betraege": [
+        "3.870",
+        "4.920",
+        "1.050",
+        "42.000",
+        "63.000",
+        "21.000",
+        "9.800",
+        "13.750",
+        "3.950",
+        "1.890",
+        "2.640",
+        "750",
+        "2.400",
+        "3.450",
+        "25.700"
+      ],
+      "grund": "Rechenbeispiele aus der Praxis (belegt, Entscheidung 19.12.2026)"
+    },
+    "/einzelleistungen/angebotspruefung/": {
+      "betraege": [
+        "8.950",
+        "6.700",
+        "3.240",
+        "24.000",
+        "18.000",
+        "6.000",
+        "2.100",
+        "17.000",
+        "7.000",
+        "1.400",
+        "237,81"
+      ],
+      "grund": "Praxisbeispiele, Rechenbeispiele zum Erfolgshonorar; 237,81 € siehe bekannte Abweichungen"
+    },
+    "/einzelleistungen/frequenzumrichter/": {
+      "betraege": [
+        "500"
+      ],
+      "grund": "Nachhaltigkeitsbonus 250 bis 500 € je Gerät (Gutschrift an den Kunden, kein Preis)"
+    },
+    "/laufende-betreuung/all-inclusive/": {
+      "betraege": [
+        "4.200",
+        "4.000",
+        "10.200",
+        "2.500"
+      ],
+      "grund": "Praxisfälle (belegt, Entscheidung 19.12.2026)"
+    },
+    "/laufende-betreuung/betriebskontrolle/": {
+      "betraege": [
+        "71,88",
+        "39,00",
+        "468,00"
+      ],
+      "grund": "Kostenrechner: Summen aus 5,99 € und 39 € (12 Kontrollen bzw. 12 Monate)"
+    }
+  },
+  "brutto_angezeigt": [
+    {
+      "id": "EIQ-FU-VOR-ORT-CHECK",
+      "seite": "/einzelleistungen/frequenzumrichter/",
+      "text": "1.176,91 €"
+    },
+    {
+      "id": "EIQ-FU-ANGEBOTSPRUEFUNG",
+      "seite": "/einzelleistungen/frequenzumrichter/",
+      "text": "296,31 €"
+    }
+  ],
+  "bekannte_abweichungen": [
+    {
+      "id": "EIQ-APR-PLUS",
+      "seite": "/einzelleistungen/angebotspruefung/",
+      "angezeigt": "237,81 € inkl. 19 % MwSt.",
+      "richtig": "236,81 € inkl. 19 % MwSt.",
+      "befund": "Bruttobetrag auf der Seite um 1 € zu hoch (199 € × 1,19 = 236,81 €)",
+      "korrektur": "eigener PR zur Freigabe; nach der Korrektur diesen Eintrag entfernen"
+    }
+  ]
+}
