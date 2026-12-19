@@ -94,6 +94,8 @@ test("Kein Betrag auf einer Produktseite ohne Eintrag in der Preisdatei", () => 
   for (const s of seiten) {
     const erlaubt = new Set(["0", ...(daten.weitere_betraege[s]?.betraege || [])]);
     for (const p of P.filter((x) => x.seiten.includes(s) && x.netto_cent)) erlaubt.add(formatBetrag(p.netto_cent));
+    // angezeigte Bruttopreise sind erlaubt, weil sie aus dem Nettopreis berechnet und gesondert geprüft werden
+    for (const b of daten.brutto_angezeigt.filter((x) => x.seite === s)) erlaubt.add(b.text.replace(/\s?€$/, ""));
     for (const b of betraegeAuf(s)) assert.ok(erlaubt.has(b), `${s}: ${b} € steht auf der Seite, aber nicht in data/preise.json`);
   }
 });

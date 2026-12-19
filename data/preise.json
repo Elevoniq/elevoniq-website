@@ -1296,10 +1296,9 @@
         "2.100",
         "17.000",
         "7.000",
-        "1.400",
-        "237,81"
+        "1.400"
       ],
-      "grund": "Praxisbeispiele, Rechenbeispiele zum Erfolgshonorar; 237,81 € siehe bekannte Abweichungen"
+      "grund": "Praxisbeispiele und Rechenbeispiele zum Erfolgshonorar"
     },
     "/einzelleistungen/frequenzumrichter/": {
       "betraege": [
@@ -1335,16 +1334,12 @@
       "id": "EIQ-FU-ANGEBOTSPRUEFUNG",
       "seite": "/einzelleistungen/frequenzumrichter/",
       "text": "296,31 €"
-    }
-  ],
-  "bekannte_abweichungen": [
+    },
     {
       "id": "EIQ-APR-PLUS",
       "seite": "/einzelleistungen/angebotspruefung/",
-      "angezeigt": "237,81 € inkl. 19 % MwSt.",
-      "richtig": "236,81 € inkl. 19 % MwSt.",
-      "befund": "Bruttobetrag auf der Seite um 1 € zu hoch (199 € × 1,19 = 236,81 €)",
-      "korrektur": "eigener PR zur Freigabe; nach der Korrektur diesen Eintrag entfernen"
+      "text": "236,81 €"
     }
-  ]
+  ],
+  "bekannte_abweichungen": []
 }

@@ -39,7 +39,7 @@ Bruttopreise werden nie gespeichert, sondern berechnet: `scripts/preise.mjs` →
 
 ## Bekannte Abweichung
 
-Angebotsprüfung Plus: Die Seite zeigt „237,81 € inkl. 19 % MwSt.“, richtig sind 236,81 € (199 € × 1,19). Korrektur als eigener PR zur Freigabe.
+Keine. Die Abweichung bei der Angebotsprüfung Plus (237,81 € statt 236,81 € brutto) wurde am 19.12.2026 korrigiert.
 
 ## Preis ändern
 
